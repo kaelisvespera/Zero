@@ -3292,17 +3292,17 @@ export function renderSettingsTab() {
         panel.insertAdjacentHTML("beforeend", `<details class="zero-update-notes">
     <summary>
         <svg class="zero-update-notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.5</span>
+        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.6</span>
         <span class="zero-update-notes-chevron" aria-hidden="true"></span>
     </summary>
     <div class="zero-update-notes-body">
         <section>
             <h4>本次更新</h4>
-            <ul><li>管理页可给整套预设分组、批量移动和筛选；Zero 的预设下拉框支持千机伞美化。</li></ul>
+            <ul><li>TT 原生「对话补全预设」直接显示 Zero 分组。使用千机伞美化时也保留分组、搜索和置顶。</li></ul>
         </section>
         <section>
-            <h4>上一版 · v1.0.4</h4>
-            <ul><li>条目沿用预设顺序，新增查找替换；更新说明和背景图片地址框适配窄屏。</li></ul>
+            <h4>上一版 · v1.0.5</h4>
+            <ul><li>管理页新增整套预设分组、筛选和批量移动。</li></ul>
         </section>
     </div>
 </details>`);

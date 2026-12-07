@@ -35,7 +35,9 @@ const prelude = `
     layout.extensions={baibaiToolkit:{presetPromptGroups:{version:1,groups:[{id:"b",name:"Second group",order:0,collapsed:true},{id:"a",name:"First group",order:1,collapsed:false}],prompts:{a1:{groupId:"a"},a2:{groupId:"a"},b1:{groupId:"b"},b2:{groupId:"b"}}}}};
     data.settings = JSON.stringify(settings);
     data.openai_settings = [JSON.stringify(layout),JSON.stringify(globalThis.fixturePresetSaves?.Alpha ?? make('Alpha','alpha-id',true)), JSON.stringify(make('Beta','beta-id',true)), JSON.stringify(make('Local','local-id',false))];
-    data.openai_setting_names = ['Layout','Alpha', 'Beta', 'Local'];
+    const extra = Array.from({length:8}, (_, i) => 'Synthetic extra ' + i);
+    data.openai_setting_names = ['Layout','Alpha', 'Beta', 'Local', ...extra];
+    data.openai_settings.push(...extra.map((name, index) => JSON.stringify(make(name, 'extra-id-' + index, false))));
     return { ...out, body: JSON.stringify(data) };
   }`;
 const boot = fs.readFileSync(path.join(fixture, 'boot.mjs'), 'utf8').replace('fixture.backend.handle = request => {', 'fixture.backend.handle = request => {' + prelude);
@@ -148,9 +150,9 @@ async function run(browser, mobile) {
         const notes=manager.locator(".zero-update-notes");
         await notes.locator("summary").scrollIntoViewIfNeeded();
         assert.equal(await notes.getAttribute("open"),null);
-        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.5");
+        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.6");
         await notes.locator("summary").press("Enter");
-        await notes.getByText("上一版 · v1.0.4",{exact:true}).waitFor({state:"visible"});
+        await notes.getByText("上一版 · v1.0.5",{exact:true}).waitFor({state:"visible"});
         assert.equal(await notes.locator("section").count(),2);
         await manager.locator("#zero-settings-ui-toggle").click();
         await manager.locator("#zero-settings-theme-toggle").click();
@@ -173,6 +175,50 @@ async function run(browser, mobile) {
             module.closePanel();
         },prefix);
         if (wandTheme) await wandTheme.evaluate(node=>node.remove());
+        const native = page.locator("#settings_preset_openai").first();
+        const group = 'optgroup[data-zero-preset-folder][label="写作预设"]';
+        await native.locator(group).waitFor({state:"attached"});
+        const nativeOptions = await native.locator(group+" option").evaluateAll(rows=>rows.map(row=>[row.textContent,row.value]));
+        assert.deepEqual(nativeOptions,[["Alpha","1"],["Beta","2"]]);
+        assert.equal(await native.inputValue(),"1");
+        await native.evaluate(el=>{ const marker=new Option("Synthetic native addition", "99"); marker.dataset.fixtureAdded="1";el.append(marker); });
+        await native.locator('optgroup[label="未分组"] option[data-fixture-added]').waitFor({state:"attached"});
+        await native.locator("[data-fixture-added]").evaluate(el=>el.remove());
+        if (umbrella) {
+            await page.locator("#leftNavDrawerIcon:visible").first().click();
+            const currentNative=page.locator("#settings_preset_openai:visible").first();
+            await currentNative.waitFor({state:"visible"});
+            await page.evaluate(async url=>{
+                const {installDropdownBeautify}=await import(url);
+                globalThis.disposeFixtureDropdown=installDropdownBeautify("st");
+            },dropdownSource);
+            const tap = async locator => { if (mobile) await locator.tap(); else await locator.click(); };
+            await tap(currentNative);
+            const section=optionsMenu.locator(".gr-group-label").filter({hasText:"写作预设"});
+            await section.waitFor({state:"visible"});
+            const option=(value)=>optionsMenu.locator('.gr-option[data-value="' + value + '"]');
+            await tap(option("2").locator(".gr-option-pin"));
+            await optionsMenu.locator(".gr-group-label").filter({hasText:"已固定"}).waitFor({state:"visible"});
+            assert.equal(await option("2").count(),1);
+            await section.waitFor({state:"visible"});
+            const search=optionsMenu.locator(".gr-search-input");
+            await search.fill("Beta");
+            await section.waitFor({state:"hidden"});
+            await optionsMenu.locator(".gr-group-label").filter({hasText:"已固定"}).waitFor({state:"visible"});
+            await page.evaluate(()=>{
+                const {eventSource,event_types}=SillyTavern.getContext();
+                globalThis.fixtureNativeSwitches=0;
+                globalThis.fixtureCountSwitch=()=>{globalThis.fixtureNativeSwitches++;};
+                eventSource.on(event_types.OAI_PRESET_CHANGED_BEFORE,globalThis.fixtureCountSwitch);
+            });
+            await tap(option("2"));
+            await page.waitForFunction(()=>SillyTavern.getContext().getPresetManager("openai").getSelectedPresetName()==="Beta");
+            await page.evaluate(async ()=>{await (await import("/scripts/openai.js")).getPresetApplicationPromise();const {eventSource,event_types}=SillyTavern.getContext();eventSource.removeListener(event_types.OAI_PRESET_CHANGED_BEFORE,globalThis.fixtureCountSwitch);globalThis.disposeFixtureDropdown();});
+            assert.equal(await page.evaluate(()=>globalThis.fixtureNativeSwitches),1);
+            await currentNative.selectOption("1");
+            await page.waitForFunction(()=>SillyTavern.getContext().getPresetManager("openai").getSelectedPresetName()==="Alpha");
+            await page.locator("#leftNavDrawerIcon:visible").first().click();
+        }
         const contract = await page.evaluate(async prefix => {
             const {GroupManager, PresetManager, SnapshotManager, getOpenai} = await import(prefix+'qr-snapshot/state.js');
             const {oai_settings} = await getOpenai();
