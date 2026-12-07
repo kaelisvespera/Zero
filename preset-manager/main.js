@@ -834,7 +834,7 @@ function ensurePanel() {
                                         <strong style="font-size: 13px; font-weight: 600; color: var(--SmartThemeBodyColor);">柏宝箱适配 (预设分组)</strong>
                                         <span style="font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(123, 140, 222, 0.2); color: var(--zero-info-color, #4a90e2); font-weight: bold;">拓展兼容</span>
                                     </div>
-                                    <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">千机伞现行预设分组自动只读显示，无需打开此项。此项只额外读取旧版 entryGrouping 格式；未同步的预设仍可在 Zero 内分组。</span>
+                                    <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">千机伞现行预设分组自动联动，无需打开此项。此项只额外读取旧版 entryGrouping 格式。</span>
                                 </div>
                                 <label class="zero-switch">
                                     <input type="checkbox" id="zero-setting-compat-baibai-groups" class="interactable">
@@ -3274,7 +3274,7 @@ export function init() {
 export function renderSettingsTab() {
     const panel = document.getElementById('zero-tab-settings');
     if (panel && !panel.querySelector('.zero-update-notes')) {
-        panel.insertAdjacentHTML('beforeend', '<details class="zero-update-notes"><summary>版本更新说明</summary><p><strong>1.0.1</strong>：TT 2.5.1 兼容，修复快照命名框，自动只读跟随千机伞分组，减少重复刷新。</p><p><strong>1.0.0</strong>：原版预设管理、条目分组与快照。</p></details>');
+        panel.insertAdjacentHTML('beforeend', '<details class="zero-update-notes"><summary>版本更新说明</summary><p><strong>1.0.2</strong>：和千机伞 0.1.54 双向同步当前预设分组，包括新建、改名、排序、删除和条目归属。</p><p><strong>1.0.1</strong>：TT 2.5.1 兼容，修复快照命名框，自动只读跟随千机伞分组，减少重复刷新。</p></details>');
     }
     const isDecouple = UiStateManager.get().decoupleJailbreak === true;
     $(`input[name="zero-setting-decouple"][value="${isDecouple}"]`).prop('checked', true);

@@ -615,7 +615,7 @@ export async function performStitch(itemsA, targetName, position) {
         const nextItem = insertionIdx < orderArray.length ? orderArray[insertionIdx] : null;
         const prevId = prevItem ? ((prevItem && typeof prevItem === 'object') ? prevItem.identifier : prevItem) : null;
         const nextId = nextItem ? ((nextItem && typeof nextItem === 'object') ? nextItem.identifier : nextItem) : null;
-        const followGroups = GroupManager.isReadOnly(targetName);
+        const followGroups = GroupManager.hasShared(targetName) || Boolean(GroupManager.sharedEditor(targetName));
         const tgtGroups = followGroups ? [] : GroupManager.get(targetName);
 
         const prevGroup = prevId ? tgtGroups.find(g => g.ids.includes(prevId)) : null;

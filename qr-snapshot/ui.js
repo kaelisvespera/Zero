@@ -289,7 +289,7 @@ export function markSnapshotDirty() {
             syncModalDynamicState(modal);
             if (_currentPreset && _currentPanels?.entries && _currentPanels.entries.classList.contains('active')
                 && _lastRenderedPresetName === PresetManager.listNamesSync().active
-                && (GroupManager.isReadOnly(_currentPreset.name) || _currentPanels.entries._sharedGroups)
+                && (GroupManager.hasShared(_currentPreset.name) || _currentPanels.entries._sharedGroups)
                 && !modal.querySelector('.zero-confirm') && !msActive) {
                 const signature = JSON.stringify(GroupManager.get(_currentPreset.name).map(({ id, name, ids, col }) => [id, name, ids, col]));
                 if (signature !== _currentPanels.entries._sharedGroupsSignature) renderEntries(_currentPanels.entries, _currentPreset, modal);
@@ -1561,7 +1561,7 @@ function renderEntries(panel, preset, modal) {
 
     const pName = preset.name;
     const groups = GroupManager.get(pName);
-    panel._sharedGroups = GroupManager.isReadOnly(pName);
+    panel._sharedGroups = GroupManager.hasShared(pName);
     panel._sharedGroupsSignature = panel._sharedGroups ? JSON.stringify(groups.map(({ id, name, ids, col }) => [id, name, ids, col])) : null;
     const hidden = HiddenManager.get(pName);
     const assigned = new Set();
@@ -3155,8 +3155,8 @@ function showGroupManager(panel, preset, modal) {
             const actions = h('div', { class: 'zero-group-mgr-actions' });
             const isSingle = g.single || false;
             const isJailbreak = g.type === 'jailbreak';
-            // Jailbreak type toggle
-            actions.appendChild(h('button', {
+            // Zero-only policies do not belong to shared preset groups.
+            if (!GroupManager.hasShared(pName) && !GroupManager.sharedEditor(pName)) actions.appendChild(h('button', {
                 class: 'zero-icon-btn' + (isJailbreak ? ' zero-group-jailbreak-active' : ''),
                 title: isJailbreak ? '破限分组 (点击切换为普通)' : '普通分组 (点击切换为破限)',
                 style: isJailbreak ? 'color: #e88c6e; opacity: 1;' : 'opacity: 0.4;',
@@ -3167,7 +3167,7 @@ function showGroupManager(panel, preset, modal) {
                     renderList();
                 }
             }));
-            actions.appendChild(h('button', {
+            if (!GroupManager.hasShared(pName) && !GroupManager.sharedEditor(pName)) actions.appendChild(h('button', {
                 class: 'zero-icon-btn' + (isSingle ? ' zero-group-single-active' : ''),
                 title: isSingle ? '单选分组 (点击切换为普通)' : '普通分组 (点击切换为单选)',
                 style: isSingle ? 'color: var(--SmartThemeQuoteColor, #7b8cde); opacity: 1;' : 'opacity: 0.55;',

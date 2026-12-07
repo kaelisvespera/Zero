@@ -36,3 +36,15 @@ export function projectGroups(payload, rawOrder, rawPrompts, collapse) {
     }
     return [...byId.values()].sort((a, b) => a.order - b.order);
 }
+
+export const groupBridgeKey = Symbol.for("st-myriad-umbrella:preset-groups:v1");
+
+export function serializeGroups(groups, previous) {
+    const prior = new Map(previous?.groups.map(group => [group.id, group]) ?? []);
+    const assignments = new Map();
+    const rows = groups.map((group, order) => {
+        for (const id of group.ids) assignments.set(id, { groupId: group.id });
+        return { id: group.id, name: group.name, order, collapsed: prior.get(group.id)?.collapsed ?? Boolean(group.col), enabled: group.enabled !== false };
+    });
+    return { groups: rows, prompts: Object.fromEntries(assignments) };
+}

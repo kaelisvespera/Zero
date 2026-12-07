@@ -1,4 +1,4 @@
-import { presetOrderIds, projectGroups, readGroupPayload } from './shared-groups.js';
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from './shared-groups.js';
 
 /**
  * Zero Preset Manager - Data Layer
@@ -1058,8 +1058,17 @@ export const GroupManager = {
         }
     },
 
-    isReadOnly(presetName) {
+    hasShared(presetName) {
         return Boolean(this._readSharedPreset(presetName, true));
+    },
+
+    sharedEditor(presetName) {
+        const bridge = globalThis[groupBridgeKey];
+        return bridge?.canEdit(presetName) ? bridge : null;
+    },
+
+    isReadOnly(presetName) {
+        return this.hasShared(presetName) && !this.sharedEditor(presetName);
     },
 
     _getBaibaiGroups(presetName) {
@@ -1139,32 +1148,34 @@ export const GroupManager = {
     },
 
     _save(presetName, groups) {
-        if (this.isReadOnly(presetName)) return;
+        const bridge = this.sharedEditor(presetName);
+        if (bridge) return bridge.write(presetName, serializeGroups(groups, this._readSharedPreset(presetName, true)?.payload));
+        if (this.hasShared(presetName)) return false;
         const s = getSettings();
         if (!s.groups) s.groups = {};
         Object.defineProperty(s.groups, presetName, { value: groups, enumerable: true, configurable: true, writable: true });
         saveSettings();
+        return true;
     },
 
     create(presetName, name) {
         if (this.isReadOnly(presetName)) return;
-        HistoryManager.record();
-        const groups = this.get(presetName);
+        if (!this.sharedEditor(presetName)) HistoryManager.record();
+        const groups = [...this.get(presetName)];
         const g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids: [], col: false };
         groups.push(g);
-        this._save(presetName, groups);
-        return g;
+        return this._save(presetName, groups) ? g : undefined;
     },
 
     remove(presetName, gid) {
         if (this.isReadOnly(presetName)) return;
-        HistoryManager.record();
+        if (!this.sharedEditor(presetName)) HistoryManager.record();
         this._save(presetName, this.get(presetName).filter(g => g.id !== gid));
     },
 
     rename(presetName, gid, n) {
         if (this.isReadOnly(presetName)) return;
-        HistoryManager.record();
+        if (!this.sharedEditor(presetName)) HistoryManager.record();
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
         if (g) { g.name = n; this._save(presetName, groups); }
@@ -1172,17 +1183,18 @@ export const GroupManager = {
 
     assign(presetName, gid, identifiers) {
         if (this.isReadOnly(presetName)) return;
-        HistoryManager.record();
+        if (!this.sharedEditor(presetName)) HistoryManager.record();
         const groups = this.get(presetName);
-        for (const g of groups) g.ids = g.ids.filter(id => !identifiers.includes(id));
         const tgt = groups.find(x => x.id === gid);
-        if (tgt) tgt.ids.push(...identifiers);
+        if (!tgt) return;
+        for (const g of groups) g.ids = g.ids.filter(id => !identifiers.includes(id));
+        tgt.ids.push(...new Set(identifiers));
         this._save(presetName, groups);
     },
 
     unassign(presetName, identifier) {
         if (this.isReadOnly(presetName)) return;
-        HistoryManager.record();
+        if (!this.sharedEditor(presetName)) HistoryManager.record();
         const groups = this.get(presetName);
         const idsToRemove = Array.isArray(identifier) ? identifier : [identifier];
         for (const g of groups) g.ids = g.ids.filter(id => !idsToRemove.includes(id));
@@ -1190,7 +1202,7 @@ export const GroupManager = {
     },
 
     setCollapse(presetName, gid, collapsed) {
-        if (this.isReadOnly(presetName)) {
+        if (this.hasShared(presetName)) {
             if (!sharedCollapse.has(presetName)) sharedCollapse.set(presetName, new Map());
             sharedCollapse.get(presetName).set(gid, Boolean(collapsed));
             return;
@@ -1201,7 +1213,7 @@ export const GroupManager = {
     },
 
     setSingle(presetName, gid, isSingle) {
-        if (this.isReadOnly(presetName)) return;
+        if (this.hasShared(presetName) || this.sharedEditor(presetName)) return;
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
         if (g) { g.single = isSingle; this._save(presetName, groups); }
@@ -1209,7 +1221,7 @@ export const GroupManager = {
 
     /** Set group type: 'normal' | 'jailbreak' */
     setType(presetName, gid, type) {
-        if (this.isReadOnly(presetName)) return;
+        if (this.hasShared(presetName) || this.sharedEditor(presetName)) return;
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
         if (g) { g.type = type; this._save(presetName, groups); }
@@ -1223,7 +1235,7 @@ export const GroupManager = {
     /** Reorder groups by array of group ids */
     reorder(presetName, orderedIds) {
         if (this.isReadOnly(presetName)) return;
-        HistoryManager.record();
+        if (!this.sharedEditor(presetName)) HistoryManager.record();
         const groups = this.get(presetName);
         const map = new Map(groups.map(g => [g.id, g]));
         const reordered = orderedIds.map(id => map.get(id)).filter(Boolean);
@@ -1233,7 +1245,7 @@ export const GroupManager = {
     },
 
     migrate(sourcePresetName, targetPresetName, promptIdMap) {
-        if (this.isReadOnly(targetPresetName)) return new Map();
+        if (this.hasShared(targetPresetName) || this.sharedEditor(targetPresetName)) return new Map();
         HistoryManager.record();
         const sourceGroups = this.get(sourcePresetName);
         const targetGroups = this.get(targetPresetName);

@@ -247,6 +247,7 @@ if (event_types.PRESET_CHANGED) {
 if (event_types.OAI_PRESET_CHANGED_AFTER) {
     eventSource.on(event_types.OAI_PRESET_CHANGED_AFTER, () => markSnapshotDirty());
 }
+document.addEventListener('st-myriad-umbrella:preset-groups-changed', () => markSnapshotDirty());
 if (event_types.SETTINGS_UPDATED) {
     eventSource.on(event_types.SETTINGS_UPDATED, () => markSnapshotDirty());
 }

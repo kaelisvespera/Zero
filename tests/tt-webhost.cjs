@@ -5,6 +5,8 @@ const { chromium } = require('playwright');
 const fixture = process.env.ZERO_TT_FIXTURE;
 const vendor = path.join(fixture, 'vendor');
 const source = path.resolve(__dirname, '..');
+const umbrella = process.env.ZERO_UMBRELLA_FIXTURE;
+const bridgeBundle = '/fixture/umbrella-groups.js';
 const prefix = '/scripts/extensions/third-party/Zero/';
 const origin = 'http://127.0.0.1:41251';
 const types = { '.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.png':'image/png','.woff2':'font/woff2','.svg':'image/svg+xml' };
@@ -16,6 +18,7 @@ const prelude = `
     const out = handle(request);
     const data = JSON.parse(out.body);
     const settings = JSON.parse(data.settings);
+    settings.main_api = 'openai';
     settings.oai_settings.preset_settings_openai = 'Alpha';
     settings.oai_settings.bind_preset_to_connection = false;
     settings.extension_settings.quickReplyV2 = { isEnabled:true, config:{ setList:[{set:'Review QR',isVisible:true}] } };
@@ -25,7 +28,7 @@ const prelude = `
       return models;
     };
     data.settings = JSON.stringify(settings);
-    data.openai_settings = [JSON.stringify(make('Alpha','alpha-id',true)), JSON.stringify(make('Beta','beta-id',true)), JSON.stringify(make('Local','local-id',false))];
+    data.openai_settings = [JSON.stringify(globalThis.fixturePresetSaves?.Alpha ?? make('Alpha','alpha-id',true)), JSON.stringify(make('Beta','beta-id',true)), JSON.stringify(make('Local','local-id',false))];
     data.openai_setting_names = ['Alpha', 'Beta', 'Local'];
     return { ...out, body: JSON.stringify(data) };
   }`;
@@ -37,11 +40,17 @@ async function run(browser, mobile) {
     page.setDefaultTimeout(9000);
     const errors=[], failed=[];
     page.on('pageerror', error=>errors.push(error.stack || error.message));
-    page.on('console', message=> { if(message.type()==='error' && /Zero/.test(message.text())) errors.push(message.text()); });
+    page.on('console', message=> { if(message.type()==="error" || /Failed to save pending preset/.test(message.text())) errors.push(message.text()); });
     await context.route('**/*', async route => {
         const u = new URL(route.request().url());
         if (u.origin !== origin) return route.abort();
         const n = decodeURIComponent(u.pathname);
+        if (umbrella && n === bridgeBundle) return route.fulfill({path:path.join(umbrella,'src/baibai-preset.bundle.js'),contentType:'text/javascript'});
+        if (n === "/tauri/web-host/install.js") {
+            const host=fs.readFileSync(path.join(vendor,n.slice(1)),"utf8");
+            return route.fulfill({contentType:"text/javascript",body:host.replace("const commands = {",
+                "const commands = { save_preset: ({ dto }) => { globalThis.fixturePresetSaves ??= {}; globalThis.fixturePresetSaves[dto.name] = JSON.parse(dto.preset_json); return { name:dto.name }; },")});
+        }
         if (n === '/') return route.fulfill({ contentType:'text/html',body:baseHtml });
         if (n === '/fixture/boot.mjs') return route.fulfill({contentType:'text/javascript',body:boot});
         if (n === '/fixture/extensions.json') return route.fulfill({json:manifests});
@@ -102,6 +111,50 @@ async function run(browser, mobile) {
             await eventSource.emit(event_types.SETTINGS_UPDATED);
         }, prefix);
         await page.getByText('Alpha renamed',{exact:true}).waitFor({state:'visible'});
+        if (umbrella) {
+            await page.evaluate(async bridgeBundle => {
+                const {enablePresetGrouping} = await import(bridgeBundle);
+                if (!document.getElementById("completion_prompt_manager_list")) document.getElementById("completion_prompt_manager")?.append(Object.assign(document.createElement("ul"),{id:"completion_prompt_manager_list"}));
+                enablePresetGrouping({presetGroupingEditButtonInMenuEnabled:false,presetMobileWholeRowDragEnabled:false,presetVueDragLocked:true},()=>{});
+            },bridgeBundle);
+            const umbrellaTitle = page.locator("[data-preset-group-id=folder-alpha-id] .bai-bai-preset-group-title strong");
+            await umbrellaTitle.waitFor({state:"attached"});
+            const link = await page.evaluate(async prefix => {
+                const {GroupManager, PresetManager, getOpenai} = await import(prefix+"qr-snapshot/state.js");
+                const {oai_settings} = await getOpenai();
+                const read=()=>oai_settings.extensions.baibaiToolkit.presetPromptGroups;
+                GroupManager.rename("Alpha","folder-alpha-id","Renamed from Zero");
+                const extra=GroupManager.create("Alpha","Added from Zero");
+                GroupManager.assign("Alpha",extra.id,["alpha-id","beta-id"]);
+                GroupManager.reorder("Alpha",[extra.id,"folder-alpha-id"]);
+                const moved=read().prompts["alpha-id"].groupId===extra.id;
+                const foreign=Object.hasOwn(read().prompts,"beta-id");
+                const first=read().groups[0].id===extra.id;
+                GroupManager.unassign("Alpha","alpha-id");
+                const removed=!Object.hasOwn(read().prompts,"alpha-id");
+                GroupManager.assign("Alpha","folder-alpha-id",["alpha-id"]);
+                GroupManager.remove("Alpha",extra.id);
+                GroupManager.rename("Beta","folder-beta-id","Cross-preset edit");
+                return {moved,first,foreign,removed,beta:GroupManager.get("Beta")[0].name,remaining:read().groups.length};
+            },prefix);
+            assert.deepEqual(link,{moved:true,first:true,foreign:false,removed:true,beta:"Beta shared",remaining:1});
+            await page.waitForFunction(()=>document.querySelector("[data-preset-group-id=folder-alpha-id] .bai-bai-preset-group-title strong")?.textContent==="Renamed from Zero");
+            await page.waitForFunction(()=>SillyTavern.getContext().getPresetManager("openai").getCompletionPresetByName("Alpha").extensions.baibaiToolkit.presetPromptGroups.groups[0].name==="Renamed from Zero");
+            await page.locator("[data-preset-group-id=folder-alpha-id] .bai-bai-preset-group-action-button.fa-pencil").evaluate(el=>el.click());
+            const renameDialog=page.locator("dialog[open]").last();
+            await renameDialog.locator("input, textarea").first().fill("Renamed from Umbrella");
+            await renameDialog.locator(".popup-button-ok, .popup-button-ok-cancel .ok").first().click();
+            await page.waitForFunction(()=>document.querySelector("[data-preset-group-id=folder-alpha-id] .bai-bai-preset-group-title strong")?.textContent==="Renamed from Umbrella");
+            if (!await page.locator("#zero-modal.open").count()) {
+                await page.locator("#zero-modal").waitFor({state:"hidden"});
+                await button.evaluate(el=>el.click());
+            }
+            await page.locator("#zero-modal").getByText("Renamed from Umbrella",{exact:true}).waitFor({state:"visible"});
+            await page.locator("#update_oai_preset").first().evaluate(el=>el.click());
+            await page.waitForFunction(()=>globalThis.fixturePresetSaves?.Alpha?.extensions?.baibaiToolkit?.presetPromptGroups?.groups[0]?.name==="Renamed from Umbrella");
+            const reopened=await page.evaluate(async prefix=>{const {PresetManager,GroupManager}=await import(prefix+"qr-snapshot/state.js");await PresetManager.switchPreset("Beta",{skipLinkage:true});const beta=GroupManager.get("Beta")[0]?.name;await PresetManager.switchPreset("Alpha",{skipLinkage:true});return [beta,GroupManager.get("Alpha")[0]?.name];},prefix);
+            assert.deepEqual(reopened,["Beta shared","Renamed from Umbrella"]);
+        }
         await page.locator('#zero-modal .zero-tab[data-tab="snapshots"]').click();
         await page.addStyleTag({content:'input[type="text"].zero-input { width:100vw!important; min-width: 480px!important; }'});
         await page.locator('#zero-modal [title="新建快照"]').click();
@@ -119,10 +172,10 @@ async function run(browser, mobile) {
         await page.getByText('Synthetic snapshot',{exact:true}).waitFor({state:'visible'});
         assert.equal(failed.length,0,failed.join(','));
         assert(!errors.some(e=>e.includes(prefix)||e.includes('[Zero]')),errors.join('\n'));
-        console.log(JSON.stringify({mobile,groupSync:true,readonly:true,nativeChangeEvents:contract.events,wrongSnapshotBlocked:true,dialog:dims,saved:true}));
+        console.log(JSON.stringify({mobile,groupSync:true,mutableBridge:Boolean(umbrella),nativeChangeEvents:contract.events,wrongSnapshotBlocked:true,dialog:dims,saved:true}));
     } catch(error) {
         console.error(await page.locator('#zero-modal').evaluate(el=>el.textContent.slice(0,350)).catch(()=>''));
-        console.error(JSON.stringify({mobile,errors,failed,detail:error.stack}));
+        console.error(JSON.stringify({mobile,errors,failed,detail:error.stack,dom:await page.evaluate(()=>({list:document.querySelector('#completion_prompt_manager_list')?.outerHTML.slice(0,600),groups:[...document.querySelectorAll('[data-preset-group-id]')].map(el=>el.dataset.presetGroupId),host:!!document.querySelector('.bai-bai-preset-vue-list-host'),saved:globalThis.fixturePresetSaves?.Alpha?.extensions?.baibaiToolkit?.presetPromptGroups, bridge:globalThis[Symbol.for('st-myriad-umbrella:preset-groups:v1')]?.canEdit('Alpha'),p:document.getElementById('completion_prompt_manager')?.id}))}));
         throw error;
     } finally {await context.close();}
 }
