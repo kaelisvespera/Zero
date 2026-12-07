@@ -1,4 +1,4 @@
-// Reuse the host prompt slots and the preset group order, like the grouped preset editor.
+// Place each group at its first member in the host prompt order.
 export function buildEntryLayout(prompts, groups) {
     const sections = groups.map(group => ({ group, members: [] }));
     const ownerById = new Map();
@@ -15,10 +15,9 @@ export function buildEntryLayout(prompts, groups) {
             slots.push({ prompt });
             continue;
         }
-        if (!section.members.length) slots.push(null);
+        if (!section.members.length) slots.push(section);
         section.members.push(prompt);
     }
-    for (const section of sections) if (!section.members.length) slots.push(null);
-    let nextGroup = 0;
-    return slots.map(slot => slot ?? sections[nextGroup++]);
+    for (const section of sections) if (!section.members.length) slots.push(section);
+    return slots;
 }

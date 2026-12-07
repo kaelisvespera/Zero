@@ -3291,17 +3291,17 @@ export function renderSettingsTab() {
         panel.insertAdjacentHTML("beforeend", `<details class="zero-update-notes">
     <summary>
         <svg class="zero-update-notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.11</span>
+        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.12</span>
         <span class="zero-update-notes-chevron" aria-hidden="true"></span>
     </summary>
     <div class="zero-update-notes-body">
         <section>
             <h4>本次更新</h4>
-            <ul><li>修复 TT 窄屏下分组和快照名称输入框越过弹窗边缘的问题。</li><li>减少分组管理的重复检查和条目数量的重复遍历。</li></ul>
+            <ul><li>条目分组按组内第一条在 TT 预设中的位置显示，组内保留 TT 条目顺序。</li><li>可从单条或多选操作就地新建分组；空组有条目后自动归位。</li></ul>
         </section>
         <section>
-            <h4>上一版 · v1.0.10</h4>
-            <ul><li>缝合的源预设和目标预览按 QR 条目顺序显示，未分组条目直接列出。</li><li>快照换成紧凑工具栏，分组和迁移入口一眼能找到。</li></ul>
+            <h4>上一版 · v1.0.11</h4>
+            <ul><li>修复 TT 窄屏下分组和快照名称输入框越过弹窗边缘的问题。</li><li>减少分组管理的重复检查和条目数量的重复遍历。</li></ul>
         </section>
     </div>
 </details>`);

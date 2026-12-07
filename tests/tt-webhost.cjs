@@ -33,8 +33,12 @@ const prelude = `
     layout.prompts=definitions.map(identifier=>({identifier,name:identifier,content:"Synthetic content",role:"system",system_prompt:false}));
     layout.prompt_order[0].order=["first","a2","middle","b2","a1","b1","last"].map(identifier=>({identifier,enabled:true}));
     layout.extensions={baibaiToolkit:{presetPromptGroups:{version:1,groups:[{id:"a",name:"First group",order:"10",collapsed:false},{id:"b",name:"Second group",order:"2",collapsed:true}],prompts:{a1:{groupId:"a"},a2:{groupId:"a"},b1:{groupId:"b"},b2:{groupId:"b"}}}}};
+    const local = make('Local','local-id',false);
+    local.prompts.unshift({ ...local.prompts[0], identifier:'local-start', name:'Local start' });
+    local.prompts.push({ ...local.prompts[0], identifier:'local-end', name:'Local end' });
+    local.prompt_order[0].order=local.prompts.map(({identifier})=>({identifier,enabled:true}));
     data.settings = JSON.stringify(settings);
-    data.openai_settings = [JSON.stringify(layout),JSON.stringify(globalThis.fixturePresetSaves?.Alpha ?? make('Alpha','alpha-id',true)), JSON.stringify(make('Beta','beta-id',true)), JSON.stringify(make('Local','local-id',false))];
+    data.openai_settings = [JSON.stringify(layout),JSON.stringify(globalThis.fixturePresetSaves?.Alpha ?? make('Alpha','alpha-id',true)), JSON.stringify(make('Beta','beta-id',true)), JSON.stringify(local)];
     const extra = Array.from({length:8}, (_, i) => 'Synthetic extra ' + i);
     data.openai_setting_names = ['Layout','Alpha', 'Beta', 'Local', ...extra];
     data.openai_settings.push(...extra.map((name, index) => JSON.stringify(make(name, 'extra-id-' + index, false))));
@@ -152,9 +156,9 @@ async function run(browser, mobile) {
         const notes=manager.locator(".zero-update-notes");
         await notes.locator("summary").scrollIntoViewIfNeeded();
         assert.equal(await notes.getAttribute("open"),null);
-        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.11");
+        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.12");
         await notes.locator("summary").press("Enter");
-        await notes.getByText("上一版 · v1.0.10",{exact:true}).waitFor({state:"visible"});
+        await notes.getByText("上一版 · v1.0.11",{exact:true}).waitFor({state:"visible"});
         assert.equal(await notes.locator("section").count(),2);
         await manager.locator("#zero-settings-ui-toggle").click();
         await manager.locator("#zero-settings-theme-toggle").click();
@@ -356,7 +360,7 @@ async function run(browser, mobile) {
         const entries = page.locator('#zero-modal .zero-panel.active');
         await entries.locator(".zero-entry[data-id=first]").waitFor({state:"visible"});
         const readRows = () => entries.locator(".zero-toolbar + div").evaluate(el => [...el.children].map(row=>row.dataset.gid ?? row.dataset.id).filter(id=>["a","b","first","middle","last"].includes(id)));
-        assert.deepEqual(await readRows(),["first","b","middle","a","last"]);
+        assert.deepEqual(await readRows(),["first","a","middle","b","last"]);
         assert.equal(await entries.locator("[data-gid=__ungrouped]").count(),0);
         if (umbrella) {
             const nativeRows=page.locator(".bai-bai-preset-top-level-draggable");
@@ -382,7 +386,7 @@ async function run(browser, mobile) {
             await eventSource.emit(event_types.SETTINGS_UPDATED);
         },prefix);
         await page.waitForFunction(()=>document.querySelector("#zero-modal .zero-panel.active .zero-toolbar + div")?.firstElementChild?.dataset.id==="last");
-        assert.deepEqual(await readRows(),["last","first","b","middle","a"]);
+        assert.deepEqual(await readRows(),["last","first","a","middle","b"]);
         // Reopening through the actual QR button must resample the active prompt layout.
         await page.waitForTimeout(450);
         await page.evaluate(()=>{
@@ -413,7 +417,7 @@ async function run(browser, mobile) {
         await button.evaluate(el=>el.click());
         await entries.locator(".zero-entry[data-id=first]").waitFor({state:"visible"});
         await page.waitForFunction(()=>document.querySelector("#zero-modal .zero-panel.active .zero-toolbar + div")?.firstElementChild?.dataset.id==="first",undefined,{timeout:2500});
-        assert.deepEqual(await readRows(),["first","b","middle","a","last"]);
+        assert.deepEqual(await readRows(),["first","a","middle","b","last"]);
         await page.evaluate(()=>window.resumeFixtureSettingsEvents());
         await page.waitForTimeout(200);
         await button.evaluate(el=>el.click());
@@ -430,7 +434,7 @@ async function run(browser, mobile) {
         await stitchB.locator("[data-gid=b]").first().waitFor({state:"attached"});
         const orderA=await stitchA.evaluate(el=>Array.from(el.children).map(x=>x.dataset.gid||x.dataset.entryId).filter(id=>["a","b","first","middle","last"].includes(id)));
         const orderB=await stitchB.evaluate(el=>Array.from(el.children).map(x=>x.dataset.gid||x.dataset.entryId).filter(id=>["a","b","first","middle","last"].includes(id)));
-        assert.deepEqual(orderA,["first","b","middle","a","last"]);
+        assert.deepEqual(orderA,["first","a","middle","b","last"]);
         assert.deepEqual(orderB,orderA);
         await page.evaluate(async prefix=>{
             const {PresetManager}=await import(prefix+"qr-snapshot/state.js");
@@ -449,10 +453,12 @@ async function run(browser, mobile) {
         const bodyB=groupB.locator(".stitch-group-body");
         await bodyB.waitFor({state:"attached"});
         if (await bodyB.evaluate(el=>getComputedStyle(el).display==="none")) await groupB.locator(".stitch-group-header").click();
+        const groupA=stitchA.locator(".stitch-group[data-gid=a]");
+        if (await groupA.locator(".stitch-group-body").evaluate(el=>getComputedStyle(el).display==="none")) await groupA.locator(".stitch-group-header").click();
         await stitchA.locator('[data-entry-id="last"] .stitch-item-cb').check();
         await stitchA.locator('[data-entry-id="middle"] .stitch-item-cb').check();
         await manager.locator("#stitch-range").click();
-        assert.deepEqual(await stitchA.locator(".stitch-item-cb:checked").evaluateAll(rows=>rows.map(r=>r.closest("[data-entry-id]").dataset.entryId)),["last","first","b2","b1","middle"]);
+        assert.deepEqual(await stitchA.locator(".stitch-item-cb:checked").evaluateAll(rows=>rows.map(r=>r.closest("[data-entry-id]").dataset.entryId)),["last","first","a2","a1","middle"]);
         for(const list of [stitchA,stitchB]){
             assert.deepEqual(await list.locator("[data-gid=b] [data-entry-id]").evaluateAll(rows=>rows.map(r=>r.dataset.entryId)),["b2","b1"]);
             assert.equal(await list.locator("[data-gid=__ungrouped]").count(),0);
@@ -477,6 +483,16 @@ async function run(browser, mobile) {
             assert.deepEqual(d,{input:true,box:true,actions:true,scroll:true});
         };
         await page.locator("#zero-modal .zero-preset-select").selectOption("Local");
+        const localEntry=entries.locator(".zero-entry[data-id=local-id]");
+        await localEntry.locator('[data-action="folder"]').evaluate(el=>el.click());
+        await page.getByRole("button",{name:"就地新建分组",exact:true}).click();
+        const inlineGroup=page.getByRole("dialog",{name:"新建分组并移入此条目",exact:true});
+        await inlineGroup.getByRole("textbox").fill("In-place fixture");
+        await inlineGroup.getByRole("button",{name:"确认",exact:true}).click();
+        const localRows=await entries.locator(".zero-toolbar + div").evaluate(el=>[...el.children].filter(row=>row.dataset.id||row.dataset.gid).map(row=>row.dataset.id??row.querySelector(".zero-entry")?.dataset.id));
+        assert.deepEqual(localRows.filter(id=>id?.startsWith("local-")),["local-start","local-id","local-end"]);
+        await entries.locator(".zero-group").getByText("In-place fixture",{exact:true}).waitFor();
+
         await entries.getByRole("button",{name:"分组",exact:true}).click();
         const newGroup=page.locator("#zero-modal .zero-group-mgr-box").getByRole("button",{name:"新建分组",exact:true});
         await newGroup.click();

@@ -1702,8 +1702,6 @@ function setupEntriesDelegation(panel) {
             } else if (action.dataset.action === 'clone') {
                 cloneEntryPrompt(prompt, panel);
             } else if (action.dataset.action === 'folder') {
-                const groups = GroupManager.get(_currentPreset.name);
-                if (groups.length === 0) { toastr.info('请先在「分组管理」中创建分组'); return; }
                 const groupId = entry.closest('.zero-group')?.dataset.gid;
                 showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, groupId);
             } else if (action.dataset.action === 'preview') {
@@ -1911,8 +1909,6 @@ function showEntryContextMenu(panel, entry, prompt) {
                 });
             });
         } else if (act === 'folder') {
-            const groups = GroupManager.get(_currentPreset.name);
-            if (groups.length === 0) { toastr.info('请先在「分组管理」中创建分组'); return; }
             const groupId = entry.closest('.zero-group')?.dataset.gid;
             showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, groupId);
         } else if (act === 'multi-select') {
@@ -2332,6 +2328,20 @@ function showBatchGroupAssign(modal, panel, preset) {
         h('div', { class: 'zero-confirm-msg', text: `对 ${msSelected.size} 个条目进行分组操作：` })
     );
     
+    menuContent.appendChild(h('button', {
+        class: 'zero-menu-item',
+        html: '<i class="fa-solid fa-folder-plus"></i> 就地新建分组',
+        onclick: () => {
+            const identifiers = [...msSelected];
+            showPrompt(menuBox, '新建分组并移入所选条目', '', name => {
+                if (!GroupManager.create(pName, name, preset.prompts, identifiers)) return;
+                menuBox.remove();
+                exitMultiSelect();
+                renderEntries(panel, preset, modal);
+            });
+        },
+    }));
+
     // 从分组中清除选项
     menuContent.appendChild(h('button', {
         class: 'zero-menu-item',
@@ -2347,22 +2357,18 @@ function showBatchGroupAssign(modal, panel, preset) {
         }
     }));
 
-    if (groups.length === 0) {
-        menuContent.appendChild(h('div', { class: 'zero-confirm-msg', style: 'font-size: 11px; opacity: 0.5; margin-top: 10px;', text: '暂无可用分组（请先在快照面板的 XML/分组设置中创建分组）' }));
-    } else {
-        groups.forEach(g => {
-            menuContent.appendChild(h('button', {
-                class: 'zero-menu-item',
-                html: `<i class="fa-solid fa-folder"></i> 移入「${g.name}」`,
-                onclick: () => {
-                    GroupManager.assign(pName, g.id, Array.from(msSelected));
-                    menuBox.remove();
-                    exitMultiSelect();
-                    renderEntries(panel, preset, modal);
-                }
-            }));
-        });
-    }
+    groups.forEach(g => {
+        menuContent.appendChild(h('button', {
+            class: 'zero-menu-item',
+            html: `<i class="fa-solid fa-folder"></i> 移入「${g.name}」`,
+            onclick: () => {
+                GroupManager.assign(pName, g.id, Array.from(msSelected));
+                menuBox.remove();
+                exitMultiSelect();
+                renderEntries(panel, preset, modal);
+            }
+        }));
+    });
 
     menuContent.appendChild(h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px' },
         h('button', { class: 'zero-btn', text: '取消', onclick: (e) => { e.stopPropagation(); menuBox.remove(); } })
@@ -2399,7 +2405,11 @@ function showGroupAssignMenu(modal, panel, preset, prompt, groupId) {
             }});
         }
     });
-    if (menuItems.length === 0) { toastr.info('没有可用的分组操作'); return; }
+    menuItems.unshift({ label: '就地新建分组', icon: 'fa-folder-plus', action: () => {
+        showPrompt(modal, '新建分组并移入此条目', '', name => {
+            if (GroupManager.create(pName, name, preset.prompts, [prompt.identifier])) renderEntries(panel, preset, modal);
+        });
+    }});
 
     const menuBox = h('div', { class: 'zero-confirm' });
     const menuContent = h('div', { class: 'zero-confirm-box zero-menu-box' },

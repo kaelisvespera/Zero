@@ -1166,11 +1166,19 @@ export const GroupManager = {
         return true;
     },
 
-    create(presetName, name) {
+    create(presetName, name, prompts = [], identifiers = []) {
         if (this.isReadOnly(presetName)) return;
+        const wanted = new Set(identifiers.map(String));
+        const ids = [];
+        for (const prompt of prompts) {
+            const id = String(prompt.identifier);
+            if (wanted.delete(id)) ids.push(id);
+        }
+        if (identifiers.length && !ids.length) return;
         if (!this.sharedEditor(presetName)) HistoryManager.record();
-        const groups = [...this.get(presetName)];
-        const g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids: [], col: false };
+        const members = new Set(ids);
+        const groups = this.get(presetName).map(g => members.size ? { ...g, ids: g.ids.filter(id => !members.has(String(id))) } : g);
+        const g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids, col: false };
         groups.push(g);
         return this._save(presetName, groups) ? g : undefined;
     },
