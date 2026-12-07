@@ -29,3 +29,14 @@ test("find and replace looks up non-overlapping literal Unicode matches", async 
  assert.deepEqual(literalMatches("A a A", "a"),[2]);
  assert.deepEqual(literalMatches("甲", ""),[]);
 });
+
+test("whole-preset folders preserve order, active preset names and underlying data", async () => {
+ const {bucketPresets,movePresets,removePresetFolder,LOOSE_PRESETS}=await import("../preset-manager/preset-folders.js");
+ const input={folders:[{id:"f",name:"常用"}],members:[["B","f"]]};
+ const next=movePresets(input,["A","__proto__"],"f");
+ assert.deepEqual(bucketPresets(["A","C","B","__proto__"],next).map(x=>x.names),[["A","B","__proto__"],["C"]]);
+ assert.equal(movePresets(input,["B"],"missing"),input);
+ assert.deepEqual(movePresets(next,["B"],LOOSE_PRESETS).members,[["A","f"],["__proto__","f"]]);
+ assert.deepEqual(removePresetFolder(next,"f"),{folders:[],members:[]});
+ assert.deepEqual(input.members,[["B","f"]]);
+});

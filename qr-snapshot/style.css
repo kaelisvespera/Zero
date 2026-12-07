@@ -2012,3 +2012,58 @@
     outline: 2px solid var(--SmartThemeQuoteColor, currentColor);
     outline-offset: -2px;
 }
+
+#zero-tab-manage :is(.zero-folder-bar, .zero-folder-context, .zero-folder-selection, .zero-folder-actions, .zero-folder-move-form, .zero-folder-removal) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+#zero-tab-manage :is(.zero-folder-context, .zero-folder-move, .zero-folder-move-form, .zero-folder-sheet, .zero-folder-removal)[hidden] { display: none; }
+#zero-tab-manage :is(.zero-folder-bar, .zero-folder-move-form) select { flex: 1 1 8em; min-width: 0; max-width: 100%; }
+#zero-tab-manage :is(.zero-folder-bar, .zero-folder-context, .zero-folder-sheet, .zero-folder-move) :is(select, input[type="text"], button) {
+    box-sizing: border-box;
+    min-height: 38px;
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    background: var(--SmartThemeChatTintColor, transparent);
+    color: var(--SmartThemeBodyColor, inherit);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 9px;
+}
+#zero-tab-manage :is(.zero-folder-context, .zero-folder-move) { font-size: 12px; }
+#zero-tab-manage :is(#manage-folder-context-name, #manage-folder-count) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#zero-tab-manage #manage-folder-context-name { color: var(--SmartThemeQuoteColor, currentColor); font-weight: 600; }
+#zero-tab-manage :is(.zero-folder-sheet, .zero-folder-move) {
+    flex-shrink: 0;
+    padding: 9px 10px;
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    border-radius: 10px;
+}
+#zero-tab-manage .zero-folder-sheet { display: grid; gap: 7px; }
+#zero-tab-manage .zero-folder-sheet label { font-size: 13px; font-weight: 600; }
+#zero-tab-manage .zero-folder-sheet input { width: 100% !important; min-width: 0 !important; }
+#zero-tab-manage .zero-folder-removal { border-top: 1px solid var(--SmartThemeBorderColor, #777); padding-top: 8px; justify-content: space-between; font-size: 11px; }
+#zero-tab-manage .zero-folder-move-form { margin-top: 8px; }
+#zero-tab-manage :is(.zero-folder-primary, #manage-folder-open-new) {
+    border-color: var(--SmartThemeQuoteColor, currentColor);
+    color: var(--SmartThemeQuoteColor, currentColor);
+    font-weight: 600;
+}
+#zero-tab-manage .zero-folder-danger { color: var(--SmartThemeErrorColor, #c54040); }
+#zero-tab-manage .zero-folder-move button:disabled { opacity: .5; }
+#zero-tab-manage .zero-folder-heading {
+    margin: 5px 0 0;
+    padding: 4px 12px;
+    font-size: 12px;
+    color: var(--SmartThemeQuoteColor, currentColor);
+    overflow-wrap: anywhere;
+}
+#zero-tab-manage .zero-folder-empty { text-align: center; padding: 16px 8px; font-size: 13px; }
+#zero-tab-manage .manage-preset-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#zero-tab-manage :is(.zero-folder-bar, .zero-folder-context, .zero-folder-sheet, .zero-folder-move) :focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, currentColor);
+    outline-offset: -2px;
+}

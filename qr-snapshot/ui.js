@@ -1,3 +1,4 @@
+import { syncPresetFolderSelect } from '../preset-manager/preset-folders.js';
 /**
  * Zero Preset Manager - UI
  * Performance-optimized v2: innerHTML templates, event delegation, lazy rendering.
@@ -384,6 +385,7 @@ function enableClickOutside() {
         // Guard 3: If clicking on toastr or alert or menu button or minimized badge or confirm/preview box, ignore
         if (target.closest && (
             target.closest('#zero-modal') ||
+            target.closest('#gr-global-dropdown-container') ||
             target.closest('.zero-modal') ||
             target.closest('.zero-modal-card') ||
             target.closest('#zero-preset-btn') ||
@@ -711,23 +713,7 @@ function syncModalDynamicState(modalEl, listInfo) {
         return (nativeSelect && nativeSelect.selectedIndex >= 0) ? nativeSelect.options[nativeSelect.selectedIndex].textContent.trim() : null;
     })();
 
-    if (select) {
-        const currentOpts = Array.from(select.options).map(o => o.value);
-        const isListChanged = currentOpts.length !== filteredNames.length || currentOpts.some((val, idx) => val !== filteredNames[idx]);
-
-        if (isListChanged) {
-            select.innerHTML = '';
-            filteredNames.forEach(n => {
-                const opt = document.createElement('option');
-                opt.value = n;
-                opt.textContent = n;
-                if (n === activeNativeName) opt.selected = true;
-                select.appendChild(opt);
-            });
-        } else if (activeNativeName && select.value !== activeNativeName) {
-            select.value = activeNativeName;
-        }
-    }
+    syncPresetFolderSelect(select, filteredNames, activeNativeName);
     const streamBtn = modalEl.querySelector('.zero-stream-btn');
     if (streamBtn) {
         const isStreamOn = StreamManager.isStreamEnabled();
@@ -828,11 +814,7 @@ function buildModal(modal, preset, listInfo) {
 
     const select = h('select', { class: 'zero-preset-select' });
     const filteredNames = (listInfo.names || []).filter(n => !n.startsWith('★'));
-    filteredNames.forEach(n => {
-        const opt = h('option', { value: n, text: n });
-        if (n === preset.name) opt.selected = true;
-        select.appendChild(opt);
-    });
+    syncPresetFolderSelect(select, filteredNames, preset.name);
     select.addEventListener('change', async () => {
         const name = select.value;
         await flushToggles();
@@ -4716,9 +4698,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
     settingsSection.body.appendChild(formContainer);
 
     const sourceSelect = h('select', { class: 'zero-preset-select', style: 'width:100%;' });
-    filteredSourcePresets.forEach(name => {
-        sourceSelect.appendChild(h('option', { value: name, text: name }));
-    });
+    syncPresetFolderSelect(sourceSelect, filteredSourcePresets, null);
 
     const sourceRow = h('div', { class: 'zero-migration-form-row' },
         h('label', { text: '来源预设' }),

@@ -1,3 +1,4 @@
+import { syncPresetFolderSelect } from './preset-folders.js';
 /**
  * Preset Manager Extension for Zero
  * Handles button injection into the Extensions menu and full-screen tabbed panel.
@@ -86,31 +87,12 @@ export async function populatePresetSelects() {
         const normalNames = list.names.filter(n => !n.startsWith('★'));
         const favNames = list.names.filter(n => n.startsWith('★'));
 
-        const buildOptionsHtml = (placeholderText = '-- 请选择预设 --') => {
-            let html = `<option value="">${placeholderText}</option>`;
-            if (normalNames.length > 0) {
-                html += `<optgroup label="📂 我的预设">`;
-                normalNames.forEach(name => {
-                    html += `<option value="${name}">${name}</option>`;
-                });
-                html += `</optgroup>`;
-            }
-            if (favNames.length > 0) {
-                html += `<optgroup label="⭐ 我的收藏夹">`;
-                favNames.forEach(name => {
-                    const displayName = name.slice(1);
-                    html += `<option value="${name}">${displayName}</option>`;
-                });
-                html += `</optgroup>`;
-            }
-            return html;
-        };
-
-        $selectA.html(buildOptionsHtml('-- 请选择对比预设 A --'));
-        $selectB.html(buildOptionsHtml('-- 请选择对比预设 B --'));
-        $stitchA.html(buildOptionsHtml('-- 请选择源预设 A --'));
-        $stitchB.html(buildOptionsHtml('-- 请选择目标预设 B --'));
-        $checkS.html(buildOptionsHtml('-- 请选择自查预设 --'));
+        const fill = (select, placeholder) => syncPresetFolderSelect(select[0], normalNames, null, { placeholder, favorites: favNames });
+        fill($selectA, "-- 请选择对照预设 A --");
+        fill($selectB, "-- 请选择对照预设 B --");
+        fill($stitchA, "-- 请选择源预设 A --");
+        fill($stitchB, "-- 请选择目标预设 B --");
+        fill($checkS, "-- 请选择自查预设 --");
 
         if (_contrast) _contrast.pruneManualLinks(list.names);
         if (_regex) _regex.populateRegexSelects(list);
@@ -639,14 +621,45 @@ function ensurePanel() {
 
                 <!-- Manage Tab -->
                 <div id="zero-tab-manage" class="zero-tab-content" style="padding: 12px; display: none; flex-direction: column; gap: 12px; flex: 1; overflow: hidden; height: 100%;">
-                    <div style="display: flex; gap: 8px; margin-bottom: 4px; flex-shrink: 0;">
-                        <button id="manage-import" class="interactable" style="flex: 1; padding: 10px; font-size: 13px; background: var(--SmartThemeQuoteColor); color: white; border: none; border-radius: 8px;"><i class="fa-solid fa-file-import"></i> 批量导入</button>
-                        <button id="manage-delete" class="interactable" style="flex: 1; padding: 10px; font-size: 13px; background: rgba(255,100,100,0.1); color: #ff5555; border: none; border-radius: 8px;"><i class="fa-solid fa-trash-can"></i> 批量删除</button>
+                    <div style="display: flex; gap: 8px; justify-content: flex-end; flex-shrink: 0;">
+                        <button id="manage-import" class="zero-btn interactable" style="min-height: 36px;"><i class="fa-solid fa-file-import"></i> 批量导入</button>
+                    </div>
+                    <div class="zero-folder-bar">
+                        <select id="manage-folder-filter" aria-label="筛选预设分组"></select>
+                        <button type="button" id="manage-folder-open-new"><i class="fa-solid fa-plus" aria-hidden="true"></i> 新建分组</button>
+                    </div>
+                    <div class="zero-folder-context" id="manage-folder-context" hidden>
+                        <span id="manage-folder-context-name"></span>
+                        <button type="button" id="manage-folder-open-edit">管理此组</button>
+                    </div>
+                    <div class="zero-folder-sheet" id="manage-folder-form" hidden>
+                        <label for="manage-folder-name" id="manage-folder-form-title">新建分组</label>
+                        <input id="manage-folder-name" type="text" maxlength="32" autocomplete="off" placeholder="例如：常用预设">
+                        <div class="zero-folder-actions">
+                            <button type="button" class="zero-folder-primary" id="manage-folder-save">创建分组</button>
+                            <button type="button" id="manage-folder-cancel">取消</button>
+                        </div>
+                        <div class="zero-folder-removal" id="manage-folder-removal" hidden>
+                            <span>移除分组后，组内预设回到未分组。</span>
+                            <button type="button" id="manage-folder-remove">移除分组</button>
+                        </div>
+                    </div>
+                    <div class="zero-folder-move" id="manage-folder-move-bar" hidden>
+                        <div class="zero-folder-selection">
+                            <span id="manage-folder-count" aria-live="polite"></span>
+                            <button type="button" id="manage-folder-open-move" aria-expanded="false" aria-controls="manage-folder-move-form">移到分组…</button>
+                            <button type="button" class="zero-folder-danger" id="manage-delete">删除所选</button>
+                        </div>
+                        <div class="zero-folder-move-form" id="manage-folder-move-form" hidden>
+                            <select id="manage-folder-destination" aria-label="移动所选预设到"></select>
+                            <button type="button" class="zero-folder-primary" id="manage-folder-move">确认移动</button>
+                            <button type="button" id="manage-folder-cancel-move">取消</button>
+                        </div>
                     </div>
                     <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 4px; font-size: 12px; opacity: 0.6; flex-shrink: 0;">
-                        <span>全部预设</span>
+                        <span>当前列表</span>
                         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
-                            <input type="checkbox" id="manage-select-all" class="interactable"> <span>全选</span>
+                            <input type="checkbox" id="manage-select-all" class="interactable"> <span>全选本列表</span>
                         </label>
                     </div>
                     <div id="manage-preset-list" style="display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto;"></div>
@@ -3061,7 +3074,8 @@ function ensurePanel() {
     $('#manage-delete').on('click', () => _manage.handleBatchDelete());
     $('#manage-select-all').on('change', function() {
         const checked = $(this).is(':checked');
-        $('#manage-preset-list input[type="checkbox"]:not(:disabled)').prop('checked', checked);
+        $('#manage-preset-list input[data-manage-preset]').prop('checked', checked);
+        _manage.updateManageSelection();
     });
 
     if (_contrast && typeof _contrast.initScroll === 'function') _contrast.initScroll();
@@ -3073,6 +3087,7 @@ function ensurePanel() {
 function renderTabContent(tab) {
     if (tab === 'manage') {
         if (!renderedTabs.has('manage')) {
+            _manage.initManageFolders();
             _manage.renderManageTab();
             renderedTabs.add('manage');
         }
@@ -3277,22 +3292,17 @@ export function renderSettingsTab() {
         panel.insertAdjacentHTML("beforeend", `<details class="zero-update-notes">
     <summary>
         <svg class="zero-update-notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.4</span>
+        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.5</span>
         <span class="zero-update-notes-chevron" aria-hidden="true"></span>
     </summary>
     <div class="zero-update-notes-body">
         <section>
             <h4>本次更新</h4>
-            <ul>
-                <li>条目和分组沿用预设顺序，没进组的条目直接显示。</li>
-                <li>更新说明改为跟随主题的折叠卡片。</li>
-                <li>背景图片地址框在窄屏不再挤掉「清除」按钮。</li>
-                <li>条目内容支持查找、逐处替换和全部替换。</li>
-            </ul>
+            <ul><li>管理页可给整套预设分组、批量移动和筛选；Zero 的预设下拉框支持千机伞美化。</li></ul>
         </section>
         <section>
-            <h4>上一版 · v1.0.3</h4>
-            <ul><li>对齐魔法棒菜单里的「预设管理」入口。</li></ul>
+            <h4>上一版 · v1.0.4</h4>
+            <ul><li>条目沿用预设顺序，新增查找替换；更新说明和背景图片地址框适配窄屏。</li></ul>
         </section>
     </div>
 </details>`);

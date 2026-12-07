@@ -1,55 +1,175 @@
+import { ALL_PRESETS, LOOSE_PRESETS, bucketPresets, getPresetFolders, movePresets, removePresetFolder, renamePresetFolderMember, savePresetFolders } from './preset-folders.js';
 import { PresetManager, HistoryManager } from '../qr-snapshot/state.js';
 import { escapeHtml, refreshNativePresetManager } from './utils.js';
 import { populatePresetSelects, getPresetsList } from './main.js';
 
-export async function renderManageTab() {
-    const $list = $('#manage-preset-list');
-    $list.html('<p style="text-align: center; padding: 20px;"><i class="fa-solid fa-spinner fa-spin"></i> 加载中...</p>');
+let activeFilter = ALL_PRESETS;
+let renderTicket = 0;
 
-    try {
-        const list = await getPresetsList();
-        const activeName = list.active;
-        
-        $list.empty();
-        $('#manage-select-all').prop('checked', false);
+function selectedNames() {
+    return [...document.querySelectorAll('#manage-preset-list input[data-manage-preset]:checked')]
+        .map(input => input.closest('.manage-preset-row').dataset.name);
+}
 
-        if (list.names.length === 0) {
-            $list.html('<p style="text-align: center; opacity: 0.5; padding: 20px;">暂无预设</p>');
-            return;
+export function updateManageSelection() {
+    const checked = selectedNames();
+    const inputs = document.querySelectorAll('#manage-preset-list input[data-manage-preset]');
+    const all = document.getElementById('manage-select-all');
+    all.checked = inputs.length > 0 && checked.length === inputs.length;
+    all.indeterminate = checked.length > 0 && checked.length < inputs.length;
+    all.disabled = !inputs.length;
+    const active = PresetManager.listNamesSync().active;
+    const deletable = checked.filter(name => name !== active).length;
+    const deleteBtn = document.getElementById('manage-delete');
+    deleteBtn.disabled = !deletable;
+    deleteBtn.title = '只删除勾选且未使用的预设';
+    const bar = document.getElementById('manage-folder-move-bar');
+    bar.hidden = !checked.length;
+    if (!checked.length) setMoveForm(false);
+    document.getElementById('manage-folder-count').textContent = '已选 ' + checked.length + ' 套';
+}
+
+function setMoveForm(open) {
+    const form = document.getElementById('manage-folder-move-form');
+    const trigger = document.getElementById('manage-folder-open-move');
+    form.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
+}
+
+export function initManageFolders() {
+    const panel = document.getElementById('zero-tab-manage');
+    if (!panel || panel._zeroPresetFoldersBound) return;
+    panel._zeroPresetFoldersBound = true;
+    const q = selector => panel.querySelector(selector);
+    const filter = q('#manage-folder-filter');
+    const destination = q('#manage-folder-destination');
+    const input = q('#manage-folder-name');
+    const form = q('#manage-folder-form');
+    let editId = null;
+    const closeForm = () => { form.hidden = true; editId = null; input.value = ""; };
+    function openForm(folder) {
+        editId = folder?.id ?? null;
+        input.value = folder?.name ?? "";
+        q("#manage-folder-form-title").textContent = folder ? "管理此组" : "新建分组";
+        q("#manage-folder-save").textContent = folder ? "保存名称" : "创建分组";
+        q("#manage-folder-removal").hidden = !folder;
+        form.hidden = false;
+        input.focus({ preventScroll: true });
+    }
+    const refresh = async () => { await renderManageTab(); await populatePresetSelects(); };
+    const write = async (next, message) => {
+        savePresetFolders(next);
+        await refresh();
+        globalThis.toastr?.success?.(message);
+    };
+    filter.addEventListener('change', () => {
+        activeFilter = filter.value;
+        closeForm();
+        setMoveForm(false);
+        void renderManageTab({ retainSelection: false });
+    });
+    panel.addEventListener('change', event => {
+        if (event.target.matches('input[data-manage-preset]')) updateManageSelection();
+        if (event.target === destination) q('#manage-folder-move').disabled = !destination.value;
+    });
+    q("#manage-folder-open-move").addEventListener("click", () => setMoveForm(q("#manage-folder-move-form").hidden));
+    q("#manage-folder-cancel-move").addEventListener("click", () => { setMoveForm(false); q("#manage-folder-open-move").focus(); });
+    q("#manage-folder-open-new").addEventListener("click", () => openForm(null));
+    q("#manage-folder-open-edit").addEventListener("click", () => {
+        const selected = getPresetFolders().folders.find(folder => folder.id === activeFilter);
+        if (selected) openForm(selected);
+    });
+    q("#manage-folder-cancel").addEventListener("click", () => { const back = editId ? "#manage-folder-open-edit" : "#manage-folder-open-new"; closeForm(); q(back).focus(); });
+    q("#manage-folder-save").addEventListener("click", () => void editFolder(Boolean(editId)));
+    input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            void editFolder(Boolean(editId));
         }
+    });
+    async function editFolder(rename) {
+        const name = input.value.trim();
+        const data = getPresetFolders();
+        const target = rename && data.folders.find(folder => folder.id === editId);
+        if (rename && !target) return;
+        if (!name) { input.focus(); return globalThis.toastr?.warning?.('请填写分组名称'); }
+        if (['全部预设','未分组','我的预设','我的收藏夹'].includes(name) || data.folders.some(folder => folder.name === name && folder.id !== target?.id)) {
+            return globalThis.toastr?.warning?.('这个分组名已被使用');
+        }
+        const id = target?.id ?? crypto.randomUUID();
+        closeForm();
+        await write({ ...data, folders: target ? data.folders.map(folder => folder.id === id ? { id, name } : folder) : [...data.folders, { id, name }] }, target ? '已修改分组名称' : '已新建分组');
+    }
+    q('#manage-folder-remove').addEventListener('click', async () => {
+        const data = getPresetFolders();
+        const next = removePresetFolder(data, editId);
+        if (next === data) return;
+        activeFilter = ALL_PRESETS;
+        closeForm();
+        await write(next, '已移除分组，预设保留在未分组');
+    });
+    q('#manage-folder-move').addEventListener('click', async () => {
+        const chosen = destination.value;
+        if (!chosen) return;
+        const names = new Set((await getPresetsList()).names);
+        const data = getPresetFolders();
+        const next = movePresets(data, selectedNames().filter(name => names.has(name)), chosen);
+        if (next !== data) {
+            panel.querySelectorAll('input[data-manage-preset]:checked').forEach(input => { input.checked = false; });
+            await write(next, chosen === LOOSE_PRESETS ? '已移出分组' : '已移动所选预设');
+        }
+    });
+}
 
-        const rowParts = [];
-        list.names.forEach(name => {
-            const isActive = name === activeName;
-            rowParts.push(`
-                <div class="manage-preset-row interactable" data-name="${escapeHtml(name)}" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,0.03); border-radius: 8px; font-size: 13px;">
-                    <input type="checkbox" class="interactable" style="flex-shrink: 0;" ${isActive ? 'disabled' : ''}>
-                    <div style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${name}</div>
-                    ${isActive ? '<span style="font-size: 11px; color: var(--SmartThemeQuoteColor); opacity: 0.8; margin-right: 4px;">使用中</span>' : ''}
-                    <button class="manage-preset-rename interactable zero-icon-btn" data-name="${escapeHtml(name)}" title="重命名" style="flex-shrink: 0; opacity: 0.6; padding: 2px 6px; cursor: pointer; transition: opacity 0.15s;">
-                        <i class="fa-solid fa-pen-to-square"></i>
-                    </button>
-                </div>
-            `);
-        });
-        $list.html(rowParts.join(''));
-
-        $('.manage-preset-row').off('click').on('click', function(e) {
-            if ($(e.target).is('input') || $(e.target).closest('.manage-preset-rename').length) return;
-            const $cb = $(this).find('input[type="checkbox"]');
-            if ($cb.is(':disabled')) return;
-            $cb.prop('checked', !$cb.is(':checked'));
-        });
-
-        $('.manage-preset-rename').off('click').on('click', async function(e) {
-            e.stopPropagation();
-            const name = $(this).data('name');
-            await handleRename(name);
-        });
-
-    } catch (e) {
-        console.error('[Zero] Failed to render manage tab:', e);
-        $list.html('<p style="text-align: center; color: var(--SmartThemeShadowColor);">加载失败</p>');
+export async function renderManageTab({ retainSelection = true } = {}) {
+    const listEl = document.getElementById('manage-preset-list');
+    if (!listEl) return;
+    const ticket = ++renderTicket;
+    const priorSelection = new Set(retainSelection ? selectedNames() : []);
+    try {
+        const { active, names } = await getPresetsList();
+        if (ticket !== renderTicket || !listEl.isConnected) return;
+        const data = getPresetFolders();
+        const groups = bucketPresets(names, data);
+        const filter = document.getElementById('manage-folder-filter');
+        const destination = document.getElementById('manage-folder-destination');
+        filter.replaceChildren(new Option('全部预设', ALL_PRESETS), ...data.folders.map(folder => new Option(folder.name, folder.id)), new Option('未分组', LOOSE_PRESETS));
+        if (![ALL_PRESETS, LOOSE_PRESETS].includes(activeFilter) && !data.folders.some(folder => folder.id === activeFilter)) activeFilter = ALL_PRESETS;
+        filter.value = activeFilter;
+        destination.replaceChildren(new Option('移到分组…', ''), ...data.folders.map(folder => new Option(folder.name, folder.id)), new Option('移出当前分组', LOOSE_PRESETS));
+        document.getElementById('manage-folder-move').disabled = true;
+        const currentFolder = data.folders.find(folder => folder.id === activeFilter);
+        document.getElementById("manage-folder-context").hidden = !currentFolder;
+        document.getElementById("manage-folder-context-name").textContent = currentFolder?.name ?? "";
+        document.getElementById("manage-folder-open-move").disabled = !data.folders.length;
+        const displayed = activeFilter === ALL_PRESETS ? groups : groups.filter(group => group.id === activeFilter);
+        const rows = [];
+        for (const group of displayed) {
+            if (!group.names.length) continue;
+            if (activeFilter === ALL_PRESETS && data.folders.length) rows.push('<h3 class="zero-folder-heading">' + escapeHtml(group.label) + '</h3>');
+            for (const name of group.names) {
+                const safe = escapeHtml(name);
+                rows.push('<div class="manage-preset-row interactable" data-name="' + safe + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(255,255,255,.03);border-radius:8px;font-size:13px">'
+                    + '<input type="checkbox" data-manage-preset class="interactable" aria-label="选择 ' + safe + '"' + (priorSelection.has(name) ? ' checked' : '') + '>'
+                    + '<span class="manage-preset-name" title="' + safe + '">' + safe + '</span>'
+                    + (name === active ? '<small style="color:var(--SmartThemeQuoteColor);white-space:nowrap">使用中</small>' : '')
+                    + '<button type="button" class="manage-preset-rename interactable zero-icon-btn" aria-label="重命名 ' + safe + '" title="重命名"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button></div>');
+            }
+        }
+        listEl.innerHTML = rows.join('') || '<p class="zero-folder-empty">' + (names.length ? '此分组还没有预设。可切到「全部预设」，勾选后移入。' : '还没有预设，可用「批量导入」添加。') + '</p>';
+        listEl.onclick = event => {
+            const row = event.target.closest('.manage-preset-row');
+            if (!row) return;
+            if (event.target.closest('.manage-preset-rename')) return void handleRename(row.dataset.name);
+            if (event.target.matches('input')) return;
+            const box = row.querySelector('input');
+            box.checked = !box.checked;
+            updateManageSelection();
+        };
+        updateManageSelection();
+    } catch (error) {
+        console.error('[Zero] Failed to render manage tab:', error);
+        if (ticket === renderTicket) listEl.textContent = '预设列表加载失败，请关闭后重开。';
     }
 }
 
@@ -138,6 +258,7 @@ export async function handleRename(oldName) {
 
         // 3. Rename Zero's internal settings (groups, hidden items, linkages, snapshots)
         PresetManager.renameSettings(oldName, newName);
+        renamePresetFolderMember(oldName, newName);
 
         window.dispatchEvent(new Event('zero-presets-list-changed')); // 通知缓存失效
         refreshNativePresetManager(pm);
@@ -154,23 +275,21 @@ export async function handleRename(oldName) {
 }
 
 export async function handleBatchDelete() {
-    const selected = $('#manage-preset-list input:checked').closest('.manage-preset-row').map(function() {
-        return $(this).data('name');
-    }).get();
-
-    if (selected.length === 0) {
-        toastr.info('请选择要删除的预设');
-        return;
-    }
-
+    const pm = SillyTavern.getContext().getPresetManager('openai');
+    const selected = selectedNames().filter(name => name !== pm.getSelectedPresetName() && pm.getCompletionPresetByName(name));
+    if (!selected.length) return globalThis.toastr?.info?.("勾选未使用的预设才能删除");
+    const { Popup } = await import('../../../../popup.js');
+    if (!await Popup.show.confirm("删除所选预设？", "将删除 " + selected.length + " 套预设，当前使用的预设不会删除。")) return;
     HistoryManager.record();
     let successCount = 0;
     let failCount = 0;
-    const pm = SillyTavern.getContext().getPresetManager('openai');
+    const removed = [];
 
     for (const name of selected) {
         try {
-            await pm.deletePreset(name);
+            if (name === pm.getSelectedPresetName() || !pm.getCompletionPresetByName(name)) continue;
+            if (await pm.deletePreset(name) === false) { failCount++; continue; }
+            removed.push(name);
             successCount++;
         } catch (e) {
             console.error('[Zero] Failed to delete preset:', name, e);
@@ -179,9 +298,12 @@ export async function handleBatchDelete() {
     }
 
     if (successCount > 0) {
+        const current = getPresetFolders();
+        const next = movePresets(current, removed, LOOSE_PRESETS);
+        if (next !== current) savePresetFolders(next);
         window.dispatchEvent(new Event('zero-presets-list-changed')); // 通知缓存失效
         if (pm && pm.select) {
-            for (const name of selected) {
+            for (const name of removed) {
                 $(pm.select).find('option').filter(function() {
                     return $(this).text().trim() === name;
                 }).remove();
@@ -192,6 +314,7 @@ export async function handleBatchDelete() {
     if (failCount > 0) toastr.error(`${failCount} 个预设删除失败`);
 
     await renderManageTab();
+    if (successCount) await populatePresetSelects();
 }
 
 export async function handleBatchImport(files) {

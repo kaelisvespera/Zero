@@ -1,3 +1,4 @@
+import { FOLDERS_CHANGED, bindPresetFolderLifecycle } from './preset-manager/preset-folders.js';
 import { openUI, toggleUI, initSnapshotUI, markSnapshotDirty, flushToggles } from './qr-snapshot/ui.js';
 import { preloadOpenai, PresetManager, UiStateManager, StreamManager } from './qr-snapshot/state.js';
 import { init as initPresetManager, injectExtensionButton } from './preset-manager/main.js';
@@ -210,6 +211,8 @@ window.Zero = {
 };
 
 // ── Event Listeners ────────────────────────────────────────────────────────
+bindPresetFolderLifecycle(eventSource, event_types);
+window.addEventListener(FOLDERS_CHANGED, () => markSnapshotDirty());
 window.addEventListener('zero-presets-list-changed', () => {
     markSnapshotDirty();
 });

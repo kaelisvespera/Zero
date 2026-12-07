@@ -1,3 +1,4 @@
+import { syncPresetFolderSelect } from './preset-folders.js';
 import { escapeHtml, getPresetRegexScripts, migrateBoundRegexes, savePresetWithoutRegexToast, showBindRegexModal, showBindPromptToRegexModal } from './utils.js';
 import { HistoryManager } from '../qr-snapshot/state.js';
 
@@ -12,31 +13,10 @@ export async function populateRegexSelects(presetList) {
         const normalNames = (presetList?.names || []).filter(n => !n.startsWith('★'));
         const favNames = (presetList?.names || []).filter(n => n.startsWith('★'));
 
-        const buildOptionsHtml = (placeholderText = '-- 请选择预设 --') => {
-            let html = `<option value="">${placeholderText}</option>`;
-            if (normalNames.length > 0) {
-                html += `<optgroup label="📂 我的预设">`;
-                normalNames.forEach(name => {
-                    html += `<option value="${name}">${name}</option>`;
-                });
-                html += `</optgroup>`;
-            }
-            if (favNames.length > 0) {
-                html += `<optgroup label="⭐ 我的收藏夹">`;
-                favNames.forEach(name => {
-                    const displayName = name.slice(1);
-                    html += `<option value="${name}">${displayName}</option>`;
-                });
-                html += `</optgroup>`;
-            }
-            return html;
-        };
-
         const currentSrc = $source.val();
         const currentTgt = $target.val();
-
-        $source.html(buildOptionsHtml('-- 请选择源预设 A --'));
-        $target.html(buildOptionsHtml('-- 请选择目标预设 B --'));
+        syncPresetFolderSelect($source[0], normalNames, currentSrc, { placeholder: "-- 请选择源预设 A --", favorites: favNames });
+        syncPresetFolderSelect($target[0], normalNames, currentTgt, { placeholder: "-- 请选择目标预设 B --", favorites: favNames });
 
         if (currentSrc && presetList.names.includes(currentSrc)) {
             $source.val(currentSrc);
