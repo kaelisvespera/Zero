@@ -66,6 +66,42 @@ async function run(browser, mobile) {
     try {
         await page.goto(origin+'/?host='+(mobile?'android':'windows'),{waitUntil:'domcontentloaded'});
         await page.waitForFunction(() => window.Zero && document.querySelector('#settings_preset_openai option') && document.querySelector('#zero-preset-manager-btn') && document.querySelector('#chat .mes_text'), undefined, {timeout:30000});
+        let wandTheme;
+        if (process.env.ZERO_WAND_THEME) {
+            const theme = JSON.parse(fs.readFileSync(process.env.ZERO_WAND_THEME, "utf8"));
+            wandTheme = await page.addStyleTag({content: theme.custom_css.replace(/@import[^;]+;/g, "")});
+        }
+        await page.evaluate(async () => (await import("/scripts/extensions.js")).showHideExtensionsMenu());
+        const wand = page.locator("#extensionsMenuButton");
+        await wand.evaluate(el=>el.click());
+        const entry = page.locator("#extensionsMenu #zero-preset-manager-btn");
+        await entry.waitFor({state:"visible"});
+        const menuGeometry = await entry.evaluate(node => {
+            // Sample a peer in the same menu so any theme styles are applied to both.
+            const peer = document.createElement("div");
+            peer.className = "list-group-item flex-container flexGap5 interactable";
+            peer.innerHTML = '<div class="fa-solid fa-masks-theater extensionsMenuExtensionButton" aria-hidden="true"></div><span>小剧场</span>';
+            node.after(peer);
+            const geometry = row => {
+                const box = row.getBoundingClientRect();
+                const icon = row.firstElementChild.getBoundingClientRect();
+                const label = row.lastElementChild.getBoundingClientRect();
+                return { iconWidth:icon.width, iconInset:icon.left-box.left, textInset:label.left-box.left, rowHeight:box.height, color:getComputedStyle(row).color };
+            };
+            const result = { entry:geometry(node), peer:geometry(peer) };
+            peer.remove();
+            return result;
+        });
+        assert.deepEqual(menuGeometry.entry, menuGeometry.peer);
+        assert(menuGeometry.entry.iconWidth > 0);
+        await entry.click();
+        const manager = page.locator("#zero-preset-manager-panel");
+        await manager.waitFor({state:"visible"});
+        await page.evaluate(async prefix => {
+            const module = await import(prefix + "preset-manager/main.js");
+            module.closePanel();
+        },prefix);
+        if (wandTheme) await wandTheme.evaluate(node=>node.remove());
         const contract = await page.evaluate(async prefix => {
             const {GroupManager, PresetManager, SnapshotManager, getOpenai} = await import(prefix+'qr-snapshot/state.js');
             const {oai_settings} = await getOpenai();

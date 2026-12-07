@@ -3190,9 +3190,9 @@ export function injectExtensionButton() {
     if ($(`#${BTN_ID}`).length) return;
 
     const btnHtml = `
-        <div id="${BTN_ID}" class="list_item interactable" title="打开预设管理">
-            <i class="fa-solid fa-list-ul"></i>
-            <span class="list_item_text">预设管理</span>
+        <div id="${BTN_ID}" class="list-group-item flex-container flexGap5 interactable" title="打开预设管理">
+            <div class="fa-solid fa-list-ul extensionsMenuExtensionButton" aria-hidden="true"></div>
+            <span>预设管理</span>
         </div>
     `;
 
@@ -3274,7 +3274,7 @@ export function init() {
 export function renderSettingsTab() {
     const panel = document.getElementById('zero-tab-settings');
     if (panel && !panel.querySelector('.zero-update-notes')) {
-        panel.insertAdjacentHTML('beforeend', '<details class="zero-update-notes"><summary>版本更新说明</summary><p><strong>1.0.2</strong>：和千机伞 0.1.54 双向同步当前预设分组，包括新建、改名、排序、删除和条目归属。</p><p><strong>1.0.1</strong>：TT 2.5.1 兼容，修复快照命名框，自动只读跟随千机伞分组，减少重复刷新。</p></details>');
+        panel.insertAdjacentHTML('beforeend', '<details class="zero-update-notes"><summary>版本更新说明</summary><p><strong>1.0.3</strong>：魔法棒菜单的「预设管理」使用酒馆原生菜单布局，图标和文字与其他入口对齐。</p><p><strong>1.0.2</strong>：和千机伞 0.1.54 双向同步当前预设分组，包括新建、改名、排序、删除和条目归属。</p></details>');
     }
     const isDecouple = UiStateManager.get().decoupleJailbreak === true;
     $(`input[name="zero-setting-decouple"][value="${isDecouple}"]`).prop('checked', true);
