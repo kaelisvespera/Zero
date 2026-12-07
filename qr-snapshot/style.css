@@ -1795,15 +1795,15 @@
 
 
 
-/* Keep the snapshot name input inside its dialog even under narrow TT themes. */
-#zero-modal > .zero-name-dialog {
+/* Name dialogs can also be nested inside group managers. */
+#zero-modal .zero-name-dialog {
     box-sizing: border-box;
     min-width: 0;
     max-width: 100%;
     padding: clamp(8px, 4vw, 20px);
     overflow: hidden;
 }
-#zero-modal > .zero-name-dialog > .zero-confirm-box {
+#zero-modal .zero-name-dialog > .zero-confirm-box {
     box-sizing: border-box;
     min-width: 0;
     width: min(100%, 320px);
@@ -1811,7 +1811,7 @@
     max-height: 100%;
     overflow: auto;
 }
-#zero-modal > .zero-name-dialog input.zero-input[type="text"] {
+#zero-modal .zero-name-dialog > .zero-confirm-box > input.zero-input[type="text"] {
     display: block;
     box-sizing: border-box !important;
     width: 100% !important;
@@ -1819,8 +1819,15 @@
     max-width: 100% !important;
     margin-inline: 0 !important;
 }
-#zero-modal > .zero-name-dialog .zero-confirm-btns {
+#zero-modal .zero-name-dialog .zero-confirm-btns {
     flex-wrap: wrap;
+}
+#zero-modal .zero-migration-form-row > input.zero-input[type="text"] {
+    box-sizing: border-box !important;
+    flex: 1 1 0;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
 }
 .zero-update-notes {
     box-sizing: border-box;

@@ -152,9 +152,9 @@ async function run(browser, mobile) {
         const notes=manager.locator(".zero-update-notes");
         await notes.locator("summary").scrollIntoViewIfNeeded();
         assert.equal(await notes.getAttribute("open"),null);
-        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.10");
+        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.11");
         await notes.locator("summary").press("Enter");
-        await notes.getByText("上一版 · v1.0.9",{exact:true}).waitFor({state:"visible"});
+        await notes.getByText("上一版 · v1.0.10",{exact:true}).waitFor({state:"visible"});
         assert.equal(await notes.locator("section").count(),2);
         await manager.locator("#zero-settings-ui-toggle").click();
         await manager.locator("#zero-settings-theme-toggle").click();
@@ -466,6 +466,35 @@ async function run(browser, mobile) {
             zero.uiState.snapshotViewMode="profiles";
             zero.modelProfiles={Layout:[{id:"legacy-profile",name:"Legacy model profile fixture"}]};
         });
+        const themeWidth=await page.addStyleTag({content:'input[type="text"].zero-input { width:100vw!important; min-width: 480px!important; }'});
+        const assertNameFits = async dialog => {
+            const d=await dialog.evaluate(el=>{
+                const [outer,b,i]=[el,el.firstElementChild,el.querySelector("input")].map(node=>node.getBoundingClientRect());
+                const buttons=[...el.querySelectorAll("button")].map(node=>node.getBoundingClientRect());
+                return {input:i.left>=b.left-1 && i.right<=b.right+1,box:b.left>=outer.left-1 && b.right<=outer.right+1,
+                    actions:buttons.every(x=>x.left>=b.left-1 && x.right<=b.right+1),scroll:el.scrollWidth<=el.clientWidth+1};
+            });
+            assert.deepEqual(d,{input:true,box:true,actions:true,scroll:true});
+        };
+        await page.locator("#zero-modal .zero-preset-select").selectOption("Local");
+        await entries.getByRole("button",{name:"分组",exact:true}).click();
+        const newGroup=page.locator("#zero-modal .zero-group-mgr-box").getByRole("button",{name:"新建分组",exact:true});
+        await newGroup.click();
+        const groupDialog=page.getByRole("dialog",{name:"分组名称",exact:true});
+        await groupDialog.getByRole("textbox").fill("Synthetic new group");
+        if(mobile) await page.setViewportSize({width:320,height:460});
+        await assertNameFits(groupDialog);
+        await groupDialog.getByRole("button",{name:"确认",exact:true}).click();
+        const created=page.locator(".zero-group-mgr-row").filter({hasText:"Synthetic new group"});
+        await created.locator('button[title="重命名"]').click();
+        const rename=page.getByRole("dialog",{name:"重命名分组",exact:true});
+        await assertNameFits(rename);
+        await rename.getByRole("textbox").fill("Synthetic renamed");
+        await rename.getByRole("button",{name:"确认",exact:true}).click();
+        await page.locator(".zero-group-mgr-row").filter({hasText:"Synthetic renamed"}).waitFor({state:"visible"});
+        await page.locator("#zero-modal .zero-group-mgr-box").getByRole("button",{name:"完成",exact:true}).click();
+        if(mobile) await page.setViewportSize({width:360,height:760});
+        await page.locator("#zero-modal .zero-preset-select").selectOption("Layout");
         await page.locator('#zero-modal .zero-tab[data-tab="snapshots"]').click();
         const snapshotBar=entries.locator(".zero-snapshot-toolbar");
         const toolbarLayout=await snapshotBar.evaluate(el=>{
@@ -490,7 +519,6 @@ async function run(browser, mobile) {
         assert.equal(await migrationChoice.locator('option[value="__model_profiles_only"]').count(),0);
         await page.getByRole("button",{name:"取消",exact:true}).filter({visible:true}).click();
         assert.deepEqual(await page.evaluate(()=>SillyTavern.getContext().extensionSettings.zero.modelProfiles),{Layout:[{id:"legacy-profile",name:"Legacy model profile fixture"}]});
-        await page.addStyleTag({content:'input[type="text"].zero-input { width:100vw!important; min-width: 480px!important; }'});
         await page.locator('#zero-modal [title="新建快照"]').click();
         const dialog=page.getByRole('dialog',{name:'快照名称'});
         await dialog.waitFor();
@@ -504,7 +532,15 @@ async function run(browser, mobile) {
         assert(dims.inputFits && dims.dialogFits && dims.buttonsFit && dims.scroll===0, JSON.stringify(dims));
         await dialog.getByRole('button',{name:'确认',exact:true}).click();
         await page.getByText('Synthetic snapshot',{exact:true}).waitFor({state:'visible'});
+        await snapshotBar.getByRole("button",{name:"快照分组",exact:true}).click();
+        await page.locator("#zero-modal .zero-group-mgr-box").getByRole("button",{name:"新建分组",exact:true}).click();
+        await groupDialog.getByRole("textbox").fill("Synthetic snapshots folder");
+        await assertNameFits(groupDialog);
+        await groupDialog.getByRole("button",{name:"确认",exact:true}).click();
+        await page.locator("#zero-modal .zero-group-mgr-box").getByText("Synthetic snapshots folder",{exact:true}).waitFor({state:"visible"});
+        await page.locator("#zero-modal .zero-group-mgr-box").getByRole("button",{name:"完成",exact:true}).click();
         if (mobile) await page.setViewportSize({width:360,height:760});
+        await themeWidth.evaluate(el=>el.remove());
         const openEditor = () => page.evaluate(async prefix => {
             const {openQuickEditor}=await import(prefix+"preset-manager/editor.js");
             await openQuickEditor("Layout","first","first");

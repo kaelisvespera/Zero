@@ -237,8 +237,9 @@ function renderGroupMembersHTML(members, cachedActions = null, presetName = null
 }
 
 function groupSectionHTML(group, members, cachedActions = null, presetName = null, pinnedSet = null, followPresetOrder) {
-    const enabledCount = members.filter(p => p.enabled).length;
-    const allOn = members.length > 0 && members.every(p => p.enabled);
+    let enabledCount = 0;
+    for (const member of members) if (member.enabled) enabledCount++;
+    const allOn = members.length > 0 && enabledCount === members.length;
     const collapsed = group.col;
     // Collapsed groups: always skip member render — lazy expand handles it in handleGroupCollapse.
     // This avoids building potentially hundreds of entry HTML strings that the user never sees.
@@ -3127,6 +3128,7 @@ function showGroupManager(panel, preset, modal) {
             listContainer.appendChild(h('div', { class: 'zero-empty', style: 'padding:20px 0', text: '暂无分组' }));
             return;
         }
+        const allowLocalPolicies = !GroupManager.hasShared(pName) && !GroupManager.sharedEditor(pName);
         currentGroups.forEach(g => {
             const row = h('div', { class: 'zero-group-mgr-row', draggable: 'true', 'data-id': g.id });
             const dragHandle = h('div', { class: 'zero-drag-handle', html: '<i class="fa-solid fa-grip-vertical"></i>' });
@@ -3136,7 +3138,7 @@ function showGroupManager(panel, preset, modal) {
             const isSingle = g.single || false;
             const isJailbreak = g.type === 'jailbreak';
             // Zero-only policies do not belong to shared preset groups.
-            if (!GroupManager.hasShared(pName) && !GroupManager.sharedEditor(pName)) actions.appendChild(h('button', {
+            if (allowLocalPolicies) actions.appendChild(h('button', {
                 class: 'zero-icon-btn' + (isJailbreak ? ' zero-group-jailbreak-active' : ''),
                 title: isJailbreak ? '破限分组 (点击切换为普通)' : '普通分组 (点击切换为破限)',
                 style: isJailbreak ? 'color: #e88c6e; opacity: 1;' : 'opacity: 0.4;',
@@ -3147,7 +3149,7 @@ function showGroupManager(panel, preset, modal) {
                     renderList();
                 }
             }));
-            if (!GroupManager.hasShared(pName) && !GroupManager.sharedEditor(pName)) actions.appendChild(h('button', {
+            if (allowLocalPolicies) actions.appendChild(h('button', {
                 class: 'zero-icon-btn' + (isSingle ? ' zero-group-single-active' : ''),
                 title: isSingle ? '单选分组 (点击切换为普通)' : '普通分组 (点击切换为单选)',
                 style: isSingle ? 'color: var(--SmartThemeQuoteColor, #7b8cde); opacity: 1;' : 'opacity: 0.55;',
@@ -4458,7 +4460,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
     );
     formContainer.appendChild(snapRow);
 
-    const nameInput = h('input', { class: 'zero-input', type: 'text', placeholder: '新快照名称', style: 'font-size:inherit !important;' });
+    const nameInput = h('input', { class: 'zero-input', type: 'text', placeholder: '新快照名称', 'aria-label': '新快照名称', style: 'font-size:inherit !important;' });
     const nameRow = h('div', { class: 'zero-migration-form-row' },
         h('label', { text: '保存名称' }),
         nameInput
