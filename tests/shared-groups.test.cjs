@@ -11,3 +11,21 @@ test('shared projection follows actual order, filters stale members and has no s
  assert.equal(readGroupPayload({}),null);
  assert.deepEqual(projectGroups({groups:[]},null,null),[]);
 });
+test("entry layout matches native prompt slots and preset group order", async () => {
+ const {buildEntryLayout}=await import("../qr-snapshot/entry-layout.js");
+ const prompts=["first","a2","middle","b2","a1","b1","last"].map(identifier=>({identifier}));
+ const groups=[{id:"b",ids:["b1","b2"]},{id:"a",ids:["stale","a1","a2"]},{id:"empty",ids:[]}];
+ const before=JSON.stringify({prompts,groups});
+ const rows=buildEntryLayout(prompts,groups).map(r=>r.prompt?.identifier??[r.group.id,r.members.map(p=>p.identifier)]);
+ assert.deepEqual(rows,["first",["b",["b2","b1"]],"middle",["a",["a2","a1"]],"last",["empty",[]]]);
+ assert.equal(JSON.stringify({prompts,groups}),before);
+ assert.deepEqual(buildEntryLayout(prompts,[]).map(r=>r.prompt.identifier),prompts.map(p=>p.identifier));
+});
+
+test("find and replace looks up non-overlapping literal Unicode matches", async () => {
+ const {literalMatches}=await import("../preset-manager/find-replace.js");
+ assert.deepEqual(literalMatches("甲.*甲甲.*😀", "甲.*"),[0,4]);
+ assert.deepEqual(literalMatches("aaaaa", "aa"),[0,2]);
+ assert.deepEqual(literalMatches("A a A", "a"),[2]);
+ assert.deepEqual(literalMatches("甲", ""),[]);
+});

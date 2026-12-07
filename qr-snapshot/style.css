@@ -1861,5 +1861,154 @@
 #zero-modal > .zero-name-dialog .zero-confirm-btns {
     flex-wrap: wrap;
 }
-.zero-update-notes { margin: 12px 0; }
-.zero-update-notes summary { cursor: pointer; }
+.zero-update-notes {
+    box-sizing: border-box;
+    min-width: 0;
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, .03);
+    color: var(--SmartThemeBodyColor, inherit);
+}
+.zero-update-notes > summary {
+    box-sizing: border-box;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 14px;
+    list-style: none;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 700;
+}
+.zero-update-notes > summary::-webkit-details-marker { display: none; }
+.zero-update-notes > summary:focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, currentColor);
+    outline-offset: -3px;
+    border-radius: inherit;
+}
+.zero-update-notes-icon {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    color: var(--SmartThemeQuoteColor, currentColor);
+}
+.zero-update-notes-badge {
+    margin-inline-start: auto;
+    padding: 2px 7px;
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    border-radius: 999px;
+    color: var(--SmartThemeQuoteColor, currentColor);
+    font: 600 11px/1.4 system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.zero-update-notes-chevron {
+    flex: 0 0 7px;
+    height: 7px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+    margin-inline: 3px;
+}
+.zero-update-notes[open] .zero-update-notes-chevron { transform: rotate(45deg); }
+.zero-update-notes-body {
+    display: grid;
+    gap: 12px;
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--SmartThemeBorderColor, #777);
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+.zero-update-notes-body section + section {
+    padding-top: 10px;
+    border-top: 1px solid var(--SmartThemeBorderColor, #777);
+}
+.zero-update-notes-body h4 { margin: 0 0 4px; font-size: inherit; }
+.zero-update-notes-body ul { margin: 0; padding-inline-start: 1.3em; }
+.zero-update-notes-body li + li { margin-top: 3px; }
+
+#zero-preset-manager-panel .zero-bg-url-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 8px;
+    margin-top: 4px;
+    min-width: 0;
+}
+#zero-preset-manager-panel .zero-bg-url-row #zero-setting-theme-bgurl {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+#zero-preset-manager-panel .zero-bg-url-row #zero-clear-theme-bgurl-btn {
+    white-space: nowrap;
+}
+
+#zero-quick-editor .zero-find-replace {
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    border-radius: 10px;
+    color: var(--SmartThemeBodyColor, inherit);
+    min-width: 0;
+    flex-shrink: 0;
+}
+#zero-quick-editor .zero-find-replace summary {
+    cursor: pointer;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 600;
+}
+#zero-quick-editor .zero-find-replace summary i { color: var(--SmartThemeQuoteColor, currentColor); }
+#zero-quick-editor .zero-find-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 10px 8px;
+}
+#zero-quick-editor .zero-find-fields label {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+    font-size: 12px;
+}
+#zero-quick-editor .zero-find-fields input {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0;
+    padding: 5px 6px;
+    min-height: 30px;
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    border-radius: 6px;
+    background: var(--SmartThemeChatTintColor, transparent);
+    color: inherit;
+}
+#zero-quick-editor .zero-find-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 10px;
+}
+#zero-quick-editor .zero-find-actions button {
+    border: 1px solid var(--SmartThemeBorderColor, #777);
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font-size: 12px;
+    min-height: 30px;
+    padding: 4px 7px;
+    cursor: pointer;
+}
+#zero-quick-editor .zero-find-actions button:disabled { cursor: default; opacity: .45; }
+#zero-quick-editor .zero-find-replace output {
+    display: block;
+    padding: 6px 10px 8px;
+    color: var(--SmartThemeQuoteColor, currentColor);
+    font-size: 11px;
+}
+#zero-quick-editor .zero-find-replace :focus-visible {
+    outline: 2px solid var(--SmartThemeQuoteColor, currentColor);
+    outline-offset: -2px;
+}

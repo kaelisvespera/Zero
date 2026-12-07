@@ -1,3 +1,4 @@
+import { mountFindReplace } from './find-replace.js';
 import { escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal } from './utils.js';
 import { Checker } from './checker.js';
 import { GroupManager, HistoryManager } from '../qr-snapshot/state.js';
@@ -136,6 +137,21 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
             <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden;">
                 <textarea id="quick-edit-content" class="zero-quick-textarea task_name_edit" data-for="world_entry_content_zero" spellcheck="false" autocomplete="off" style="flex: 1; background: var(--SmartThemeChatTintColor, rgba(255,255,255,0.05)); border: 1px solid var(--SmartThemeBorderColor); color: var(--SmartThemeBodyColor); padding: 20px; border-radius: 12px; font-family: 'Consolas', 'Monaco', monospace; font-size: 15px; resize: none; outline: none; line-height: 1.6; box-shadow: none;">${escapeHtml(prompt.content)}</textarea>
                 
+                <details class="zero-find-replace">
+                    <summary><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> 查找替换</summary>
+                    <div class="zero-find-fields">
+                        <label>查找<input type="text" data-quick-find placeholder="要找的文字" autocomplete="off" spellcheck="false"></label>
+                        <label>替换为<input type="text" data-quick-replacement placeholder="留空则删除" autocomplete="off" spellcheck="false"></label>
+                    </div>
+                    <div class="zero-find-actions">
+                        <button type="button" data-quick-find-action="previous" disabled>上一处</button>
+                        <button type="button" data-quick-find-action="next" disabled>下一处</button>
+                        <button type="button" data-quick-find-action="one" disabled>替换</button>
+                        <button type="button" data-quick-find-action="all" disabled>全部替换</button>
+                    </div>
+                    <output role="status">输入要找的文字</output>
+                </details>
+
                 <!-- Quick Phrases Section -->
                 <div id="quick-phrases-section" style="background: rgba(255,255,255,0.01); border: 1px solid var(--SmartThemeBorderColor); border-radius: 12px; padding: 12px; flex-shrink: 0;">
                     <div id="toggle-phrases" style="font-size: 11px; opacity: 0.6; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--SmartThemeBodyColor);">
@@ -231,7 +247,8 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
     }).catch(() => {});
 
     const $textarea = $('#quick-edit-content');
-    $textarea.on('focus keyup click mouseup', function() {
+    mountFindReplace(document.querySelector('#zero-quick-editor .zero-find-replace'), $textarea[0]);
+    $textarea.on('focus keyup click mouseup select input', function() {
         lastSelectionStart = this.selectionStart;
         lastSelectionEnd = this.selectionEnd;
     });

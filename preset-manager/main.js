@@ -1349,10 +1349,10 @@ function ensurePanel() {
 
                                     <!-- 4. 自定义背景图 URL -->
                                     <div style="display: flex; flex-direction: column; gap: 6px; border-top: 1px dashed rgba(255,255,255,0.06); padding-top: 12px; margin-top: 4px;">
-                                        <strong style="display: block; font-size: 12px; font-weight: 600; color: var(--SmartThemeBodyColor); margin-bottom: 2px;">背景图片 URL</strong>
+                                        <label for="zero-setting-theme-bgurl" style="display: block; font-size: 12px; font-weight: 600; color: var(--SmartThemeBodyColor); margin-bottom: 2px;">背景图片 URL</label>
                                         <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">设置拓展面板背景图片 URL（留空则不使用背景图）。</span>
-                                        <div style="display: flex; gap: 8px; margin-top: 4px;">
-                                            <input type="text" id="zero-setting-theme-bgurl" class="interactable" placeholder="https://example.com/bg.jpg" style="flex: 1; padding: 6px 8px; background: var(--SmartThemeChatTintColor); border: 1px solid var(--SmartThemeBorderColor); color: inherit; border-radius: 4px; font-size: 12px;">
+                                        <div class="zero-bg-url-row">
+                                            <input type="text" inputmode="url" spellcheck="false" autocomplete="off" id="zero-setting-theme-bgurl" class="interactable" placeholder="https://example.com/bg.jpg" style="padding: 6px 8px; background: var(--SmartThemeChatTintColor); border: 1px solid var(--SmartThemeBorderColor); color: inherit; border-radius: 4px; font-size: 12px;">
                                             <button id="zero-clear-theme-bgurl-btn" class="interactable" style="padding: 4px 10px; font-size: 11px; background: rgba(255,255,255,0.06); border: 1px solid var(--SmartThemeBorderColor); border-radius: 4px; color: inherit; cursor: pointer;">清空</button>
                                         </div>
                                     </div>
@@ -3274,7 +3274,28 @@ export function init() {
 export function renderSettingsTab() {
     const panel = document.getElementById('zero-tab-settings');
     if (panel && !panel.querySelector('.zero-update-notes')) {
-        panel.insertAdjacentHTML('beforeend', '<details class="zero-update-notes"><summary>版本更新说明</summary><p><strong>1.0.3</strong>：魔法棒菜单的「预设管理」使用酒馆原生菜单布局，图标和文字与其他入口对齐。</p><p><strong>1.0.2</strong>：和千机伞 0.1.54 双向同步当前预设分组，包括新建、改名、排序、删除和条目归属。</p></details>');
+        panel.insertAdjacentHTML("beforeend", `<details class="zero-update-notes">
+    <summary>
+        <svg class="zero-update-notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.4</span>
+        <span class="zero-update-notes-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="zero-update-notes-body">
+        <section>
+            <h4>本次更新</h4>
+            <ul>
+                <li>条目和分组沿用预设顺序，没进组的条目直接显示。</li>
+                <li>更新说明改为跟随主题的折叠卡片。</li>
+                <li>背景图片地址框在窄屏不再挤掉「清除」按钮。</li>
+                <li>条目内容支持查找、逐处替换和全部替换。</li>
+            </ul>
+        </section>
+        <section>
+            <h4>上一版 · v1.0.3</h4>
+            <ul><li>对齐魔法棒菜单里的「预设管理」入口。</li></ul>
+        </section>
+    </div>
+</details>`);
     }
     const isDecouple = UiStateManager.get().decoupleJailbreak === true;
     $(`input[name="zero-setting-decouple"][value="${isDecouple}"]`).prop('checked', true);

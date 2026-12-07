@@ -4,6 +4,7 @@
  */
 import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, ModelProfileManager, SamplingParamsHelper, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from './state.js';
 import { matchPrompt } from './search-util.js';
+import { buildEntryLayout } from './entry-layout.js';
 import { ThemeManager } from '../preset-manager/theme.js';
 
 let overlay = null;
@@ -220,28 +221,16 @@ function renderGroupMembersHTML(members, cachedActions = null, presetName = null
     const pName = presetName || _currentPreset?.name || '';
     const actions = (Array.isArray(cachedActions) ? cachedActions : null) || UiStateManager.get().entryActions || ['pin', 'inject-var', 'folder', 'preview'];
     
-    const pinnedMembers = [];
-    const normalMembers = [];
-    if (pinnedSet) {
-        // Fast path: use pre-computed set — O(1) per member, no settings read
-        members.forEach(m => {
-            if (PinnedManager.isPinnedInSet(pinnedSet, m)) pinnedMembers.push(m);
-            else normalMembers.push(m);
-        });
-    } else {
-        // Fallback: read pinned set fresh (only used when called from lazy-expand)
-        const freshSet = PinnedManager.getSet(pName);
-        members.forEach(m => {
-            if (PinnedManager.isPinnedInSet(freshSet, m)) pinnedMembers.push(m);
-            else normalMembers.push(m);
-        });
+    const pins = pinnedSet ?? PinnedManager.getSet(pName);
+    const pinned = [], regular = [];
+    for (const member of members) {
+        const isPinned = PinnedManager.isPinnedInSet(pins, member);
+        (isPinned ? pinned : regular).push(entryHTML(member, actions, isPinned));
     }
-    const sortedMembers = [...pinnedMembers, ...normalMembers];
-
-    return sortedMembers.map(m => entryHTML(m, actions, pinnedMembers.includes(m))).join('');
+    return pinned.join("") + regular.join("");
 }
 
-function groupSectionHTML(group, members, isUngrouped, cachedActions = null, presetName = null, pinnedSet = null) {
+function groupSectionHTML(group, members, cachedActions = null, presetName = null, pinnedSet = null) {
     const enabledCount = members.filter(p => p.enabled).length;
     const allOn = members.length > 0 && members.every(p => p.enabled);
     const collapsed = group.col;
@@ -252,7 +241,7 @@ function groupSectionHTML(group, members, isUngrouped, cachedActions = null, pre
     const isSingle = group.single || false;
     const switchHTML = isSingle ? '' : `<label class="zero-switch"><input type="checkbox"${allOn ? ' checked' : ''}><span class="zero-slider"></span></label>`;
 
-    return `<div class="zero-group" data-gid="${esc(group.id)}" data-ungrouped="${isUngrouped}">` +
+    return `<div class="zero-group" data-gid="${esc(group.id)}">` +
         `<div class="zero-group-header">` +
             `<i class="fa-solid fa-chevron-down chevron${collapsed ? ' collapsed' : ''}"></i>` +
             `<span class="zero-group-title">${esc(group.name)}</span>` +
@@ -276,6 +265,12 @@ let _modalBuilt = false;
 let _lastToggleTime = 0;
 let lastSnapshotRestoreTime = 0;
 
+function nativeEntryOrderKey() {
+    const manager = PresetManager.getPromptManager();
+    const order = manager?.getPromptOrderForCharacter?.(manager.activeCharacter);
+    return Array.isArray(order) ? JSON.stringify(order.map(item => item?.identifier)) : null;
+}
+
 let snapshotFrame = 0;
 export function markSnapshotDirty() {
     _isSnapshotDirty = true;
@@ -289,10 +284,15 @@ export function markSnapshotDirty() {
             syncModalDynamicState(modal);
             if (_currentPreset && _currentPanels?.entries && _currentPanels.entries.classList.contains('active')
                 && _lastRenderedPresetName === PresetManager.listNamesSync().active
-                && (GroupManager.hasShared(_currentPreset.name) || _currentPanels.entries._sharedGroups)
                 && !modal.querySelector('.zero-confirm') && !msActive) {
-                const signature = JSON.stringify(GroupManager.get(_currentPreset.name).map(({ id, name, ids, col }) => [id, name, ids, col]));
-                if (signature !== _currentPanels.entries._sharedGroupsSignature) renderEntries(_currentPanels.entries, _currentPreset, modal);
+                const panel = _currentPanels.entries;
+                const orderChanged = nativeEntryOrderKey() !== panel._nativeEntryOrderKey;
+                const shared = GroupManager.hasShared(_currentPreset.name);
+                const signature = shared ? JSON.stringify(GroupManager.get(_currentPreset.name).map(({ id, name, ids, col }) => [id, name, ids, col])) : null;
+                if (orderChanged || signature !== panel._sharedGroupsSignature) {
+                    const fresh = orderChanged ? PresetManager.loadSync() : _currentPreset;
+                    if (fresh?.name === _currentPreset.name) renderEntries(panel, fresh, modal);
+                }
             }
         });
     }
@@ -1563,12 +1563,8 @@ function renderEntries(panel, preset, modal) {
     const groups = GroupManager.get(pName);
     panel._sharedGroups = GroupManager.hasShared(pName);
     panel._sharedGroupsSignature = panel._sharedGroups ? JSON.stringify(groups.map(({ id, name, ids, col }) => [id, name, ids, col])) : null;
+    panel._nativeEntryOrderKey = nativeEntryOrderKey();
     const hidden = HiddenManager.get(pName);
-    const assigned = new Set();
-    groups.forEach(g => g.ids.forEach(id => assigned.add(id)));
-
-    const visiblePrompts = preset.prompts.filter(p => !hidden.has(p.identifier));
-    const ungrouped = visiblePrompts.filter(p => !assigned.has(p.identifier));
 
     _promptMap = new Map();
     preset.prompts.forEach(p => {
@@ -1593,29 +1589,17 @@ function renderEntries(panel, preset, modal) {
     // getSettings() + new Set() call per entry (O(n) → O(1) per member).
     const pinnedSet = PinnedManager.getSet(pName);
 
-    // Build all groups as one HTML string
-    let html = '';
-    groups.forEach(g => {
-        const membersInGroup = new Set(g.ids);
-        let members = preset.prompts.filter(p => membersInGroup.has(p.identifier) && !hidden.has(p.identifier));
-        if (query) {
-            members = members.filter(p => matchPrompt(p, searchQuery, searchScopeName, searchScopeContent));
+    const matches = p => !hidden.has(p.identifier) && (!query || matchPrompt(p, searchQuery, searchScopeName, searchScopeContent));
+    const standaloneActions = cachedActions.filter(action => action !== "pin");
+    let html = "";
+    for (const row of buildEntryLayout(preset.prompts, groups)) {
+        if (row.prompt) {
+            if (matches(row.prompt)) html += entryHTML(row.prompt, standaloneActions);
+            continue;
         }
-        _groupMemberMap.set(g.id, members);
-        if (!query || members.length > 0) {
-            html += groupSectionHTML(g, members, false, cachedActions, pName, pinnedSet);
-        }
-    });
-
-    let filteredUngrouped = ungrouped;
-    if (query) {
-        filteredUngrouped = ungrouped.filter(p => matchPrompt(p, searchQuery, searchScopeName, searchScopeContent));
-    }
-
-    if (filteredUngrouped.length > 0) {
-        const ugId = '__ungrouped';
-        _groupMemberMap.set(ugId, filteredUngrouped);
-        html += groupSectionHTML({ id: ugId, name: '未分组', col: UiStateManager.get().ungroupedCol }, filteredUngrouped, true, cachedActions, pName, pinnedSet);
+        const members = row.members.filter(matches);
+        _groupMemberMap.set(row.group.id, members);
+        if (!query || members.length) html += groupSectionHTML(row.group, members, cachedActions, pName, pinnedSet);
     }
 
     if (!html.trim()) {
@@ -1707,11 +1691,8 @@ function setupEntriesDelegation(panel) {
             } else if (action.dataset.action === 'folder') {
                 const groups = GroupManager.get(_currentPreset.name);
                 if (groups.length === 0) { toastr.info('请先在「分组管理」中创建分组'); return; }
-                const groupEl = entry.closest('.zero-group');
-                const gid = groupEl?.dataset.gid;
-                const isUngrouped = groupEl?.dataset.ungrouped === 'true';
-                const currentGroup = isUngrouped ? { id: gid } : (groups.find(g => g.id === gid) || { id: gid });
-                showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, currentGroup, isUngrouped);
+                const groupId = entry.closest('.zero-group')?.dataset.gid;
+                showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, groupId);
             } else if (action.dataset.action === 'preview') {
                 showContentPreview(_currentModal, prompt);
             } else if (action.dataset.action === 'inject-var') {
@@ -1918,11 +1899,8 @@ function showEntryContextMenu(panel, entry, prompt) {
         } else if (act === 'folder') {
             const groups = GroupManager.get(_currentPreset.name);
             if (groups.length === 0) { toastr.info('请先在「分组管理」中创建分组'); return; }
-            const groupEl = entry.closest('.zero-group');
-            const gid = groupEl?.dataset.gid;
-            const isUngrouped = groupEl?.dataset.ungrouped === 'true';
-            const currentGroup = isUngrouped ? { id: gid } : (groups.find(g => g.id === gid) || { id: gid });
-            showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, currentGroup, isUngrouped);
+            const groupId = entry.closest('.zero-group')?.dataset.gid;
+            showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, groupId);
         } else if (act === 'multi-select') {
             const id = entry.dataset.id;
             enterMultiSelect(panel, _currentPreset, _currentModal, id);
@@ -1961,8 +1939,6 @@ function handleGroupCollapse(header) {
 
         // Accordion logic: only collapse already expanded ones
         const expandedGroups = groupEl.parentElement.querySelectorAll('.zero-group-body:not(.collapsed)');
-        let saveUngrouped = false;
-        
         expandedGroups.forEach(otherBody => {
             const other = otherBody.closest('.zero-group');
             if (other === groupEl) return;
@@ -1971,27 +1947,18 @@ function handleGroupCollapse(header) {
             otherBody.classList.add('collapsed');
             otherChevron?.classList.add('collapsed');
             
-            const otherGid = other.dataset.gid;
-            const otherIsUngrouped = other.dataset.ungrouped === 'true';
-            if (!otherIsUngrouped) {
-                GroupManager.setCollapse(_currentPreset.name, otherGid, true);
-            } else {
-                saveUngrouped = true;
-            }
+            GroupManager.setCollapse(_currentPreset.name, other.dataset.gid, true);
         });
-        if (saveUngrouped) UiStateManager.save({ ungroupedCol: true });
     }
 
     const gid = groupEl.dataset.gid;
-    const isUngrouped = groupEl.dataset.ungrouped === 'true';
     const chevron = header.querySelector('.chevron');
     const willCollapse = !isExpanding;
 
     body.classList.toggle('collapsed', willCollapse);
     chevron?.classList.toggle('collapsed', willCollapse);
 
-    if (!isUngrouped) GroupManager.setCollapse(_currentPreset.name, gid, willCollapse);
-    else UiStateManager.save({ ungroupedCol: willCollapse });
+    GroupManager.setCollapse(_currentPreset.name, gid, willCollapse);
 }
 
 function localBatchToggle(groupEl, enabled) {
@@ -2397,20 +2364,20 @@ function showBatchGroupAssign(modal, panel, preset) {
     modal.appendChild(menuBox);
 }
 
-function showGroupAssignMenu(modal, panel, preset, prompt, currentGroup, isUngrouped) {
+function showGroupAssignMenu(modal, panel, preset, prompt, groupId) {
     if (GroupManager.isReadOnly(preset.name)) return globalThis.toastr?.info?.('此预设跟随千机伞，请在千机伞调整分组');
     const pName = preset.name;
     const groups = GroupManager.get(pName);
     const menuItems = [];
 
-    if (!isUngrouped) {
+    if (groupId) {
         menuItems.push({ label: '从当前分组移出', icon: 'fa-right-from-bracket', action: () => {
             GroupManager.unassign(pName, prompt.identifier);
             renderEntries(panel, preset, modal);
         }});
     }
     groups.forEach(g => {
-        if (!isUngrouped && g.id === currentGroup.id) return;
+        if (g.id === groupId) return;
         if (!g.ids.includes(prompt.identifier)) {
             menuItems.push({ label: `移到「${g.name}」`, icon: 'fa-folder', action: () => {
                 GroupManager.assign(pName, g.id, [prompt.identifier]);
