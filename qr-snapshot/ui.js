@@ -3289,14 +3289,12 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
         renderSnapshots(panel, preset, modal, mode);
     };
     const headerRow = h('div', { class: 'zero-snapshot-toolbar' },
-        h('div', { class: 'zero-snapshot-toolbar-scopes', role: 'group', 'aria-label': '快照范围' },
-            h('button', { type: 'button', class: 'zero-chip' + (viewMode === 'local' ? ' active' : ''), 'aria-pressed': String(viewMode === 'local'), text: '当前预设', onclick: () => changeScope('local') }),
-            h('button', { type: 'button', class: 'zero-chip' + (viewMode === 'other' ? ' active' : ''), 'aria-pressed': String(viewMode === 'other'), text: '其他预设', onclick: () => changeScope('other') })
-        ),
-        h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': '快照操作' },
-            viewMode === 'local' ? h('button', { type: 'button', class: 'zero-btn', title: '快照分组', 'aria-label': '快照分组', html: '<i class="fa-solid fa-folder" aria-hidden="true"></i>', onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null,
-            h('button', { type: 'button', class: 'zero-btn', title: '迁移导入', 'aria-label': '迁移导入', html: '<i class="fa-solid fa-file-import" aria-hidden="true"></i>', onclick: () => showSnapshotMigrationModal(preset, null, modal) }),
-            h('button', { type: 'button', class: 'zero-btn primary zero-snapshot-toolbar-new', title: '新建快照', html: '<i class="fa-solid fa-plus" aria-hidden="true"></i><span>新建快照</span>', onclick: () => {
+        h('div', { class: 'zero-snapshot-toolbar-main' },
+            h('div', { class: 'zero-snapshot-toolbar-scopes', role: 'group', 'aria-label': '快照范围' },
+                h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-pressed': String(viewMode === 'local'), text: '当前预设', onclick: () => changeScope('local') }),
+                h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-pressed': String(viewMode === 'other'), text: '其他预设', onclick: () => changeScope('other') })
+            ),
+            h('button', { type: 'button', class: 'zero-snapshot-toolbar-control zero-snapshot-toolbar-new', title: '新建快照', html: '<span class="zero-snapshot-toolbar-new-label"><i class="fa-solid fa-plus" aria-hidden="true"></i>新建快照</span>', onclick: () => {
                 showPrompt(modal, '快照名称', '快照 ' + formatDate(Date.now()), async (name) => {
                     await flushToggles();
                     await SnapshotManager.create(name, preset);
@@ -3304,6 +3302,10 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
                     else renderSnapshots(panel, preset, modal, viewMode);
                 });
             } })
+        ),
+        h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': '快照操作' },
+            viewMode === 'local' ? h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: '快照分组', 'aria-label': '快照分组', html: '<i class="fa-solid fa-folder" aria-hidden="true"></i><span>分组</span>', onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null,
+            h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: '迁移导入', 'aria-label': '迁移导入', html: '<i class="fa-solid fa-file-import" aria-hidden="true"></i><span>迁移导入</span>', onclick: () => showSnapshotMigrationModal(preset, null, modal) })
         )
     );
     panel.appendChild(headerRow);

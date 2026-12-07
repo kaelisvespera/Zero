@@ -1,4 +1,5 @@
 import { HistoryManager } from '../qr-snapshot/state.js';
+import { presetOrderIds } from '../qr-snapshot/shared-groups.js';
 
 export function syncTheme() {
     try {
@@ -31,35 +32,11 @@ export async function getPresetPrompts(name) {
         const presetData = pm.getCompletionPresetByName(name);
         if (!presetData || !presetData.prompts) return [];
 
-        let prompts = presetData.prompts;
-        let orderList = [];
-
-        if (Array.isArray(presetData.prompt_order) && presetData.prompt_order.length > 0) {
-            const globalOrder = presetData.prompt_order.find(item => item && String(item.character_id) === '100001');
-            if (globalOrder && Array.isArray(globalOrder.order)) {
-                orderList = globalOrder.order;
-            } else {
-                const first = presetData.prompt_order[0];
-                if (first && Array.isArray(first.order)) {
-                    orderList = first.order;
-                } else {
-                    orderList = presetData.prompt_order.filter(item => item && item.identifier);
-                }
-            }
-        }
-
-        if (orderList.length > 0) {
-            const validIds = new Map();
-            orderList.forEach((po, idx) => {
-                if (po && po.identifier) validIds.set(po.identifier, idx);
-            });
-
-            return prompts
-                .filter(p => validIds.has(p.identifier))
-                .sort((a, b) => validIds.get(a.identifier) - validIds.get(b.identifier));
-        }
-
-        return [];
+        const order = presetOrderIds(presetData);
+        if (!Array.isArray(order) || !Array.isArray(presetData.prompts)) return [];
+        const promptsById = new Map(presetData.prompts.filter(p => p?.identifier).map(p => [p.identifier, p]));
+        const ids = new Set(order.map(row => typeof row === "string" ? row : row?.identifier));
+        return [...ids].map(id => promptsById.get(id)).filter(Boolean);
     } catch (e) {
         console.error('[Zero] getPresetPrompts failed for:', name, e);
         return [];

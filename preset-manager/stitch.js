@@ -1,6 +1,24 @@
 import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, getPresetRegexScripts, showBindRegexModal, syncBoundRegexOnPromptToggle, migrateBoundRegexes } from './utils.js';
 import { HistoryManager, UiStateManager, GroupManager, OpLogManager, PresetManager } from '../qr-snapshot/state.js';
+import { buildEntryLayout } from '../qr-snapshot/entry-layout.js';
 import { matchStitch, highlightText as highlightTextUtil } from '../qr-snapshot/search-util.js';
+
+async function readStitchPrompts(presetName) {
+    if (PresetManager.listNamesSync().active === presetName) {
+        const current = PresetManager.loadSync({ updateCache: false });
+        if (current?.name === presetName) return current.prompts;
+    }
+    return getPresetPrompts(presetName);
+}
+
+function stitchRows(allPrompts, visiblePrompts, groups, searching) {
+    const indices = new Map(visiblePrompts.map((prompt, index) => [prompt, index]));
+    return buildEntryLayout(allPrompts, groups).flatMap(row => {
+        if (row.prompt) return indices.has(row.prompt) ? [{ prompt: row.prompt, index: indices.get(row.prompt) }] : [];
+        const members = row.members.filter(p => indices.has(p)).map(p => ({ prompt: p, index: indices.get(p) }));
+        return members.length || !searching ? [{ group: row.group, members }] : [];
+    });
+}
 
 export let stitch_batch_mode = false;
 let _cachedStitchPrompts = null;
@@ -128,7 +146,7 @@ function renderStitchRowHTML(pA, index, effectiveName, regexMapA, currentPresetN
     }
 
     return `
-        <div class="stitch-row interactable" style="
+        <div class="stitch-row interactable" data-entry-id="${escapeHtml(pA.identifier)}" style="
             display: flex;
             align-items: center;
             gap: 10px;
@@ -237,7 +255,7 @@ export async function renderStitchList(forceRefresh = true) {
 
     try {
         if (forceRefresh || _cachedStitchName !== effectiveName || !_cachedStitchPrompts) {
-            _cachedStitchPrompts = await getPresetPrompts(effectiveName);
+            _cachedStitchPrompts = await readStitchPrompts(effectiveName);
             _cachedStitchName = effectiveName;
         }
         
@@ -277,85 +295,20 @@ export async function renderStitchList(forceRefresh = true) {
         }
 
         const badgeMode = UiStateManager.get().stitchRegexBadgeMode || 'bound_only';
-        const isGroupDisplay = UiStateManager.get().stitchGroupByPresetGroup === true;
+        const isGroupDisplay = UiStateManager.get().stitchGroupByPresetGroup !== false;
 
+        const rows = stitchRows(_cachedStitchPrompts, promptsA, GroupManager.get(effectiveName), queryLower);
+        const renderRow = (prompt, index) => renderStitchRowHTML(prompt, index, effectiveName, regexMapA, currentPresetNames, highlightText, badgeMode, nameA, nameB);
         if (isGroupDisplay) {
-            const rawGroups = GroupManager.get(effectiveName) || [];
-            const assignedIds = new Set();
             const groupSections = [];
-
-            rawGroups.forEach(g => {
-                const groupMembers = [];
-                const gIds = new Set(g.ids || []);
-                gIds.forEach(id => assignedIds.add(id));
-
-                promptsA.forEach((pA, index) => {
-                    if (gIds.has(pA.identifier)) {
-                        groupMembers.push({ pA, index });
-                    }
-                });
-
-                if (groupMembers.length > 0) {
-                    const rowsHtml = groupMembers.map(m => renderStitchRowHTML(m.pA, m.index, effectiveName, regexMapA, currentPresetNames, highlightText, badgeMode, nameA, nameB)).join('');
-                    const isCollapsed = g.col === true;
-                    groupSections.push(`
-                        <div class="stitch-group" data-gid="${escapeHtml(g.id)}">
-                            <div class="stitch-group-header interactable" data-gid="${escapeHtml(g.id)}" style="
-                                display: flex;
-                                align-items: center;
-                                justify-content: space-between;
-                                padding: 7px 10px;
-                                background: rgba(255, 255, 255, 0.04);
-                                border: 1px solid rgba(255, 255, 255, 0.08);
-                                border-radius: 6px;
-                                cursor: pointer;
-                                user-select: none;
-                                margin-top: 4px;
-                                margin-bottom: 4px;
-                            ">
-                                <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
-                                    <i class="fa-solid fa-chevron-down stitch-group-chevron" style="font-size: 11px; opacity: 0.7; transition: transform 0.2s; ${isCollapsed ? 'transform: rotate(-90deg);' : ''}"></i>
-                                    <i class="fa-solid fa-folder" style="color: var(--SmartThemeQuoteColor); font-size: 12px; opacity: 0.9;"></i>
-                                    <span style="font-weight: 600; font-size: 13px; color: var(--SmartThemeBodyColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(g.name)}</span>
-                                    <span style="font-size: 10px; opacity: 0.6; background: rgba(255,255,255,0.08); padding: 1px 6px; border-radius: 8px; flex-shrink: 0;">${groupMembers.length}</span>
-                                </div>
-                                <div style="display: flex; align-items: center; gap: 6px;">
-                                    <label class="stitch-group-cb-label" style="display: ${stitch_batch_mode ? 'flex' : 'none'}; align-items: center; gap: 4px; font-size: 11px; margin: 0; cursor: pointer; opacity: 0.85;">
-                                        <input type="checkbox" class="stitch-group-select-all interactable" data-gid="${escapeHtml(g.id)}" style="margin: 0; cursor: pointer;" title="全选/取消全选本组条目">
-                                        <span>全选</span>
-                                    </label>
-                                </div>
-                            </div>
-                            <div class="stitch-group-body" data-gid="${escapeHtml(g.id)}" style="
-                                display: ${isCollapsed ? 'none' : 'flex'};
-                                flex-direction: column;
-                                gap: 2px;
-                                padding-left: 8px;
-                                border-left: 2px solid rgba(255,255,255,0.06);
-                                margin-left: 8px;
-                                margin-bottom: 6px;
-                            ">
-                                ${rowsHtml}
-                            </div>
-                        </div>
-                    `);
-                }
-            });
-
-            // Ungrouped prompts
-            const ungroupedMembers = [];
-            promptsA.forEach((pA, index) => {
-                if (!assignedIds.has(pA.identifier)) {
-                    ungroupedMembers.push({ pA, index });
-                }
-            });
-
-            if (ungroupedMembers.length > 0) {
-                const rowsHtml = ungroupedMembers.map(m => renderStitchRowHTML(m.pA, m.index, effectiveName, regexMapA, currentPresetNames, highlightText, badgeMode, nameA, nameB)).join('');
-                const ugCollapsed = UiStateManager.get().ungroupedCol === true;
+            for (const row of rows) {
+                if (row.prompt) { groupSections.push(renderRow(row.prompt, row.index)); continue; }
+                const { group: g, members: groupMembers } = row;
+                const rowsHtml = groupMembers.map(m => renderRow(m.prompt, m.index)).join('');
+                const isCollapsed = g.col === true;
                 groupSections.push(`
-                    <div class="stitch-group" data-gid="__ungrouped">
-                        <div class="stitch-group-header interactable" data-gid="__ungrouped" style="
+                    <div class="stitch-group" data-gid="${escapeHtml(g.id)}">
+                        <div class="stitch-group-header interactable" data-gid="${escapeHtml(g.id)}" style="
                             display: flex;
                             align-items: center;
                             justify-content: space-between;
@@ -369,20 +322,20 @@ export async function renderStitchList(forceRefresh = true) {
                             margin-bottom: 4px;
                         ">
                             <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;">
-                                <i class="fa-solid fa-chevron-down stitch-group-chevron" style="font-size: 11px; opacity: 0.7; transition: transform 0.2s; ${ugCollapsed ? 'transform: rotate(-90deg);' : ''}"></i>
-                                <i class="fa-solid fa-folder-open" style="color: var(--SmartThemeEmColor); font-size: 12px; opacity: 0.7;"></i>
-                                <span style="font-weight: 600; font-size: 13px; color: var(--SmartThemeBodyColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">未分组</span>
-                                <span style="font-size: 10px; opacity: 0.6; background: rgba(255,255,255,0.08); padding: 1px 6px; border-radius: 8px; flex-shrink: 0;">${ungroupedMembers.length}</span>
+                                <i class="fa-solid fa-chevron-down stitch-group-chevron" style="font-size: 11px; opacity: 0.7; transition: transform 0.2s; ${isCollapsed ? 'transform: rotate(-90deg);' : ''}"></i>
+                                <i class="fa-solid fa-folder" style="color: var(--SmartThemeQuoteColor); font-size: 12px; opacity: 0.9;"></i>
+                                <span style="font-weight: 600; font-size: 13px; color: var(--SmartThemeBodyColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(g.name)}</span>
+                                <span style="font-size: 10px; opacity: 0.6; background: rgba(255,255,255,0.08); padding: 1px 6px; border-radius: 8px; flex-shrink: 0;">${groupMembers.length}</span>
                             </div>
                             <div style="display: flex; align-items: center; gap: 6px;">
                                 <label class="stitch-group-cb-label" style="display: ${stitch_batch_mode ? 'flex' : 'none'}; align-items: center; gap: 4px; font-size: 11px; margin: 0; cursor: pointer; opacity: 0.85;">
-                                    <input type="checkbox" class="stitch-group-select-all interactable" data-gid="__ungrouped" style="margin: 0; cursor: pointer;" title="全选/取消全选本组条目">
+                                    <input type="checkbox" class="stitch-group-select-all interactable" data-gid="${escapeHtml(g.id)}" style="margin: 0; cursor: pointer;" title="全选/取消全选本组条目">
                                     <span>全选</span>
                                 </label>
                             </div>
                         </div>
-                        <div class="stitch-group-body" data-gid="__ungrouped" style="
-                            display: ${ugCollapsed ? 'none' : 'flex'};
+                        <div class="stitch-group-body" data-gid="${escapeHtml(g.id)}" style="
+                            display: ${isCollapsed ? 'none' : 'flex'};
                             flex-direction: column;
                             gap: 2px;
                             padding-left: 8px;
@@ -398,7 +351,7 @@ export async function renderStitchList(forceRefresh = true) {
 
             $list.html(groupSections.join(''));
         } else {
-            const rowParts = promptsA.map((pA, index) => renderStitchRowHTML(pA, index, effectiveName, regexMapA, currentPresetNames, highlightText, badgeMode, nameA, nameB));
+            const rowParts = rows.flatMap(row => row.prompt ? [renderRow(row.prompt, row.index)] : row.members.map(m => renderRow(m.prompt, m.index)));
             $list.html(rowParts.join(''));
         }
 
@@ -416,11 +369,7 @@ export async function renderStitchList(forceRefresh = true) {
                 $body.css('display', 'none');
                 $chevron.css('transform', 'rotate(-90deg)');
             }
-            if (gid === '__ungrouped') {
-                UiStateManager.save({ ungroupedCol: !isCurrentlyHidden });
-            } else {
-                GroupManager.setCollapse(effectiveName, gid, !isCurrentlyHidden);
-            }
+            GroupManager.setCollapse(effectiveName, gid, !isCurrentlyHidden);
         });
 
         // Group select-all checkbox handler
@@ -1074,7 +1023,7 @@ function renderPeekRowHTML(pB, index, nameB, regexMapB, highlightText, badgeMode
     }
 
     return `
-        <div class="stitch-peek-row interactable" data-index="${index}" style="
+        <div class="stitch-peek-row interactable" data-entry-id="${escapeHtml(pB.identifier)}" data-index="${index}" style="
             padding: 6px 10px;
             background: rgba(255,255,255,0.03);
             border-radius: 6px;
@@ -1138,7 +1087,8 @@ export async function renderTargetBPeek() {
 
     try {
         const pm = SillyTavern.getContext().getPresetManager('openai');
-        let promptsB = await getPresetPrompts(nameB);
+        const fullPromptsB = await readStitchPrompts(nameB);
+        let promptsB = fullPromptsB;
         const query = $('#stitch-peek-search-input').val()?.trim();
         const queryLower = query?.toLowerCase();
         const activeFilters = [];
@@ -1204,79 +1154,20 @@ export async function renderTargetBPeek() {
             `;
 
             const badgeMode = UiStateManager.get().stitchRegexBadgeMode || 'bound_only';
-            const isGroupDisplay = UiStateManager.get().stitchGroupByPresetGroup === true;
+            const isGroupDisplay = UiStateManager.get().stitchGroupByPresetGroup !== false;
 
+            const rows = stitchRows(fullPromptsB, promptsB, GroupManager.get(nameB), queryLower);
+            const renderRow = (prompt, index) => renderPeekRowHTML(prompt, index, nameB, regexMapB, highlightText, badgeMode);
             if (isGroupDisplay) {
-                const rawGroupsB = GroupManager.get(nameB) || [];
-                const assignedIdsB = new Set();
                 const peekSections = [firstInsertRow];
-
-                rawGroupsB.forEach(g => {
-                    const groupMembers = [];
-                    const gIds = new Set(g.ids || []);
-                    gIds.forEach(id => assignedIdsB.add(id));
-
-                    promptsB.forEach((pB, index) => {
-                        if (gIds.has(pB.identifier)) {
-                            groupMembers.push({ pB, index });
-                        }
-                    });
-
-                    if (groupMembers.length > 0) {
-                        const rowsHtml = groupMembers.map(m => renderPeekRowHTML(m.pB, m.index, nameB, regexMapB, highlightText, badgeMode)).join('');
-                        const isCollapsed = g.col === true;
-                        peekSections.push(`
-                            <div class="stitch-peek-group" data-gid="${escapeHtml(g.id)}">
-                                <div class="stitch-peek-group-header interactable" data-gid="${escapeHtml(g.id)}" style="
-                                    display: flex;
-                                    align-items: center;
-                                    justify-content: space-between;
-                                    padding: 5px 8px;
-                                    background: rgba(255, 255, 255, 0.04);
-                                    border: 1px solid rgba(255, 255, 255, 0.08);
-                                    border-radius: 6px;
-                                    cursor: pointer;
-                                    user-select: none;
-                                    margin-top: 4px;
-                                    margin-bottom: 4px;
-                                ">
-                                    <div style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;">
-                                        <i class="fa-solid fa-chevron-down stitch-peek-group-chevron" style="font-size: 10px; opacity: 0.7; transition: transform 0.2s; ${isCollapsed ? 'transform: rotate(-90deg);' : ''}"></i>
-                                        <i class="fa-solid fa-folder" style="color: var(--SmartThemeQuoteColor); font-size: 11px; opacity: 0.9;"></i>
-                                        <span style="font-weight: 600; font-size: 12px; color: var(--SmartThemeBodyColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(g.name)}</span>
-                                        <span style="font-size: 10px; opacity: 0.6; background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 8px; flex-shrink: 0;">${groupMembers.length}</span>
-                                    </div>
-                                </div>
-                                <div class="stitch-peek-group-body" data-gid="${escapeHtml(g.id)}" style="
-                                    display: ${isCollapsed ? 'none' : 'flex'};
-                                    flex-direction: column;
-                                    gap: 2px;
-                                    padding-left: 6px;
-                                    border-left: 2px solid rgba(255,255,255,0.06);
-                                    margin-left: 6px;
-                                    margin-bottom: 4px;
-                                ">
-                                    ${rowsHtml}
-                                </div>
-                            </div>
-                        `);
-                    }
-                });
-
-                // Ungrouped prompts in B
-                const ungroupedMembersB = [];
-                promptsB.forEach((pB, index) => {
-                    if (!assignedIdsB.has(pB.identifier)) {
-                        ungroupedMembersB.push({ pB, index });
-                    }
-                });
-
-                if (ungroupedMembersB.length > 0) {
-                    const rowsHtml = ungroupedMembersB.map(m => renderPeekRowHTML(m.pB, m.index, nameB, regexMapB, highlightText, badgeMode)).join('');
-                    const ugCollapsed = UiStateManager.get().ungroupedCol === true;
+                for (const row of rows) {
+                    if (row.prompt) { peekSections.push(renderRow(row.prompt, row.index)); continue; }
+                    const { group: g, members: groupMembers } = row;
+                    const rowsHtml = groupMembers.map(m => renderRow(m.prompt, m.index)).join('');
+                    const isCollapsed = g.col === true;
                     peekSections.push(`
-                        <div class="stitch-peek-group" data-gid="__ungrouped">
-                            <div class="stitch-peek-group-header interactable" data-gid="__ungrouped" style="
+                        <div class="stitch-peek-group" data-gid="${escapeHtml(g.id)}">
+                            <div class="stitch-peek-group-header interactable" data-gid="${escapeHtml(g.id)}" style="
                                 display: flex;
                                 align-items: center;
                                 justify-content: space-between;
@@ -1290,14 +1181,14 @@ export async function renderTargetBPeek() {
                                 margin-bottom: 4px;
                             ">
                                 <div style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;">
-                                    <i class="fa-solid fa-chevron-down stitch-peek-group-chevron" style="font-size: 10px; opacity: 0.7; transition: transform 0.2s; ${ugCollapsed ? 'transform: rotate(-90deg);' : ''}"></i>
-                                    <i class="fa-solid fa-folder-open" style="color: var(--SmartThemeEmColor); font-size: 11px; opacity: 0.7;"></i>
-                                    <span style="font-weight: 600; font-size: 12px; color: var(--SmartThemeBodyColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">未分组</span>
-                                    <span style="font-size: 10px; opacity: 0.6; background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 8px; flex-shrink: 0;">${ungroupedMembersB.length}</span>
+                                    <i class="fa-solid fa-chevron-down stitch-peek-group-chevron" style="font-size: 10px; opacity: 0.7; transition: transform 0.2s; ${isCollapsed ? 'transform: rotate(-90deg);' : ''}"></i>
+                                    <i class="fa-solid fa-folder" style="color: var(--SmartThemeQuoteColor); font-size: 11px; opacity: 0.9;"></i>
+                                    <span style="font-weight: 600; font-size: 12px; color: var(--SmartThemeBodyColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(g.name)}</span>
+                                    <span style="font-size: 10px; opacity: 0.6; background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 8px; flex-shrink: 0;">${groupMembers.length}</span>
                                 </div>
                             </div>
-                            <div class="stitch-peek-group-body" data-gid="__ungrouped" style="
-                                display: ${ugCollapsed ? 'none' : 'flex'};
+                            <div class="stitch-peek-group-body" data-gid="${escapeHtml(g.id)}" style="
+                                display: ${isCollapsed ? 'none' : 'flex'};
                                 flex-direction: column;
                                 gap: 2px;
                                 padding-left: 6px;
@@ -1313,7 +1204,7 @@ export async function renderTargetBPeek() {
 
                 $list.html(peekSections.join(''));
             } else {
-                const peekParts = [firstInsertRow, ...promptsB.map((pB, index) => renderPeekRowHTML(pB, index, nameB, regexMapB, highlightText, badgeMode))];
+                const peekParts = [firstInsertRow, ...rows.flatMap(row => row.prompt ? [renderRow(row.prompt, row.index)] : row.members.map(m => renderRow(m.prompt, m.index)))];
                 $list.html(peekParts.join(''));
             }
 
@@ -1331,11 +1222,7 @@ export async function renderTargetBPeek() {
                     $body.css('display', 'none');
                     $chevron.css('transform', 'rotate(-90deg)');
                 }
-                if (gid === '__ungrouped') {
-                    UiStateManager.save({ ungroupedCol: !isCurrentlyHidden });
-                } else {
-                    GroupManager.setCollapse(nameB, gid, !isCurrentlyHidden);
-                }
+                GroupManager.setCollapse(nameB, gid, !isCurrentlyHidden);
             });
 
             $('.stitch-peek-bound-regex-badge').off('click').on('click', async function(e) {

@@ -88,12 +88,12 @@ export const PresetManager = {
         return null;
     },
 
-    loadSync() {
+    loadSync({ updateCache = true } = {}) {
         try {
             const promptManager = this.getPromptManager();
             const ctx = window.SillyTavern?.getContext?.();
             const pm = ctx?.getPresetManager?.('openai');
-            if (!pm) return _preset || null;
+            if (!pm) return updateCache ? _preset : null;
 
             const presetName = pm.getSelectedPresetName() || 'Default';
             const presetObj = pm.getCompletionPresetByName?.(presetName);
@@ -109,12 +109,14 @@ export const PresetManager = {
                 }
             }
 
+            const liveById = !updateCache && Array.isArray(promptManager?.serviceSettings?.prompts)
+                ? new Map(promptManager.serviceSettings.prompts.filter(p => p?.identifier).map(p => [p.identifier, p])) : null;
             let prompts = [];
             if (Array.isArray(promptOrder) && promptOrder.length > 0) {
                 prompts = promptOrder.map(row => {
                     const orderItem = typeof row === 'string' ? { identifier: row } : row;
                     if (!orderItem?.identifier) return null;
-                    const p = promptManager?.getPromptById?.(orderItem.identifier);
+                    const p = liveById ? liveById.get(orderItem.identifier) : promptManager?.getPromptById?.(orderItem.identifier);
                     const presetP = presetMapById.get(orderItem.identifier) ||
                         (p ? (presetMapByName.get(p.name) || presetMapById.get(p.name)) : null) ||
                         presetMapByName.get(orderItem.identifier);
@@ -122,7 +124,7 @@ export const PresetManager = {
                     if (!p && !presetP) return null;
                     const base = presetP || p;
 
-                    if (p && presetP && presetP.content !== undefined) {
+                    if (updateCache && p && presetP && presetP.content !== undefined) {
                         p.content = presetP.content;
                     }
 
@@ -145,16 +147,17 @@ export const PresetManager = {
                 }));
             }
 
-            if (!prompts.length && !_preset) return null;
+            if (!prompts.length && (!updateCache || !_preset)) return null;
 
-            _preset = {
+            const loaded = {
                 name: presetName,
                 prompts: prompts
             };
 
-            return _preset;
+            if (updateCache) _preset = loaded;
+            return loaded;
         } catch (e) {
-            return _preset || null;
+            return updateCache ? _preset : null;
         }
     },
 

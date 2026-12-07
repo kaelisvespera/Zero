@@ -1192,34 +1192,89 @@
     opacity: 1 !important;
 }
 
-/* Scope and actions sit together without a redundant snapshot sub-tab. */
+/* A quiet scope switch and one primary action; secondary actions read as links. */
 .zero-snapshot-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--SmartThemeBorderColor, transparent);
+    --zero-snapshot-accent: var(--zero-accent-color, var(--SmartThemeQuoteColor, #7b8cde));
+    --zero-snapshot-muted: var(--zero-muted-color, var(--SmartThemeEmColor, currentColor));
+    --zero-snapshot-hover: var(--zero-card-bg-light, rgba(128, 128, 128, .12));
+    margin-block-end: 10px;
+    padding-block-end: 2px;
+    border-bottom: 1px solid var(--zero-border-color, var(--SmartThemeBorderColor, transparent));
 }
-.zero-snapshot-toolbar-scopes, .zero-snapshot-toolbar-actions {
+.zero-snapshot-toolbar-main,
+.zero-snapshot-toolbar-scopes,
+.zero-snapshot-toolbar-actions {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    gap: 4px;
+}
+.zero-snapshot-toolbar-main {
+    justify-content: space-between;
+    min-block-size: 47px;
     gap: 6px;
 }
-.zero-snapshot-toolbar-actions { margin-inline-start: auto; }
-.zero-snapshot-toolbar button { min-block-size: 36px; white-space: nowrap; }
-.zero-snapshot-toolbar-actions .zero-btn { min-inline-size: 36px; justify-content: center; }
-.zero-snapshot-toolbar .zero-snapshot-toolbar-new { font-weight: 600; }
-.zero-snapshot-toolbar button:focus-visible {
-    outline: 2px solid var(--SmartThemeQuoteColor, currentColor);
-    outline-offset: 2px;
+#zero-modal .zero-snapshot-toolbar-control {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    margin: 0;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--zero-snapshot-muted);
+    box-shadow: none;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
 }
-@media (pointer: coarse) {
-    .zero-snapshot-toolbar button { min-block-size: 44px; }
-    .zero-snapshot-toolbar-actions .zero-btn { min-inline-size: 44px; }
+.zero-snapshot-toolbar-scopes .zero-snapshot-toolbar-control {
+    position: relative;
+}
+#zero-modal .zero-snapshot-toolbar-scopes [aria-pressed="true"] {
+    color: var(--zero-snapshot-accent);
+    font-weight: 700;
+}
+.zero-snapshot-toolbar-scopes [aria-pressed="true"]::after {
+    position: absolute;
+    inset: auto 7px 4px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    content: "";
+}
+#zero-modal .zero-snapshot-toolbar-new {
+    flex: none;
+    padding: 0;
+}
+.zero-snapshot-toolbar-new-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-block-size: 32px;
+    padding-inline: 9px;
+    border-radius: 7px;
+    background: var(--zero-snapshot-accent);
+    color: #fff;
+    color: contrast-color(var(--zero-snapshot-accent));
+    font-weight: 650;
+}
+#zero-modal .zero-snapshot-toolbar-control:focus-visible {
+    outline: 2px solid var(--zero-snapshot-accent);
+    outline-offset: 1px;
+}
+@media (hover: hover) {
+    #zero-modal .zero-snapshot-toolbar-scopes .zero-snapshot-toolbar-control:hover,
+    #zero-modal .zero-snapshot-toolbar-actions .zero-snapshot-toolbar-control:hover {
+        background: var(--zero-snapshot-hover);
+    }
 }
 
 /* ===== Snapshot Action Animations ===== */

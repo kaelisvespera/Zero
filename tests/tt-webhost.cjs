@@ -38,6 +38,8 @@ const prelude = `
     const extra = Array.from({length:8}, (_, i) => 'Synthetic extra ' + i);
     data.openai_setting_names = ['Layout','Alpha', 'Beta', 'Local', ...extra];
     data.openai_settings.push(...extra.map((name, index) => JSON.stringify(make(name, 'extra-id-' + index, false))));
+    data.openai_setting_names.push("Layout Saved");
+    data.openai_settings.push(JSON.stringify(layout));
     return { ...out, body: JSON.stringify(data) };
   }`;
 const boot = fs.readFileSync(path.join(fixture, 'boot.mjs'), 'utf8').replace('fixture.backend.handle = request => {', 'fixture.backend.handle = request => {' + prelude);
@@ -150,9 +152,9 @@ async function run(browser, mobile) {
         const notes=manager.locator(".zero-update-notes");
         await notes.locator("summary").scrollIntoViewIfNeeded();
         assert.equal(await notes.getAttribute("open"),null);
-        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.9");
+        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.10");
         await notes.locator("summary").press("Enter");
-        await notes.getByText("上一版 · v1.0.8",{exact:true}).waitFor({state:"visible"});
+        await notes.getByText("上一版 · v1.0.9",{exact:true}).waitFor({state:"visible"});
         assert.equal(await notes.locator("section").count(),2);
         await manager.locator("#zero-settings-ui-toggle").click();
         await manager.locator("#zero-settings-theme-toggle").click();
@@ -413,6 +415,52 @@ async function run(browser, mobile) {
         await page.waitForFunction(()=>document.querySelector("#zero-modal .zero-panel.active .zero-toolbar + div")?.firstElementChild?.dataset.id==="first",undefined,{timeout:2500});
         assert.deepEqual(await readRows(),["first","b","middle","a","last"]);
         await page.evaluate(()=>window.resumeFixtureSettingsEvents());
+        await page.waitForTimeout(200);
+        await button.evaluate(el=>el.click());
+        await page.locator("#zero-modal").waitFor({state:"hidden"});
+        await page.evaluate(async prefix=>{await (await import(prefix+"preset-manager/main.js")).showPanel();},prefix);
+        await manager.locator('[data-tab="stitch"].zero-tab-link').click();
+        const stitchSource=manager.locator("#stitch-preset-source");
+        const stitchTarget=manager.locator("#stitch-preset-target");
+        await stitchSource.selectOption("Layout");
+        await stitchTarget.selectOption("Layout Saved");
+        const stitchA=manager.locator("#stitch-list");
+        const stitchB=manager.locator("#stitch-peek-list");
+        await stitchA.locator("[data-gid=b]").first().waitFor({state:"attached"});
+        await stitchB.locator("[data-gid=b]").first().waitFor({state:"attached"});
+        const orderA=await stitchA.evaluate(el=>Array.from(el.children).map(x=>x.dataset.gid||x.dataset.entryId).filter(id=>["a","b","first","middle","last"].includes(id)));
+        const orderB=await stitchB.evaluate(el=>Array.from(el.children).map(x=>x.dataset.gid||x.dataset.entryId).filter(id=>["a","b","first","middle","last"].includes(id)));
+        assert.deepEqual(orderA,["first","b","middle","a","last"]);
+        assert.deepEqual(orderB,orderA);
+        await page.evaluate(async prefix=>{
+            const {PresetManager}=await import(prefix+"qr-snapshot/state.js");
+            const pm=PresetManager.getPromptManager();
+            const order=[...pm.getPromptOrderForCharacter(pm.activeCharacter)];
+            const last=order.splice(order.findIndex(p=>p.identifier==="last"),1)[0];
+            pm.removePromptOrderForCharacter(pm.activeCharacter);
+            pm.addPromptOrderForCharacter(pm.activeCharacter,[last,...order]);
+        },prefix);
+        await stitchSource.dispatchEvent("change");
+        await page.waitForFunction(()=>document.querySelector("#stitch-list")?.firstElementChild?.dataset.entryId==="last");
+        await stitchB.locator("[data-gid=b]").first().waitFor({state:"attached"});
+        assert.deepEqual(await stitchB.evaluate(el=>[...el.children].map(x=>x.dataset.gid||x.dataset.entryId).filter(id=>["a","b","first","middle","last"].includes(id))),orderB);
+        await manager.locator("#stitch-mode-toggle").click();
+        const groupB=stitchA.locator(".stitch-group[data-gid=b]");
+        const bodyB=groupB.locator(".stitch-group-body");
+        await bodyB.waitFor({state:"attached"});
+        if (await bodyB.evaluate(el=>getComputedStyle(el).display==="none")) await groupB.locator(".stitch-group-header").click();
+        await stitchA.locator('[data-entry-id="last"] .stitch-item-cb').check();
+        await stitchA.locator('[data-entry-id="middle"] .stitch-item-cb').check();
+        await manager.locator("#stitch-range").click();
+        assert.deepEqual(await stitchA.locator(".stitch-item-cb:checked").evaluateAll(rows=>rows.map(r=>r.closest("[data-entry-id]").dataset.entryId)),["last","first","b2","b1","middle"]);
+        for(const list of [stitchA,stitchB]){
+            assert.deepEqual(await list.locator("[data-gid=b] [data-entry-id]").evaluateAll(rows=>rows.map(r=>r.dataset.entryId)),["b2","b1"]);
+            assert.equal(await list.locator("[data-gid=__ungrouped]").count(),0);
+        }
+        await page.evaluate(async prefix=>(await import(prefix+"preset-manager/main.js")).closePanel(),prefix);
+        await page.waitForTimeout(250);
+        await button.evaluate(el=>el.click());
+        await entries.locator(".zero-entry[data-id=first]").waitFor({state:"visible"});
         await page.evaluate(()=>{
             const zero=SillyTavern.getContext().extensionSettings.zero;
             zero.uiState.snapshotViewMode="profiles";
@@ -420,6 +468,14 @@ async function run(browser, mobile) {
         });
         await page.locator('#zero-modal .zero-tab[data-tab="snapshots"]').click();
         const snapshotBar=entries.locator(".zero-snapshot-toolbar");
+        const toolbarLayout=await snapshotBar.evaluate(el=>{
+            const bounds=el.getBoundingClientRect(), rect=e=>e.getBoundingClientRect();
+            const buttons=[...el.querySelectorAll("button")].map(rect);
+            const first=rect(el.querySelector(".zero-snapshot-toolbar-scopes button"));
+            const create=rect(el.querySelector(".zero-snapshot-toolbar-new"));
+            return {fits:buttons.every(r=>r.left>=bounds.left-1&&r.right<=bounds.right+1),targets:buttons.every(r=>r.height>=44),sameRow:Math.abs(first.top-create.top)<=4};
+        });
+        assert.deepEqual(toolbarLayout,{fits:true,targets:mobile?true:toolbarLayout.targets,sameRow:true});
         const here=snapshotBar.getByRole("button",{name:"当前预设",exact:true});
         const other=snapshotBar.getByRole("button",{name:"其他预设",exact:true});
         assert.equal(await here.getAttribute("aria-pressed"),"true");

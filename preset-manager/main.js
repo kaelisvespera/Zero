@@ -3039,17 +3039,16 @@ function ensurePanel() {
     });
 
     $('body').off('click', '#stitch-range').on('click', '#stitch-range', function() {
-        const checked = $('.stitch-item-cb:checked');
-        if (checked.length < 2) {
-            toastr.info('请先手动勾选起始和结束条目（至少勾选两个）');
+        const rows = $("#stitch-list .stitch-item-cb").filter(function() {
+            return !$(this).closest(".stitch-group-body").is(":hidden") || !$(this).closest(".stitch-group-body").length;
+        }).toArray();
+        const first = rows.findIndex(row => row.checked);
+        const last = rows.findLastIndex(row => row.checked);
+        if (first === last) {
+            toastr.info('请先勾选起始和结束条目');
             return;
         }
-        const indexes = checked.map(function() { return parseInt($(this).data('index')); }).get();
-        const start = Math.min(...indexes);
-        const end = Math.max(...indexes);
-        for (let i = start; i <= end; i++) {
-            $(`.stitch-item-cb[data-index="${i}"]`).prop('checked', true).attr('checked', 'checked').trigger('change');
-        }
+        $(rows.slice(first, last + 1)).prop("checked", true).attr("checked", "checked").trigger("change");
     });
 
     $('body').off('click', '#stitch-peek-header').on('click', '#stitch-peek-header', function(e) {
@@ -3292,17 +3291,17 @@ export function renderSettingsTab() {
         panel.insertAdjacentHTML("beforeend", `<details class="zero-update-notes">
     <summary>
         <svg class="zero-update-notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.9</span>
+        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.10</span>
         <span class="zero-update-notes-chevron" aria-hidden="true"></span>
     </summary>
     <div class="zero-update-notes-body">
         <section>
             <h4>本次更新</h4>
-            <ul><li>「查找替换」改成紧贴正文的工具栏，查找、前后定位和替换更好点按。</li><li>移除「模型方案」，普通快照可直接新建、分组和迁移。</li></ul>
+            <ul><li>缝合的源预设和目标预览按 QR 条目顺序显示，未分组条目直接列出。</li><li>快照换成紧凑工具栏，分组和迁移入口一眼能找到。</li></ul>
         </section>
         <section>
-            <h4>上一版 · v1.0.8</h4>
-            <ul><li>从 QR 重开「条目」，会按 TT 当前的条目和分组顺序刷新，不再沿用旧列表。</li></ul>
+            <h4>上一版 · v1.0.9</h4>
+            <ul><li>「查找替换」改成紧贴正文的工具栏，查找、前后定位和替换更好点按。</li><li>移除「模型方案」，普通快照可直接新建、分组和迁移。</li></ul>
         </section>
     </div>
 </details>`);
@@ -3322,7 +3321,7 @@ export function renderSettingsTab() {
     $('#zero-setting-compat-baibai-groups').prop('checked', state.compatBaibaiGroups === true);
 
     // Stitch switches
-    $('#zero-setting-stitch-group-display').prop('checked', state.stitchGroupByPresetGroup === true);
+    $('#zero-setting-stitch-group-display').prop('checked', state.stitchGroupByPresetGroup !== false);
     $('#zero-setting-stitch-collapse-b').prop('checked', state.collapseTargetBOnStitch === true);
     $('#zero-setting-stitch-auto-migrate-regex').prop('checked', state.autoMigrateBoundRegex !== false);
     $('#zero-setting-stitch-regex-badge-mode').val(state.stitchRegexBadgeMode || 'bound_only');
