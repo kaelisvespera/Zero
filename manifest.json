@@ -3,7 +3,7 @@
     "loading_order": 15,
     "js": "index.js",
     "css": "qr-snapshot/style.css",
-    "author": "Zero",
-    "version": "1.0.0",
+    "author": "Zero/ kaelisvespera",
+    "version": "1.0.1",
     "description": "Preset management with snapshots and grouping"
 }

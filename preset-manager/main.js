@@ -17,7 +17,8 @@ let _manage   = null;
 let _checker  = null;
 let _editor   = null;
 let _regex    = null;
-let _modulesLoaded = false;
+let modulesPending;
+let initialized = false;
 
 // ── 选项卡渲染缓存（避免切换 Tab 重复渲染 DOM） ──────────────────────────────
 export const renderedTabs = new Set();
@@ -47,19 +48,16 @@ export function applyAvoidStatusbar() {
 }
 
 async function loadModules() {
-    if (_modulesLoaded) return;
-    [_contrast, _stitch, _manage, _checker, _editor, _regex] = await Promise.all([
+    return modulesPending ??= Promise.all([
         import('./contrast.js'),
         import('./stitch.js'),
         import('./manage.js'),
         import('./checker.js'),
         import('./editor.js'),
         import('./regex-tab.js'),
-    ]);
-    _modulesLoaded = true;
+    ]).then(modules => { [_contrast, _stitch, _manage, _checker, _editor, _regex] = modules; })
+        .catch(error => { modulesPending = undefined; throw error; });
 }
-// Pre-warm submodules in background on script load
-loadModules().catch(() => {});
 
 const PANEL_ID = 'zero-preset-manager-panel';
 const BTN_ID = 'zero-preset-manager-btn';
@@ -836,7 +834,7 @@ function ensurePanel() {
                                         <strong style="font-size: 13px; font-weight: 600; color: var(--SmartThemeBodyColor);">柏宝箱适配 (预设分组)</strong>
                                         <span style="font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(123, 140, 222, 0.2); color: var(--zero-info-color, #4a90e2); font-weight: bold;">拓展兼容</span>
                                     </div>
-                                    <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">启用后，不使用本拓展内置分组，而是直接对接并读写「柏宝箱」（ST-BaiBai-Tools）拓展的预设分组数据结构（<code style="font-size: 10px; background: rgba(0,0,0,0.2); padding: 1px 4px; border-radius: 3px;">baibaiToolkit.presetPromptGroups</code>）。快照面板、缝合列表及编辑器将统一呈现柏宝箱分组。</span>
+                                    <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">千机伞现行预设分组自动只读显示，无需打开此项。此项只额外读取旧版 entryGrouping 格式；未同步的预设仍可在 Zero 内分组。</span>
                                 </div>
                                 <label class="zero-switch">
                                     <input type="checkbox" id="zero-setting-compat-baibai-groups" class="interactable">
@@ -3207,6 +3205,8 @@ export function injectExtensionButton() {
 
 export function init() {
     injectExtensionButton();
+    if (initialized) return;
+    initialized = true;
     applyAvoidStatusbar();
     applyScrollbarVisibility(UiStateManager.get().showScrollbar !== false);
     
@@ -3268,25 +3268,14 @@ export function init() {
         }
     });
     
-    // Background preloading of UI modules to eliminate lag on first open
-    setTimeout(() => {
-        loadModules().catch(() => {});
-    }, 2000);
-    
-    const observer = new MutationObserver(() => {
-        const enabled = UiStateManager.get().injectExtensionMenu !== false;
-        if (!enabled) {
-            $(`#${BTN_ID}`).remove();
-            return;
-        }
-        if (!$(`#${BTN_ID}`).length && $('#extensionsMenu.options-content').length) {
-            injectExtensionButton();
-        }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
+
 }
 
 export function renderSettingsTab() {
+    const panel = document.getElementById('zero-tab-settings');
+    if (panel && !panel.querySelector('.zero-update-notes')) {
+        panel.insertAdjacentHTML('beforeend', '<details class="zero-update-notes"><summary>版本更新说明</summary><p><strong>1.0.1</strong>：TT 2.5.1 兼容，修复快照命名框，自动只读跟随千机伞分组，减少重复刷新。</p><p><strong>1.0.0</strong>：原版预设管理、条目分组与快照。</p></details>');
+    }
     const isDecouple = UiStateManager.get().decoupleJailbreak === true;
     $(`input[name="zero-setting-decouple"][value="${isDecouple}"]`).prop('checked', true);
     $('.zero-settings-option-card').removeClass('active');

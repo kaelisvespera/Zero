@@ -57,8 +57,8 @@ export async function handleRename(oldName) {
     if (!oldName) return;
 
     try {
-        const { Popup } = await import('/scripts/popup.js');
-        const { getSanitizedFilename } = await import('/scripts/utils.js');
+        const { Popup } = await import('../../../../popup.js');
+        const { getSanitizedFilename } = await import('../../../../utils.js');
         const { eventSource, event_types } = await import('/script.js');
 
         const newNameRaw = await Popup.show.input('重命名预设', '请输入新的预设名称：', oldName);

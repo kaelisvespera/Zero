@@ -1,7 +1,6 @@
 import { openUI, toggleUI, initSnapshotUI, markSnapshotDirty, flushToggles } from './qr-snapshot/ui.js';
 import { preloadOpenai, PresetManager, UiStateManager, StreamManager } from './qr-snapshot/state.js';
-import { init as initPresetManager } from './preset-manager/main.js';
-import { initPresetPerformanceOptimizer } from './qr-snapshot/performance.js';
+import { init as initPresetManager, injectExtensionButton } from './preset-manager/main.js';
 import { ThemeManager, applyScrollbarVisibility } from './preset-manager/theme.js';
 
 const MODULE_NAME = 'zero';
@@ -218,7 +217,8 @@ window.addEventListener('zero-presets-list-changed', () => {
 if (typeof $ !== 'undefined') {
     $(document).on('change', '#settings_preset_openai', function() {
         markSnapshotDirty();
-        if (isSwitchingPresetLinkage) return;
+        if (event_types.PRESET_CHANGED) return;
+        if (isSwitchingPresetLinkage || PresetManager.isSwitchingPreset()) return;
         const selectEl = this;
         const selectedName = selectEl.options[selectEl.selectedIndex]?.textContent?.trim();
         if (selectedName) {
@@ -234,8 +234,9 @@ if (typeof $ !== 'undefined') {
 
 if (event_types.PRESET_CHANGED) {
     eventSource.on(event_types.PRESET_CHANGED, (presetName) => {
+        if (presetName?.apiId && presetName.apiId !== 'openai') return;
         markSnapshotDirty();
-        if (isSwitchingPresetLinkage) return;
+        if (isSwitchingPresetLinkage || PresetManager.isSwitchingPreset()) return;
         const name = typeof presetName === 'string' ? presetName : presetName?.name;
         if (name) {
             triggerApiConfigLinkage(name);
@@ -268,14 +269,14 @@ if (event_types.EXTENSION_UPDATED) {
 
 // Guarantee that pending snapshot toggles are flushed before AI generation
 if (event_types.GENERATE_BEFORE_COMBINE_PROMPTS) {
-    eventSource.on(event_types.GENERATE_BEFORE_COMBINE_PROMPTS, () => {
-        flushToggles();
+    eventSource.on(event_types.GENERATE_BEFORE_COMBINE_PROMPTS, async () => {
+        await flushToggles();
         PresetManager.flushNativeRender();
     });
 }
 if (event_types.CHAT_COMPLETION_PROMPT_READY) {
-    eventSource.on(event_types.CHAT_COMPLETION_PROMPT_READY, () => {
-        flushToggles();
+    eventSource.on(event_types.CHAT_COMPLETION_PROMPT_READY, async () => {
+        await flushToggles();
         PresetManager.flushNativeRender();
     });
 }
@@ -291,8 +292,8 @@ export async function registerZeroSlashCommands() {
             SlashCommand = ctx.SlashCommand;
             SlashCommandParser = ctx.SlashCommandParser;
         } else {
-            const scModule = await import('/scripts/slash-commands/SlashCommand.js');
-            const scpModule = await import('/scripts/slash-commands/SlashCommandParser.js');
+            const scModule = await import('../../../slash-commands/SlashCommand.js');
+            const scpModule = await import('../../../slash-commands/SlashCommandParser.js');
             SlashCommand = scModule.SlashCommand;
             SlashCommandParser = scpModule.SlashCommandParser;
         }
@@ -366,6 +367,10 @@ function createButton() {
     btn.tabIndex = 0;
     btn.role = 'button';
     btn.title = '预设管理';
+    btn.setAttribute('aria-label', '预设快照');
+    btn.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); btn.click(); }
+    });
     btn.innerHTML = '<i class="fa-solid fa-camera"></i>';
     btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -419,29 +424,34 @@ window.updateZeroQrBarButtonInjection = () => {
     }
 };
 
-const observer = new MutationObserver(() => {
-    const enabled = UiStateManager.get().injectQrBarButton !== false;
-    if (!enabled) {
-        const existing = document.getElementById(BTN_ID);
-        if (existing) existing.remove();
-        return;
-    }
-    if (!document.getElementById(BTN_ID) && document.querySelector('#qr--bar .qr--buttons')) {
+// Only react to the two entry-point containers, never streamed chat content.
+const entrySelector = '#qr--bar, .qr--buttons, #extensionsMenu, #zero-preset-btn, #zero-preset-manager-btn';
+let entryFrame = 0;
+const observer = new MutationObserver(records => {
+    if (entryFrame) return;
+    const affected = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
+        node.nodeType === 1 && (node.matches(entrySelector) || (!node.closest('#chat') && node.querySelector(entrySelector))),
+    ));
+    if (affected) entryFrame = requestAnimationFrame(() => {
+        entryFrame = 0;
         injectButton();
-    }
+        injectExtensionButton();
+    });
 });
 
+let appReady = false;
 // Pre-warm OpenAI module immediately on script load
 preloadOpenai();
 
 function onAppReady() {
+    if (appReady) return;
+    appReady = true;
     preloadOpenai();
     ThemeManager.applyTheme();
     applyScrollbarVisibility(UiStateManager.get().showScrollbar !== false);
     initSnapshotUI();
     injectWithRetry();
     initPresetManager();
-    initPresetPerformanceOptimizer(eventSource, event_types);
     registerZeroSlashCommands();
     observer.observe(document.body, { childList: true, subtree: true });
 }

@@ -1,3 +1,5 @@
+import { presetOrderIds, projectGroups, readGroupPayload } from './shared-groups.js';
+
 /**
  * Zero Preset Manager - Data Layer
  * Handles preset loading, toggling, switching, snapshots, and groups.
@@ -26,22 +28,18 @@ function saveSettings() {
 
 // ─── Cached openai module ───
 let _openaiModule = null;
+let _openaiPending = null;
 export async function getOpenai() {
-    if (!_openaiModule) {
-        try {
-            _openaiModule = await import('/scripts/openai.js');
-        } catch (e) {
-            console.warn('[Zero] Failed to import /scripts/openai.js:', e);
-        }
-    }
-    return _openaiModule;
+    if (_openaiModule) return _openaiModule;
+    return _openaiPending ??= import('../../../../openai.js')
+        .then(module => (_openaiModule = module))
+        .catch(error => { console.warn('[Zero] OpenAI module unavailable:', error); return null; })
+        .finally(() => { _openaiPending = null; });
 }
 /** Pre-warm openai import (fire-and-forget) */
 export function preloadOpenai() {
     getOpenai().catch(() => {});
 }
-// Trigger immediately on module evaluation
-preloadOpenai();
 
 // ─── UI State Manager ───
 export const UiStateManager = {
@@ -69,6 +67,7 @@ export const UiStateManager = {
 };
 
 // ─── Preset Cache ───
+let presetSwitches = 0;
 let _preset = null;
 let _presetNames = null;
 
@@ -267,46 +266,56 @@ export const PresetManager = {
         return { names, active };
     },
 
+    isSwitchingPreset() { return presetSwitches > 0; },
+
     async switchPreset(name, options = {}) {
-        const selectEl = document.getElementById('settings_preset_openai');
-        if (!selectEl) return false;
-        const opt = Array.from(selectEl.options).find(o => o.textContent.trim() === name || o.value === name);
-        if (!opt) return false;
-        
-        _preset = null;
-        _presetNames = null;
+        presetSwitches++;
+        try { return await this._applyPreset(name, options); }
+        finally { presetSwitches--; }
+    },
 
-        if (selectEl.value !== opt.value) {
-            const ctx = SillyTavern.getContext();
-            const eventSource = ctx?.eventSource;
-            const event_types = ctx?.event_types;
+    async _applyPreset(name, options) {
+        const select = document.getElementById('settings_preset_openai');
+        const option = Array.from(select?.options || []).find(o => o.textContent.trim() === name)
+            ?? Array.from(select?.options || []).find(o => o.value === name);
+        if (!option) return false;
 
-            const switchPromise = new Promise((resolve) => {
-                let timer = null;
-                const handler = () => {
-                    if (timer) clearTimeout(timer);
-                    resolve();
-                };
-
-                if (eventSource && event_types?.OAI_PRESET_CHANGED_AFTER) {
-                    eventSource.once(event_types.OAI_PRESET_CHANGED_AFTER, handler);
-                }
-                timer = setTimeout(handler, 100);
+        const target = option.textContent.trim();
+        const openai = await getOpenai();
+        if (!select.isConnected || !Array.from(select.options).includes(option)) return false;
+        const { eventSource, event_types } = SillyTavern.getContext();
+        const activeName = () => openai?.oai_settings?.preset_settings_openai;
+        const matches = () => select.value === option.value && (!activeName() || activeName() === target);
+        const awaited = typeof openai?.getPresetApplicationPromise === 'function';
+        if (select.value !== option.value) {
+            const after = event_types?.OAI_PRESET_CHANGED_AFTER;
+            const detach = eventSource?.removeListener ?? eventSource?.off;
+            if (!awaited && !(after && typeof eventSource?.on === 'function' && typeof detach === 'function')) return false;
+            let finish, timer;
+            const fallback = awaited ? null : new Promise(resolve => {
+                finish = () => { if (matches()) resolve(true); };
+                eventSource.on(after, finish);
+                timer = setTimeout(() => resolve(false), 5000);
             });
-
-            selectEl.value = opt.value;
-            selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-            if (typeof $ !== 'undefined') {
-                $(selectEl).trigger('change');
+            try {
+                select.value = option.value;
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+                if (awaited) await openai.getPresetApplicationPromise();
+                else if (!await fallback) return false;
+            } catch (error) {
+                console.warn('[Zero] Preset did not finish applying:', error);
+                return false;
+            } finally {
+                clearTimeout(timer);
+                if (finish) detach.call(eventSource, after, finish);
             }
-
-            await switchPromise;
+        } else if (awaited) {
+            try { await openai.getPresetApplicationPromise(); }
+            catch { return false; }
         }
-
-        if (!options.skipLinkage && typeof window.triggerZeroApiLinkage === 'function') {
-            window.triggerZeroApiLinkage(name);
-        }
-
+        if (!matches()) return false;
+        this.invalidate();
+        if (!options.skipLinkage) window.triggerZeroApiLinkage?.(target);
         return true;
     },
 
@@ -328,9 +337,11 @@ export const PresetManager = {
     flushNativeRender() {
         clearTimeout(this._nativeFlushTimer);
         this._nativeFlushTimer = null;
-        const pm = this._nativeFlushPm || this.getPromptManager();
-        if (pm && typeof pm.saveServiceSettings === 'function') {
-            pm.saveServiceSettings();
+        const pm = this._nativeFlushPm;
+        this._nativeFlushPm = null;
+        if (!pm) return;
+        if (typeof pm.saveServiceSettings === 'function') {
+            Promise.resolve(pm.saveServiceSettings()).catch(error => console.error('[Zero] Native save failed:', error));
         }
         const ctx = window.SillyTavern?.getContext?.();
         if (typeof ctx?.saveSettingsDebounced === 'function') {
@@ -360,10 +371,10 @@ export const PresetManager = {
         const pm = ctx?.getPresetManager?.('openai');
         const activePresetName = pm?.getSelectedPresetName?.();
         const targetPresetName = explicitPresetName || _preset?.name || activePresetName || 'Default';
-        const isActivePreset = !activePresetName || (activePresetName === targetPresetName);
+        const isActivePreset = Boolean(activePresetName && activePresetName === targetPresetName);
 
         // 1. Mutate local _preset cache in memory (instant UI consistency)
-        if (_preset && Array.isArray(_preset.prompts)) {
+        if (_preset?.name === targetPresetName && Array.isArray(_preset.prompts)) {
             _preset.prompts.forEach(p => {
                 if (toggleMap.has(p.identifier)) {
                     p.enabled = toggleMap.get(p.identifier);
@@ -798,8 +809,8 @@ export const SnapshotManager = {
     },
 
     async apply(snapshot, preset) {
-        if (preset && snapshot.presetName !== preset.name) {
-            console.warn(`[Zero] Applying snapshot from "${snapshot.presetName}" to "${preset.name}"`);
+        if (!preset || snapshot.presetName !== preset.name || PresetManager.listNamesSync().active !== preset.name) {
+            throw new Error('Snapshot target preset is not active');
         }
         const map = new Map();
         snapshot.entries.forEach(e => map.set(e.id, e.e));
@@ -821,7 +832,7 @@ export const SnapshotManager = {
             });
         }
 
-        await PresetManager.batchToggleMap(map, true);
+        await PresetManager.batchToggleMap(map, true, preset.name);
         OpLogManager.add(preset?.name || snapshot.presetName, 'snapshot_apply', '应用快照', snapshot.name, `恢复至快照「${snapshot.name}」状态`);
 
         if (!decouple && snapshot.samplingParams) {
@@ -1008,6 +1019,8 @@ export const SnapshotManager = {
 // ═══════════════════════════════════════
 //  Group Manager
 // ═══════════════════════════════════════
+const sharedCollapse = new Map();
+
 export const GroupManager = {
     _isBaibaiMode() {
         return UiStateManager.get().compatBaibaiGroups === true;
@@ -1025,39 +1038,28 @@ export const GroupManager = {
         return null;
     },
 
-    _getBaibaiState(presetName) {
+    _readSharedPreset(presetName, metadataOnly = false) {
         if (!presetName) return null;
         try {
             const ctx = SillyTavern.getContext();
-            const pm = ctx.getPresetManager ? ctx.getPresetManager('openai') : null;
-            const oai_settings = this._getOpenaiSettings();
-            const promptManager = PresetManager.getPromptManager();
-            const activePresetName = oai_settings?.preset_settings_openai || (pm && typeof pm.getSelectedPresetName === 'function' ? pm.getSelectedPresetName() : null);
-
-            // 1. If this is the active preset, ALWAYS check live in-memory oai_settings and promptManager first!
-            if (activePresetName === presetName || !activePresetName) {
-                if (oai_settings?.extensions?.baibaiToolkit?.presetPromptGroups) {
-                    return oai_settings.extensions.baibaiToolkit.presetPromptGroups;
-                }
-                if (promptManager?.serviceSettings?.extensions?.baibaiToolkit?.presetPromptGroups) {
-                    return promptManager.serviceSettings.extensions.baibaiToolkit.presetPromptGroups;
-                }
-            }
-
-            // 2. Check preset object from PresetManager
-            const preset = pm && typeof pm.getCompletionPresetByName === 'function' ? pm.getCompletionPresetByName(presetName) : null;
-            if (preset?.extensions?.baibaiToolkit?.presetPromptGroups) {
-                return preset.extensions.baibaiToolkit.presetPromptGroups;
-            }
-
-            // 3. Fallback: check oai_settings if matching
-            if (oai_settings?.extensions?.baibaiToolkit?.presetPromptGroups && activePresetName === presetName) {
-                return oai_settings.extensions.baibaiToolkit.presetPromptGroups;
-            }
-        } catch (e) {
-            console.error('[Zero] Error getting BaiBai state:', e);
+            const saved = ctx.getPresetManager?.('openai')?.getCompletionPresetByName?.(presetName);
+            const live = this._getOpenaiSettings();
+            const isActive = live?.preset_settings_openai === presetName;
+            const livePayload = isActive ? readGroupPayload(live) : null;
+            const payload = livePayload ?? readGroupPayload(saved);
+            if (!payload) return null;
+            if (metadataOnly) return { payload };
+            const manager = livePayload ? PresetManager.getPromptManager() : null;
+            const order = manager?.getPromptOrderForCharacter?.(manager.activeCharacter) ?? presetOrderIds(saved);
+            return { payload, order, prompts: livePayload ? (live.prompts ?? saved?.prompts) : saved?.prompts };
+        } catch (error) {
+            console.warn('[Zero] Could not read shared groups:', error);
+            return null;
         }
-        return null;
+    },
+
+    isReadOnly(presetName) {
+        return Boolean(this._readSharedPreset(presetName, true));
     },
 
     _getBaibaiGroups(presetName) {
@@ -1066,80 +1068,6 @@ export const GroupManager = {
             const ctx = SillyTavern.getContext();
             const pm = ctx.getPresetManager ? ctx.getPresetManager('openai') : null;
             const preset = pm && typeof pm.getCompletionPresetByName === 'function' ? pm.getCompletionPresetByName(presetName) : null;
-            const promptManager = PresetManager.getPromptManager();
-
-            const bbState = this._getBaibaiState(presetName);
-
-            if (bbState && Array.isArray(bbState.groups)) {
-                const promptsMap = (bbState.prompts && typeof bbState.prompts === 'object') ? bbState.prompts : {};
-                const promptOrderMap = new Map();
-                const validPromptIds = new Set();
-                const oai_settings_live = this._getOpenaiSettings();
-                const activePresetName = oai_settings_live?.preset_settings_openai ||
-                    (pm && typeof pm.getSelectedPresetName === 'function' ? pm.getSelectedPresetName() : null);
-                const isActivePreset = !activePresetName || activePresetName === presetName;
-
-                if (isActivePreset && promptManager && typeof promptManager.getPromptOrderForCharacter === 'function') {
-                    const promptOrder = promptManager.getPromptOrderForCharacter(promptManager.activeCharacter) || [];
-                    promptOrder.forEach(e => { if (e?.identifier) validPromptIds.add(e.identifier); });
-                }
-                if (promptManager && Array.isArray(promptManager.prompts)) {
-                    promptManager.prompts.forEach(p => { if (p?.identifier) validPromptIds.add(p.identifier); });
-                }
-                if (preset && Array.isArray(preset.prompts)) {
-                    preset.prompts.forEach(p => { if (p?.identifier) validPromptIds.add(p.identifier); });
-                } else if (preset && preset.prompts && typeof preset.prompts === 'object') {
-                    Object.values(preset.prompts).forEach(p => { if (p?.identifier) validPromptIds.add(p.identifier); });
-                }
-                if (_preset && Array.isArray(_preset.prompts)) {
-                    _preset.prompts.forEach(p => { if (p?.identifier) validPromptIds.add(p.identifier); });
-                }
-                Array.from(validPromptIds).forEach((id, idx) => promptOrderMap.set(id, idx));
-
-                const s = getSettings();
-                const zeroGroups = (s.groups && s.groups[presetName]) || [];
-                const zeroGroupMap = new Map();
-                const zeroGroupByName = new Map();
-                zeroGroups.forEach(zg => {
-                    if (zg.id) zeroGroupMap.set(zg.id, zg);
-                    if (zg.name) zeroGroupByName.set(zg.name, zg);
-                });
-
-                const groups = bbState.groups
-                    .filter(g => g && g.id)
-                    .map((g, index) => {
-                        const gid = String(g.id);
-                        const memberIds = [];
-                        for (const [pId, meta] of Object.entries(promptsMap)) {
-                            if (meta && String(meta.groupId) === gid) {
-                                if (promptOrderMap.size === 0 || promptOrderMap.has(pId)) {
-                                    memberIds.push(pId);
-                                }
-                            }
-                        }
-                        if (promptOrderMap.size > 0) {
-                            memberIds.sort((a, b) => (promptOrderMap.get(a) ?? 9999) - (promptOrderMap.get(b) ?? 9999));
-                        }
-
-                        const zeroMeta = zeroGroupMap.get(gid) || zeroGroupByName.get(g.name);
-                        const isSingle = g.single !== undefined ? Boolean(g.single) : Boolean(zeroMeta?.single);
-                        const gType = g.type || zeroMeta?.type || 'normal';
-
-                        return {
-                            id: gid,
-                            name: String(g.name || '未命名分组'),
-                            ids: memberIds,
-                            col: Boolean(g.collapsed),
-                            single: isSingle,
-                            enabled: g.enabled !== false,
-                            type: gType,
-                            order: Number.isFinite(Number(g.order)) ? Number(g.order) : index
-                        };
-                    });
-                groups.sort((a, b) => a.order - b.order);
-                return groups;
-            }
-
             // Fallback: entryGrouping format
             const entryGrouping = preset?.extensions?.entryGrouping;
             if (entryGrouping) {
@@ -1202,132 +1130,24 @@ export const GroupManager = {
         return [];
     },
 
-    _saveBaibaiGroups(presetName, groups) {
-        if (!presetName) return;
-        try {
-            const ctx = SillyTavern.getContext();
-            const pm = ctx.getPresetManager ? ctx.getPresetManager('openai') : null;
-            const preset = pm && typeof pm.getCompletionPresetByName === 'function' ? pm.getCompletionPresetByName(presetName) : null;
-            const oai_settings = this._getOpenaiSettings();
-            const promptManager = PresetManager.getPromptManager();
-
-            const bbGroups = [];
-            const bbPrompts = {};
-
-            (groups || []).forEach((g, index) => {
-                const gid = String(g.id);
-                g.order = index;
-                bbGroups.push({
-                    id: gid,
-                    name: String(g.name || '未命名分组'),
-                    order: index,
-                    collapsed: Boolean(g.col),
-                    enabled: g.enabled !== false,
-                    single: Boolean(g.single),
-                    type: g.type || 'normal'
-                });
-                if (Array.isArray(g.ids)) {
-                    g.ids.forEach(id => {
-                        bbPrompts[id] = { groupId: gid };
-                    });
-                }
-            });
-
-            const newPayload = {
-                version: 1,
-                groups: bbGroups,
-                prompts: bbPrompts
-            };
-
-            if (preset) {
-                if (!preset.extensions) preset.extensions = {};
-                if (!preset.extensions.baibaiToolkit) preset.extensions.baibaiToolkit = {};
-                preset.extensions.baibaiToolkit.presetPromptGroups = newPayload;
-            }
-
-            const activePresetName = oai_settings?.preset_settings_openai || (pm && typeof pm.getSelectedPresetName === 'function' ? pm.getSelectedPresetName() : null);
-
-            if (activePresetName === presetName || !activePresetName) {
-                if (oai_settings) {
-                    if (!oai_settings.extensions) oai_settings.extensions = {};
-                    if (!oai_settings.extensions.baibaiToolkit) oai_settings.extensions.baibaiToolkit = {};
-                    oai_settings.extensions.baibaiToolkit.presetPromptGroups = newPayload;
-                }
-                if (promptManager?.serviceSettings) {
-                    if (!promptManager.serviceSettings.extensions) promptManager.serviceSettings.extensions = {};
-                    if (!promptManager.serviceSettings.extensions.baibaiToolkit) promptManager.serviceSettings.extensions.baibaiToolkit = {};
-                    promptManager.serviceSettings.extensions.baibaiToolkit.presetPromptGroups = newPayload;
-                }
-            }
-
-            // Also mirror to Zero's internal settings so custom metadata (single, type) is double-persisted
-            const s = getSettings();
-            if (!s.groups) s.groups = {};
-            s.groups[presetName] = groups;
-
-            // Silently persist to settings via debounce; NEVER call pm.savePreset() here,
-            // as pm.savePreset triggers full HTTP POST disk writes, event broadcasts, and toast popups!
-            if (typeof ctx.saveSettingsDebounced === 'function') {
-                ctx.saveSettingsDebounced();
-            } else if (typeof ctx.saveSettings === 'function') {
-                ctx.saveSettings();
-            }
-        } catch (e) {
-            console.error('[Zero] Error saving BaiBai preset groups:', e);
-        }
-    },
-
-    hasBaibaiGroups(presetName) {
-        if (!presetName) return false;
-        try {
-            const bbState = this._getBaibaiState(presetName);
-            if (bbState && typeof bbState === 'object') {
-                if (Array.isArray(bbState.groups) && (bbState.groups.length > 0 || (bbState.prompts && Object.keys(bbState.prompts).length > 0))) {
-                    return true;
-                }
-            }
-
-            const ctx = SillyTavern.getContext();
-            const pm = ctx.getPresetManager ? ctx.getPresetManager('openai') : null;
-            const preset = pm && typeof pm.getCompletionPresetByName === 'function' ? pm.getCompletionPresetByName(presetName) : null;
-            const entryGrouping = preset?.extensions?.entryGrouping;
-            if (entryGrouping) {
-                let rawEntries = [];
-                if (Array.isArray(entryGrouping)) {
-                    rawEntries = entryGrouping;
-                } else if (typeof entryGrouping === 'object') {
-                    rawEntries = entryGrouping.groups || entryGrouping.entries || entryGrouping.entryGroups || entryGrouping.items || [];
-                }
-                if (Array.isArray(rawEntries) && rawEntries.length > 0) {
-                    return true;
-                }
-            }
-        } catch (e) {
-            console.error('[Zero] Error checking BaiBai groups:', e);
-        }
-        return false;
-    },
-
     get(presetName) {
-        if (this._isBaibaiMode() && this.hasBaibaiGroups(presetName)) {
-            return this._getBaibaiGroups(presetName);
-        }
-        const s = getSettings();
-        if (!s.groups) s.groups = {};
-        return s.groups[presetName] || [];
+        const shared = this._readSharedPreset(presetName);
+        if (shared) return projectGroups(shared.payload, shared.order, shared.prompts, sharedCollapse.get(presetName));
+        const groups = getSettings().groups ?? {};
+        if (Object.hasOwn(groups, presetName)) return groups[presetName];
+        return this._isBaibaiMode() ? this._getBaibaiGroups(presetName) : [];
     },
 
     _save(presetName, groups) {
-        if (this._isBaibaiMode() && (this.hasBaibaiGroups(presetName) || (groups && groups.length > 0))) {
-            return this._saveBaibaiGroups(presetName, groups);
-        }
+        if (this.isReadOnly(presetName)) return;
         const s = getSettings();
         if (!s.groups) s.groups = {};
-        s.groups[presetName] = groups;
+        Object.defineProperty(s.groups, presetName, { value: groups, enumerable: true, configurable: true, writable: true });
         saveSettings();
     },
 
     create(presetName, name) {
+        if (this.isReadOnly(presetName)) return;
         HistoryManager.record();
         const groups = this.get(presetName);
         const g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids: [], col: false };
@@ -1337,11 +1157,13 @@ export const GroupManager = {
     },
 
     remove(presetName, gid) {
+        if (this.isReadOnly(presetName)) return;
         HistoryManager.record();
         this._save(presetName, this.get(presetName).filter(g => g.id !== gid));
     },
 
     rename(presetName, gid, n) {
+        if (this.isReadOnly(presetName)) return;
         HistoryManager.record();
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
@@ -1349,6 +1171,7 @@ export const GroupManager = {
     },
 
     assign(presetName, gid, identifiers) {
+        if (this.isReadOnly(presetName)) return;
         HistoryManager.record();
         const groups = this.get(presetName);
         for (const g of groups) g.ids = g.ids.filter(id => !identifiers.includes(id));
@@ -1358,6 +1181,7 @@ export const GroupManager = {
     },
 
     unassign(presetName, identifier) {
+        if (this.isReadOnly(presetName)) return;
         HistoryManager.record();
         const groups = this.get(presetName);
         const idsToRemove = Array.isArray(identifier) ? identifier : [identifier];
@@ -1366,12 +1190,18 @@ export const GroupManager = {
     },
 
     setCollapse(presetName, gid, collapsed) {
+        if (this.isReadOnly(presetName)) {
+            if (!sharedCollapse.has(presetName)) sharedCollapse.set(presetName, new Map());
+            sharedCollapse.get(presetName).set(gid, Boolean(collapsed));
+            return;
+        }
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
         if (g && g.col !== collapsed) { g.col = collapsed; this._save(presetName, groups); }
     },
 
     setSingle(presetName, gid, isSingle) {
+        if (this.isReadOnly(presetName)) return;
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
         if (g) { g.single = isSingle; this._save(presetName, groups); }
@@ -1379,6 +1209,7 @@ export const GroupManager = {
 
     /** Set group type: 'normal' | 'jailbreak' */
     setType(presetName, gid, type) {
+        if (this.isReadOnly(presetName)) return;
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
         if (g) { g.type = type; this._save(presetName, groups); }
@@ -1391,6 +1222,7 @@ export const GroupManager = {
 
     /** Reorder groups by array of group ids */
     reorder(presetName, orderedIds) {
+        if (this.isReadOnly(presetName)) return;
         HistoryManager.record();
         const groups = this.get(presetName);
         const map = new Map(groups.map(g => [g.id, g]));
@@ -1401,6 +1233,7 @@ export const GroupManager = {
     },
 
     migrate(sourcePresetName, targetPresetName, promptIdMap) {
+        if (this.isReadOnly(targetPresetName)) return new Map();
         HistoryManager.record();
         const sourceGroups = this.get(sourcePresetName);
         const targetGroups = this.get(targetPresetName);
@@ -2186,22 +2019,12 @@ export const HistoryManager = {
                 manualLinks = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
             } catch (e) {}
 
-            // Fast clone live runtime BaiBai group states from oai_settings and promptManager.serviceSettings
-            const oai_settings = GroupManager._getOpenaiSettings();
-            const promptManager = PresetManager.getPromptManager();
-            const oaiBaibaiGroups = oai_settings?.extensions?.baibaiToolkit?.presetPromptGroups
-                ? safeClone(oai_settings.extensions.baibaiToolkit.presetPromptGroups) : null;
-            const pmBaibaiGroups = promptManager?.serviceSettings?.extensions?.baibaiToolkit?.presetPromptGroups
-                ? safeClone(promptManager.serviceSettings.extensions.baibaiToolkit.presetPromptGroups) : null;
-
             return {
                 presets: clonedPresets,
                 preset_names: clonedNames,
                 activePresetName: activePresetName,
                 zeroSettings: zeroSettings,
-                manualLinks: manualLinks,
-                oaiBaibaiGroups: oaiBaibaiGroups,
-                pmBaibaiGroups: pmBaibaiGroups
+                manualLinks
             };
         } catch (e) {
             console.error('[Zero] Failed to capture state for undo:', e);
@@ -2324,6 +2147,20 @@ export const HistoryManager = {
                 }
             }
 
+            // Undo belongs to Zero, not to shared grouping edited by another extension.
+            for (const name of currentPresetsMap.keys()) {
+                if (!snapshotPresetsMap.has(name)) continue;
+                const past = snapshotPresetsMap.get(name);
+                const live = GroupManager._readSharedPreset(name, true)?.payload;
+                if (!live && !readGroupPayload(past)) continue;
+                const updated = { ...past, extensions: { ...past.extensions } };
+                const box = { ...updated.extensions.baibaiToolkit };
+                if (live) box.presetPromptGroups = structuredClone(live);
+                else delete box.presetPromptGroups;
+                updated.extensions.baibaiToolkit = box;
+                snapshotPresetsMap.set(name, updated);
+            }
+
             // Parallel sync backend
             const syncTasks = [];
 
@@ -2360,7 +2197,13 @@ export const HistoryManager = {
             
             // Restore presets in SillyTavern in-memory lists
             list.presets.length = 0;
-            snapshot.presets.forEach(p => list.presets.push(p));
+            const nameByIndex = Array.isArray(snapshot.preset_names) ? snapshot.preset_names : new Map(
+                Object.entries(snapshot.preset_names ?? {}).map(([name, index]) => [Number(index), name]),
+            );
+            snapshot.presets.forEach((preset, index) => {
+                const name = Array.isArray(nameByIndex) ? nameByIndex[index] : nameByIndex.get(index);
+                list.presets.push(snapshotPresetsMap.get(name) ?? preset);
+            });
             
             // Restore preset names
             if (Array.isArray(list.preset_names)) {
@@ -2386,28 +2229,6 @@ export const HistoryManager = {
                 localStorage.setItem('zero_manual_links', JSON.stringify(snapshot.manualLinks));
             } else {
                 localStorage.removeItem('zero_manual_links');
-            }
-
-            // Restore live in-memory BaiBai runtime states
-            const oai_settings = GroupManager._getOpenaiSettings();
-            const promptManager = PresetManager.getPromptManager();
-            if (oai_settings) {
-                if (!oai_settings.extensions) oai_settings.extensions = {};
-                if (!oai_settings.extensions.baibaiToolkit) oai_settings.extensions.baibaiToolkit = {};
-                if (snapshot.oaiBaibaiGroups) {
-                    oai_settings.extensions.baibaiToolkit.presetPromptGroups = JSON.parse(JSON.stringify(snapshot.oaiBaibaiGroups));
-                } else {
-                    delete oai_settings.extensions.baibaiToolkit.presetPromptGroups;
-                }
-            }
-            if (promptManager?.serviceSettings) {
-                if (!promptManager.serviceSettings.extensions) promptManager.serviceSettings.extensions = {};
-                if (!promptManager.serviceSettings.extensions.baibaiToolkit) promptManager.serviceSettings.extensions.baibaiToolkit = {};
-                if (snapshot.pmBaibaiGroups) {
-                    promptManager.serviceSettings.extensions.baibaiToolkit.presetPromptGroups = JSON.parse(JSON.stringify(snapshot.pmBaibaiGroups));
-                } else {
-                    delete promptManager.serviceSettings.extensions.baibaiToolkit.presetPromptGroups;
-                }
             }
 
             // Invalidate Zero caches

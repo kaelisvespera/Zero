@@ -51,10 +51,11 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
     }
 
     // Fetch groups for Zero Group integration
+    const readOnlyGroups = GroupManager.isReadOnly(presetName);
     const groups = GroupManager.get(presetName);
     const currentGroupId = groups.find(g => g.ids.includes(prompt.identifier))?.id || '';
     const groupsHtml = groups.map(g => `
-        <option value="${g.id}" ${g.id === currentGroupId ? 'selected' : ''}>${escapeHtml(g.name)}</option>
+        <option value="${escapeHtml(g.id)}" ${g.id === currentGroupId ? 'selected' : ''}>${escapeHtml(g.name)}</option>
     `).join('');
 
     const editHtml = `
@@ -68,7 +69,7 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
                     <!-- Group Icon Dropdown -->
                     <div style="position: relative; display: inline-flex; align-items: center; background: rgba(255,255,255,0.05); border: 1px solid var(--SmartThemeBorderColor); border-radius: 6px; padding: 4px 8px; font-size: 12px; flex-shrink: 0; height: 28px;">
                         <i class="fa-solid fa-folder" style="margin-right: 6px; opacity: 0.8; color: var(--SmartThemeQuoteColor);"></i>
-                        <select id="edit-prompt-group" class="interactable" style="background: transparent; border: none; color: inherit; outline: none; cursor: pointer; font-size: 11px; padding: 0 16px 0 4px; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 20px; line-height: 20px; width: auto; text-overflow: ellipsis;">
+                        <select id="edit-prompt-group" ${readOnlyGroups ? 'disabled title="分组跟随千机伞"' : ''} class="interactable" style="background: transparent; border: none; color: inherit; outline: none; cursor: pointer; font-size: 11px; padding: 0 16px 0 4px; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 20px; line-height: 20px; width: auto; text-overflow: ellipsis;">
                             <option value="" style="background: #1e1e28;">未分组</option>
                             ${groupsHtml}
                         </select>
@@ -571,7 +572,7 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
 
         // Sync to ST promptManager so in-memory character prompt content updates permanently
         try {
-            import('/scripts/openai.js').then(openai => {
+            import('../../../../openai.js').then(openai => {
                 const promptManager = openai?.promptManager;
                 if (promptManager) {
                     const stPrompt = promptManager.getPromptById(prompt.identifier);

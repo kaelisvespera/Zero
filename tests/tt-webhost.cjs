@@ -1,0 +1,133 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const fixture = process.env.ZERO_TT_FIXTURE;
+const vendor = path.join(fixture, 'vendor');
+const source = path.resolve(__dirname, '..');
+const prefix = '/scripts/extensions/third-party/Zero/';
+const origin = 'http://127.0.0.1:41251';
+const types = { '.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.png':'image/png','.woff2':'font/woff2','.svg':'image/svg+xml' };
+const baseHtml = fs.readFileSync(path.join(vendor, 'index.html'), 'utf8').replace('src="init.js"', 'src="/fixture/boot.mjs"');
+const manifests = fs.readdirSync(path.join(vendor, 'scripts/extensions')).filter(name => fs.existsSync(path.join(vendor, 'scripts/extensions', name, 'manifest.json')))
+    .map(name => ({ name, type:'system' })).concat({ name: 'third-party/Zero', type: 'local' });
+const prelude = `
+  if (request.url === '/api/settings/get') {
+    const out = handle(request);
+    const data = JSON.parse(out.body);
+    const settings = JSON.parse(data.settings);
+    settings.oai_settings.preset_settings_openai = 'Alpha';
+    settings.oai_settings.bind_preset_to_connection = false;
+    settings.extension_settings.quickReplyV2 = { isEnabled:true, config:{ setList:[{set:'Review QR',isVisible:true}] } };
+    const make = (title, id, withShared) => {
+      const models = { ...settings.oai_settings, prompts: [{ identifier: id, name: title + ' prompt', content: 'Synthetic content', role: 'system', system_prompt: false }], prompt_order: [{ character_id: 100001, order: [{ identifier: id, enabled: true }] }] };
+      models.extensions = withShared ? { baibaiToolkit: { presetPromptGroups: { version: 1, groups: [{ id: 'folder-' + id, name: title + ' shared', order: 0, collapsed: false }], prompts: { [id]: { groupId: 'folder-' + id }, stale: {groupId: 'folder-' + id} } } } } : {};
+      return models;
+    };
+    data.settings = JSON.stringify(settings);
+    data.openai_settings = [JSON.stringify(make('Alpha','alpha-id',true)), JSON.stringify(make('Beta','beta-id',true)), JSON.stringify(make('Local','local-id',false))];
+    data.openai_setting_names = ['Alpha', 'Beta', 'Local'];
+    return { ...out, body: JSON.stringify(data) };
+  }`;
+const boot = fs.readFileSync(path.join(fixture, 'boot.mjs'), 'utf8').replace('fixture.backend.handle = request => {', 'fixture.backend.handle = request => {' + prelude);
+
+async function run(browser, mobile) {
+    const context = await browser.newContext(mobile ? { viewport:{width:360,height:760}, isMobile:true, hasTouch:true } : { viewport:{width:1260,height:800} });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    const errors=[], failed=[];
+    page.on('pageerror', error=>errors.push(error.stack || error.message));
+    page.on('console', message=> { if(message.type()==='error' && /Zero/.test(message.text())) errors.push(message.text()); });
+    await context.route('**/*', async route => {
+        const u = new URL(route.request().url());
+        if (u.origin !== origin) return route.abort();
+        const n = decodeURIComponent(u.pathname);
+        if (n === '/') return route.fulfill({ contentType:'text/html',body:baseHtml });
+        if (n === '/fixture/boot.mjs') return route.fulfill({contentType:'text/javascript',body:boot});
+        if (n === '/fixture/extensions.json') return route.fulfill({json:manifests});
+        if (/^\/fixture\/(theme\.json|settings\.json|web-host-fixture\.mjs)$/.test(n)) return route.fulfill({path:path.join(fixture,n.slice(9)),contentType:types[path.extname(n)]});
+        const inZero = n.startsWith(prefix), root = inZero ? source : vendor;
+        const file = path.resolve(root,n.slice(inZero ? prefix.length : 1));
+        if (!file.startsWith(root + path.sep) || !fs.statSync(file,{throwIfNoEntry:false})?.isFile()) {
+            if(inZero) failed.push(n);
+            return route.fulfill({status:404,body:''});
+        }
+        return route.fulfill({path:file,contentType:types[path.extname(file)] || 'application/octet-stream'});
+    });
+    try {
+        await page.goto(origin+'/?host='+(mobile?'android':'windows'),{waitUntil:'domcontentloaded'});
+        await page.waitForFunction(() => window.Zero && document.querySelector('#settings_preset_openai option') && document.querySelector('#zero-preset-manager-btn') && document.querySelector('#chat .mes_text'), undefined, {timeout:30000});
+        const contract = await page.evaluate(async prefix => {
+            const {GroupManager, PresetManager, SnapshotManager, getOpenai} = await import(prefix+'qr-snapshot/state.js');
+            const {oai_settings} = await getOpenai();
+            const {eventSource, event_types, getPresetManager} = SillyTavern.getContext();
+            const saved=getPresetManager('openai').getCompletionPresetByName('Alpha');
+            const before=JSON.stringify(saved.extensions);
+            const sourceBefore=JSON.stringify(oai_settings.extensions);
+            const projected=GroupManager.get('Alpha');
+            const other=GroupManager.get('Beta');
+            GroupManager.rename('Alpha','folder-alpha-id','not allowed');
+            GroupManager.assign('Alpha','folder-alpha-id',['foreign']);
+            GroupManager.setCollapse('Alpha','folder-alpha-id',true);
+            const collapsed=GroupManager.get('Alpha')[0]?.col;
+            GroupManager.setCollapse('Alpha','folder-alpha-id',false);
+            GroupManager._save('Alpha',[]);
+            const unchanged=JSON.stringify(saved.extensions)===before && JSON.stringify(oai_settings.extensions)===sourceBefore;
+            let events=0;
+            let complete=false;
+            const listener=async () => {events++;await new Promise(r=>setTimeout(r,240));complete=true;};
+            eventSource.on(event_types.OAI_PRESET_CHANGED_BEFORE,listener);
+            const switched=await PresetManager.switchPreset('Beta',{skipLinkage:true});
+            eventSource.removeListener(event_types.OAI_PRESET_CHANGED_BEFORE,listener);
+            let wrongTargetBlocked=false;
+            try { await SnapshotManager.apply({presetName:'Alpha',entries:[]},{name:'Beta',prompts:[]}); } catch {wrongTargetBlocked=true;}
+            const local=GroupManager.create('Local','Zero local');
+            await PresetManager.switchPreset('Alpha',{skipLinkage:true});
+            return {projected,other,collapsed,unchanged,events,complete,switched,wrongTargetBlocked,local:local?.name};
+        }, prefix);
+        assert.deepEqual(contract.projected.map(g=>[g.name,g.ids]),[['Alpha shared',['alpha-id']]]);
+        assert.deepEqual(contract.other.map(g=>[g.name,g.ids]),[['Beta shared',['beta-id']]]);
+        assert(contract.collapsed && contract.unchanged && contract.switched && contract.complete && contract.wrongTargetBlocked, JSON.stringify(contract));
+        assert.equal(contract.events,1);
+        assert.equal(contract.local,'Zero local');
+        const button=page.locator('#zero-preset-btn');
+        await button.waitFor({state:'attached'});
+        await button.evaluate(b=>b.click());
+        await page.getByText('Alpha shared',{exact:true}).waitFor({state:'visible'});
+        await page.evaluate(async prefix => {
+            const {getOpenai}=await import(prefix+'qr-snapshot/state.js');
+            const {oai_settings}=await getOpenai();
+            const {eventSource,event_types}=SillyTavern.getContext();
+            oai_settings.extensions.baibaiToolkit.presetPromptGroups.groups[0].name='Alpha renamed';
+            await eventSource.emit(event_types.SETTINGS_UPDATED);
+        }, prefix);
+        await page.getByText('Alpha renamed',{exact:true}).waitFor({state:'visible'});
+        await page.locator('#zero-modal .zero-tab[data-tab="snapshots"]').click();
+        await page.addStyleTag({content:'input[type="text"].zero-input { width:100vw!important; min-width: 480px!important; }'});
+        await page.locator('#zero-modal [title="新建快照"]').click();
+        const dialog=page.getByRole('dialog',{name:'快照名称'});
+        await dialog.waitFor();
+        const input=dialog.getByRole('textbox');
+        await input.fill('Synthetic snapshot');
+        if(mobile) await page.setViewportSize({width:360,height:350});
+        const dims=await dialog.evaluate(el=>{
+            const [o,d,i,b]=[el.parentElement,el.firstElementChild,el.querySelector('input'),el.querySelector('button.primary')].map(e=>e.getBoundingClientRect());
+            return {inputFits:i.left>=d.left && i.right<=d.right, dialogFits:d.left>=o.left && d.right<=o.right, buttonsFit:b.right<=d.right,scroll:el.parentElement.scrollLeft};
+        });
+        assert(dims.inputFits && dims.dialogFits && dims.buttonsFit && dims.scroll===0, JSON.stringify(dims));
+        await dialog.getByRole('button',{name:'确认',exact:true}).click();
+        await page.getByText('Synthetic snapshot',{exact:true}).waitFor({state:'visible'});
+        assert.equal(failed.length,0,failed.join(','));
+        assert(!errors.some(e=>e.includes(prefix)||e.includes('[Zero]')),errors.join('\n'));
+        console.log(JSON.stringify({mobile,groupSync:true,readonly:true,nativeChangeEvents:contract.events,wrongSnapshotBlocked:true,dialog:dims,saved:true}));
+    } catch(error) {
+        console.error(await page.locator('#zero-modal').evaluate(el=>el.textContent.slice(0,350)).catch(()=>''));
+        console.error(JSON.stringify({mobile,errors,failed,detail:error.stack}));
+        throw error;
+    } finally {await context.close();}
+}
+(async ()=>{
+  const browser=await chromium.launch(process.platform==='win32'?{channel:'msedge'}:{});
+  try {await run(browser,true); await run(browser,false);}
+  finally {await browser.close();}
+})().catch(()=>{process.exitCode=1;});

@@ -107,3 +107,14 @@ graph TD
 ### 4. 对照与缝合（Contrast & Stitch）到快捷编辑器（Editor）的跳转联动
 * 在**对照面板**（`contrast.js`）或**缝合面板**（`stitch.js`）中进行深度阅读时，如果用户双击某个 Prompt 项目，或者点击特定编辑图标，系统会立刻异步加载 `editor.js` 的 `openQuickEditor()`。
 * 编辑器会以遮罩弹窗形式弹出，并加载该 Prompt 块的实时内容。在编辑器中保存更改后，会同步触发差异检测和自查模块（`checker.js`），自动刷新主界面的高亮提示。
+
+## 维护版更新
+
+- **1.0.1**：适配 TT 2.5.1 原生预设切换；修复快照可能套到错误预设，以及手机端快照名称输入框溢出；减少重复刷新。千机伞的预设分组在 Zero 自动只读显示，没有千机伞分组数据的预设可继续用 Zero 自带分组。
+- **1.0.0**（原版）：预设对比、缝合、编辑、分组与快照管理。
+
+原作者：Zero。维护与 TT 适配：kaelisvespera。原仓库：[cone97218-alt/Zero](https://github.com/cone97218-alt/Zero)。
+
+### 验证（仅合成数据）
+
+`node --test tests/shared-groups.test.cjs` 验证分组投影。设置 `ZERO_TT_FIXTURE` 为 TT 2.5.1 网页测试夹具目录（含 `vendor/`、`boot.mjs`、`web-host-fixture.mjs`、`settings.json`、`theme.json`）并提供 Playwright 后运行 `node tests/tt-webhost.cjs`，验证手机/桌面视口的实际入口、快照和预设切换。

@@ -1580,7 +1580,7 @@ export async function showInjectVariableModal(promptOrName, presetName = '', onS
 
         // 3. Sync to ST promptManager so in-memory character prompt content updates permanently
         try {
-            const openai = await import('/scripts/openai.js');
+            const openai = await import('../../../../openai.js');
             const promptManager = openai?.promptManager;
             if (promptManager) {
                 const stPrompt = (typeof promptManager.getPromptById === 'function' && promptManager.getPromptById(pId)) ||

@@ -550,7 +550,7 @@ export async function undoLastStitchGroup() {
         if (!origGroup) {
             origGroup = GroupManager.create(targetPresetName, origGroupName);
         }
-        GroupManager.assign(targetPresetName, origGroup.id, ids);
+        if (origGroup) GroupManager.assign(targetPresetName, origGroup.id, ids);
     }
 
     _lastStitchAutoGroupState = null;
@@ -615,7 +615,8 @@ export async function performStitch(itemsA, targetName, position) {
         const nextItem = insertionIdx < orderArray.length ? orderArray[insertionIdx] : null;
         const prevId = prevItem ? ((prevItem && typeof prevItem === 'object') ? prevItem.identifier : prevItem) : null;
         const nextId = nextItem ? ((nextItem && typeof nextItem === 'object') ? nextItem.identifier : nextItem) : null;
-        const tgtGroups = GroupManager.get(targetName);
+        const followGroups = GroupManager.isReadOnly(targetName);
+        const tgtGroups = followGroups ? [] : GroupManager.get(targetName);
 
         const prevGroup = prevId ? tgtGroups.find(g => g.ids.includes(prevId)) : null;
         const nextGroup = nextId ? tgtGroups.find(g => g.ids.includes(nextId)) : null;
@@ -661,7 +662,7 @@ export async function performStitch(itemsA, targetName, position) {
                     inferredGroupName: autoInferredGroup.name,
                     originalSourceGroupName: srcGroupName
                 });
-            } else if (srcGroupName && sourcePresetName !== targetName) {
+            } else if (!followGroups && srcGroupName && sourcePresetName !== targetName) {
                 // 2. 其次继承原预设分组（如插入顶部/底部或未分组区）
                 if (!srcGroupMap.has(srcGroupName)) {
                     srcGroupMap.set(srcGroupName, []);
@@ -683,7 +684,7 @@ export async function performStitch(itemsA, targetName, position) {
             if (!tgtGroup) {
                 tgtGroup = GroupManager.create(targetName, groupName);
             }
-            GroupManager.assign(targetName, tgtGroup.id, ids);
+            if (tgtGroup) GroupManager.assign(targetName, tgtGroup.id, ids);
         }
 
         if (autoInferredGroup && autoInferredIds.length > 0) {

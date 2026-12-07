@@ -8,6 +8,8 @@ import { ThemeManager } from '../preset-manager/theme.js';
 
 let overlay = null;
 let pendingToggles = new Map();
+let pendingPresetName = null;
+let inFlightToggles = Promise.resolve();
 let toggleTimer = null;
 let _scrollSaveTimer = null;
 let searchQuery = '';
@@ -65,18 +67,15 @@ function scheduleToggle(identifier, enabled) {
 }
 
 function scheduleBatchToggle(toggleMap) {
-    if (!toggleMap) return;
+    if (!toggleMap || !_currentPreset?.name) return;
+    if (pendingToggles.size && pendingPresetName !== _currentPreset.name) void flushToggles();
+    pendingPresetName = _currentPreset.name;
     const entries = toggleMap instanceof Map ? toggleMap.entries() : Object.entries(toggleMap);
     for (const [id, en] of entries) {
         if (id === undefined || id === null) continue;
         const idStr = String(id);
         const boolEn = Boolean(en);
         pendingToggles.set(idStr, boolEn);
-        // Instant local memory mutation on _currentPreset so UI state is immediately consistent
-        if (_currentPreset && Array.isArray(_currentPreset.prompts)) {
-            const p = _currentPreset.prompts.find(x => String(x.identifier) === idStr || x.name === idStr);
-            if (p) p.enabled = boolEn;
-        }
         if (_promptMap) {
             const p = _promptMap.get(idStr) || _promptMap.get(id);
             if (p) p.enabled = boolEn;
@@ -86,18 +85,18 @@ function scheduleBatchToggle(toggleMap) {
     toggleTimer = setTimeout(flushToggles, 150);
 }
 
-export async function flushToggles() {
-    if (pendingToggles.size === 0) return;
+export function flushToggles() {
+    if (!pendingToggles.size) return inFlightToggles;
     clearTimeout(toggleTimer);
     toggleTimer = null;
-    const batch = new Map(pendingToggles);
-    pendingToggles.clear();
-    try {
-        await PresetManager.batchToggleMap(batch, false, _currentPreset?.name);
-    } catch (e) {
-        console.error('[Zero] batch toggle failed:', e);
-        toastr.error('切换失败');
-    }
+    const batch = pendingToggles, target = pendingPresetName;
+    pendingToggles = new Map();
+    pendingPresetName = null;
+    inFlightToggles = inFlightToggles.then(() => PresetManager.batchToggleMap(batch, false, target)).catch(error => {
+        console.error('[Zero] batch toggle failed:', error);
+        globalThis.toastr?.error?.('切换失败');
+    });
+    return inFlightToggles;
 }
 
 // Safety gate: ensure pending toggles and native renders are flushed on page unload/refresh
@@ -149,7 +148,8 @@ function triggerIconAnimation(iconEl, className) {
 
 function showPrompt(modal, msg, defaultVal, onOk) {
     const input = h('input', { class: 'zero-input', type: 'text', value: defaultVal || '' });
-    const box = h('div', { class: 'zero-confirm' },
+    input.setAttribute('aria-label', msg);
+    const box = h('div', { class: 'zero-confirm zero-name-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': msg },
         h('div', { class: 'zero-confirm-box' },
             h('div', { class: 'zero-confirm-msg', text: msg }),
             input,
@@ -167,7 +167,7 @@ function showPrompt(modal, msg, defaultVal, onOk) {
         }
     });
     modal.appendChild(box);
-    setTimeout(() => input.focus(), 50);
+    input.focus({ preventScroll: true });
 }
 
 
@@ -276,15 +276,23 @@ let _modalBuilt = false;
 let _lastToggleTime = 0;
 let lastSnapshotRestoreTime = 0;
 
+let snapshotFrame = 0;
 export function markSnapshotDirty() {
     _isSnapshotDirty = true;
     _modalBuilt = false;
     if (_currentPanels) markPanelsDirty(_currentPanels);
 
-    if (_isOpen && modal) {
-        requestAnimationFrame(() => {
-            if (_isOpen && modal) {
-                syncModalDynamicState(modal);
+    if (_isOpen && modal && !snapshotFrame) {
+        snapshotFrame = requestAnimationFrame(() => {
+            snapshotFrame = 0;
+            if (!_isOpen || !modal) return;
+            syncModalDynamicState(modal);
+            if (_currentPreset && _currentPanels?.entries && _currentPanels.entries.classList.contains('active')
+                && _lastRenderedPresetName === PresetManager.listNamesSync().active
+                && (GroupManager.isReadOnly(_currentPreset.name) || _currentPanels.entries._sharedGroups)
+                && !modal.querySelector('.zero-confirm') && !msActive) {
+                const signature = JSON.stringify(GroupManager.get(_currentPreset.name).map(({ id, name, ids, col }) => [id, name, ids, col]));
+                if (signature !== _currentPanels.entries._sharedGroupsSignature) renderEntries(_currentPanels.entries, _currentPreset, modal);
             }
         });
     }
@@ -826,8 +834,8 @@ function buildModal(modal, preset, listInfo) {
         select.appendChild(opt);
     });
     select.addEventListener('change', async () => {
-        if (pendingToggles.size > 0) await flushToggles();
         const name = select.value;
+        await flushToggles();
         select.disabled = true;
         const contentEl = modal.querySelector('.zero-content');
         if (contentEl) {
@@ -835,10 +843,11 @@ function buildModal(modal, preset, listInfo) {
             contentEl.style.pointerEvents = 'none';
         }
         try {
-            await PresetManager.switchPreset(name);
+            if (!await PresetManager.switchPreset(name)) throw new Error('Preset switch not confirmed');
             PresetManager.invalidate();
             const newPreset = await PresetManager.load();
             const freshList = PresetManager.listNamesSync();
+            if (newPreset?.name !== name) throw new Error('Unexpected active preset');
             if (newPreset) {
                 modal.innerHTML = '';
                 buildModal(modal, newPreset, freshList);
@@ -848,6 +857,8 @@ function buildModal(modal, preset, listInfo) {
             }
         } catch (err) {
             console.error('[Zero] preset switch failed:', err);
+            select.value = PresetManager.listNamesSync().active || preset.name;
+            globalThis.toastr?.error?.('未能切换预设');
             if (contentEl) {
                 contentEl.style.opacity = '1';
                 contentEl.style.pointerEvents = '';
@@ -1104,6 +1115,7 @@ function buildModal(modal, preset, listInfo) {
         }
 
         const streamSyncListener = (e) => {
+            if (!streamBtn.isConnected) { document.removeEventListener('change', streamSyncListener); return; }
             if (e.target && (e.target.id === 'stream_toggle' || e.target.id === 'streaming_textgenerationwebui' || e.target.id === 'streaming_kobold' || e.target.id === 'streaming_novel')) {
                 updateStreamBtnState(streamBtn, StreamManager.isStreamEnabled());
             }
@@ -1549,6 +1561,8 @@ function renderEntries(panel, preset, modal) {
 
     const pName = preset.name;
     const groups = GroupManager.get(pName);
+    panel._sharedGroups = GroupManager.isReadOnly(pName);
+    panel._sharedGroupsSignature = panel._sharedGroups ? JSON.stringify(groups.map(({ id, name, ids, col }) => [id, name, ids, col])) : null;
     const hidden = HiddenManager.get(pName);
     const assigned = new Set();
     groups.forEach(g => g.ids.forEach(id => assigned.add(id)));
@@ -2327,6 +2341,7 @@ function updateMultiSelectBar() {
 }
 
 function showBatchGroupAssign(modal, panel, preset) {
+    if (GroupManager.isReadOnly(preset.name)) return globalThis.toastr?.info?.('此预设跟随千机伞，请在千机伞调整分组');
     const pName = preset.name;
     const groups = GroupManager.get(pName);
     if (msSelected.size === 0) { toastr.info('未选择任何条目'); return; }
@@ -2383,6 +2398,7 @@ function showBatchGroupAssign(modal, panel, preset) {
 }
 
 function showGroupAssignMenu(modal, panel, preset, prompt, currentGroup, isUngrouped) {
+    if (GroupManager.isReadOnly(preset.name)) return globalThis.toastr?.info?.('此预设跟随千机伞，请在千机伞调整分组');
     const pName = preset.name;
     const groups = GroupManager.get(pName);
     const menuItems = [];
@@ -3115,6 +3131,7 @@ function showHiddenManager(panel, preset, modal) {
 }
 
 function showGroupManager(panel, preset, modal) {
+    if (GroupManager.isReadOnly(preset.name)) return globalThis.toastr?.info?.('此预设跟随千机伞，只读显示；请在千机伞调整分组');
     const pName = preset.name;
     const menuBox = h('div', { class: 'zero-confirm' });
     const contentBox = h('div', { class: 'zero-confirm-box zero-group-mgr-box' });
@@ -3320,9 +3337,8 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
             viewMode === 'local' ? h('button', { class: 'zero-btn', title: '快照分组', html: '<i class="fa-solid fa-folder"></i>', onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null,
             h('button', { class: 'zero-btn', title: '迁移导入', html: '<i class="fa-solid fa-file-import"></i>', onclick: () => showSnapshotMigrationModal(preset, null, modal) }),
             h('button', { class: 'zero-btn primary', title: '新建快照', html: '<i class="fa-solid fa-plus"></i>', onclick: () => {
-                if (pendingToggles.size > 0) flushToggles();
                 showPrompt(modal, '快照名称', `快照 ${formatDate(Date.now())}`, async (name) => {
-                    if (pendingToggles.size > 0) await flushToggles();
+                    await flushToggles();
                     await SnapshotManager.create(name, preset);
                     renderSnapshots(panel, preset, modal, viewMode);
                 });
@@ -3466,9 +3482,10 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                         requestAnimationFrame(() => {
                             setTimeout(async () => {
                                 try {
-                                    await PresetManager.switchPreset(snap.presetName);
-                                    await new Promise(r => requestAnimationFrame(r));
+                                    await flushToggles();
+                                                        if (!await PresetManager.switchPreset(snap.presetName)) throw new Error('Preset switch not confirmed');
                                     const nextPreset = await PresetManager.load();
+                                    if (nextPreset?.name !== snap.presetName) throw new Error('Snapshot target mismatch');
                                     await SnapshotManager.apply(snap, nextPreset);
                                     if (UiStateManager.get().toastOnSnapshotSwitch === true) {
                                         toastr.success(`已应用快照「${snap.name}」`);
@@ -3476,7 +3493,11 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                                     const newList = await PresetManager.listNames();
                                     modal.innerHTML = '';
                                     buildModal(modal, nextPreset, newList);
-                                } catch (e) { toastr.error('切换应用失败'); console.error(e); }
+                                } catch (e) {
+                                     toastr.error('切换应用失败，未应用快照'); console.error(e);
+                                     const current = await PresetManager.load();
+                                     if (current && modal.isConnected) { modal.innerHTML = ''; buildModal(modal, current, PresetManager.listNamesSync()); }
+                                 }
                             }, 10);
                         });
                     }, 400);

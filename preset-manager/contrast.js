@@ -1241,7 +1241,7 @@ export async function showComparisonDetail(index, allItems) {
                 if (!tgtGroup) {
                     tgtGroup = GroupManager.create(tgtPreset, srcGroup.name);
                 }
-                GroupManager.assign(tgtPreset, tgtGroup.id, [tgtId]);
+                if (tgtGroup) GroupManager.assign(tgtPreset, tgtGroup.id, [tgtId]);
             } else {
                 GroupManager.unassign(tgtPreset, tgtId);
             }
