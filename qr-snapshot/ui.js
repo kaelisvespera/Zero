@@ -3,7 +3,7 @@ import { syncPresetFolderSelect } from '../preset-manager/preset-folders.js';
  * Zero Preset Manager - UI
  * Performance-optimized v2: innerHTML templates, event delegation, lazy rendering.
  */
-import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, ModelProfileManager, SamplingParamsHelper, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from './state.js';
+import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from './state.js';
 import { matchPrompt } from './search-util.js';
 import { buildEntryLayout } from './entry-layout.js';
 import { ThemeManager } from '../preset-manager/theme.js';
@@ -1553,7 +1553,7 @@ function renderTab(id, panel, preset, modal, force = false) {
     panel.innerHTML = '';
     if (id === 'entries') renderEntries(panel, preset, modal);
     else if (id === 'snapshots') {
-        const viewMode = UiStateManager.get().snapshotViewMode || 'local';
+        const viewMode = UiStateManager.get().snapshotViewMode === 'other' ? 'other' : 'local';
         renderSnapshots(panel, preset, modal, viewMode);
     }
     else if (id === 'editor') renderEditor(panel, preset, modal);
@@ -3283,44 +3283,25 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
     _currentPreset = preset;
     _currentModal = modal;
     panel.innerHTML = '';
-    // Sub-tab bar: 快照 | 方案
-    const subTabBar = h('div', { class: 'zero-sub-tabs', style: 'display:flex; gap:6px; margin-bottom:12px; align-items: center;' },
-        h('button', { class: 'zero-chip' + (viewMode !== 'profiles' ? ' active' : ''), text: '快照', onclick: () => {
-            const nextMode = viewMode !== 'profiles' ? viewMode : 'local';
-            UiStateManager.save({ snapshotViewMode: nextMode });
-            renderSnapshots(panel, preset, modal, nextMode);
-        } }),
-        h('button', { class: 'zero-chip' + (viewMode === 'profiles' ? ' active' : ''), text: '模型方案', onclick: () => {
-            UiStateManager.save({ snapshotViewMode: 'profiles' });
-            renderSnapshots(panel, preset, modal, 'profiles');
-        } })
-    );
-    panel.appendChild(subTabBar);
-
-    if (viewMode === 'profiles') {
-        renderModelProfiles(panel, preset, modal);
-        return;
-    }
-
-    const headerRow = h('div', { class: 'zero-filters', style: 'margin-bottom: 12px; justify-content: space-between;' },
-        h('div', { style: 'display: flex; gap: 6px;' },
-            h('button', { class: 'zero-chip ' + (viewMode === 'local' ? 'active' : ''), text: '当前预设', onclick: () => {
-                UiStateManager.save({ snapshotViewMode: 'local' });
-                renderSnapshots(panel, preset, modal, 'local');
-            } }),
-            h('button', { class: 'zero-chip ' + (viewMode === 'other' ? 'active' : ''), text: '其他预设', onclick: () => {
-                UiStateManager.save({ snapshotViewMode: 'other' });
-                renderSnapshots(panel, preset, modal, 'other');
-            } })
+    const changeScope = mode => {
+        if (viewMode === mode) return;
+        UiStateManager.save({ snapshotViewMode: mode });
+        renderSnapshots(panel, preset, modal, mode);
+    };
+    const headerRow = h('div', { class: 'zero-snapshot-toolbar' },
+        h('div', { class: 'zero-snapshot-toolbar-scopes', role: 'group', 'aria-label': '快照范围' },
+            h('button', { type: 'button', class: 'zero-chip' + (viewMode === 'local' ? ' active' : ''), 'aria-pressed': String(viewMode === 'local'), text: '当前预设', onclick: () => changeScope('local') }),
+            h('button', { type: 'button', class: 'zero-chip' + (viewMode === 'other' ? ' active' : ''), 'aria-pressed': String(viewMode === 'other'), text: '其他预设', onclick: () => changeScope('other') })
         ),
-        h('div', { style: 'display: flex; gap: 6px; align-items: center;' },
-            viewMode === 'local' ? h('button', { class: 'zero-btn', title: '快照分组', html: '<i class="fa-solid fa-folder"></i>', onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null,
-            h('button', { class: 'zero-btn', title: '迁移导入', html: '<i class="fa-solid fa-file-import"></i>', onclick: () => showSnapshotMigrationModal(preset, null, modal) }),
-            h('button', { class: 'zero-btn primary', title: '新建快照', html: '<i class="fa-solid fa-plus"></i>', onclick: () => {
-                showPrompt(modal, '快照名称', `快照 ${formatDate(Date.now())}`, async (name) => {
+        h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': '快照操作' },
+            viewMode === 'local' ? h('button', { type: 'button', class: 'zero-btn', title: '快照分组', 'aria-label': '快照分组', html: '<i class="fa-solid fa-folder" aria-hidden="true"></i>', onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null,
+            h('button', { type: 'button', class: 'zero-btn', title: '迁移导入', 'aria-label': '迁移导入', html: '<i class="fa-solid fa-file-import" aria-hidden="true"></i>', onclick: () => showSnapshotMigrationModal(preset, null, modal) }),
+            h('button', { type: 'button', class: 'zero-btn primary zero-snapshot-toolbar-new', title: '新建快照', html: '<i class="fa-solid fa-plus" aria-hidden="true"></i><span>新建快照</span>', onclick: () => {
+                showPrompt(modal, '快照名称', '快照 ' + formatDate(Date.now()), async (name) => {
                     await flushToggles();
                     await SnapshotManager.create(name, preset);
-                    renderSnapshots(panel, preset, modal, viewMode);
+                    if (viewMode !== 'local') changeScope('local');
+                    else renderSnapshots(panel, preset, modal, viewMode);
                 });
             } })
         )
@@ -3334,7 +3315,7 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
     }
     if (snaps.length === 0) {
         if (viewMode === 'local' && !query) {
-            const emptyEl = h('div', { class: 'zero-empty', text: '当前预设暂无快照，点击右上方按钮创建。' });
+            const emptyEl = h('div', { class: 'zero-empty', text: '当前预设暂无快照' });
             panel.appendChild(emptyEl);
             
             // Add recommendation banner
@@ -3807,275 +3788,6 @@ function renderSnapshotDiff(container, snap, preset) {
         };
         renderProfileDetail(container, mockProfile, preset);
     }
-}
-
-// ═══════════════════════════════════════
-//  Model Profiles UI
-// ═══════════════════════════════════════
-function renderModelProfiles(panel, preset, modal) {
-    const pName = preset.name;
-    const jbGroups = GroupManager.getJailbreakGroups(pName);
-
-    const headerRow = h('div', { class: 'zero-filters', style: 'margin-bottom: 12px; justify-content: space-between;' },
-        jbGroups.length === 0
-            ? h('span', { style: 'font-size:12px; color:var(--SmartThemeEmColor)', text: '请先在「分组管理」中将分组标记为破限类型' })
-            : h('span', { style: 'font-size:12px; color:var(--SmartThemeEmColor)', text: `${jbGroups.length} 个破限分组` }),
-        h('button', { class: 'zero-btn primary', html: '<i class="fa-solid fa-plus"></i> 新建方案', onclick: () => {
-            showCreateProfileDialog(panel, preset, modal, null);
-        }})
-    );
-    panel.appendChild(headerRow);
-
-    const query = searchQuery ? searchQuery.trim().toLowerCase() : '';
-    let profiles = ModelProfileManager.list(pName);
-    if (query) {
-        profiles = profiles.filter(profile => (profile.name || '').toLowerCase().includes(query));
-    }
-    if (profiles.length === 0) {
-        panel.appendChild(h('div', { class: 'zero-empty', text: query ? '没有匹配的方案' : '暂无模型方案，点击右上方按钮创建' }));
-        return;
-    }
-    const frag = document.createDocumentFragment();
-    profiles.forEach(profile => frag.appendChild(buildProfileCard(profile, preset, panel, modal)));
-    panel.appendChild(frag);
-}
-
-function buildProfileCard(profile, preset, panel, modal) {
-    const pName = preset.name;
-    const card = h('div', { class: 'zero-snap' });
-
-    // Header matches snapshot style
-    const cardHeader = h('div', { class: 'zero-snap-header' },
-        h('span', { class: 'zero-snap-name', text: profile.name }),
-        h('span', { class: 'zero-snap-meta', text: `${profile.presetName} · ${formatDate(profile.ts)}` })
-    );
-    const body = h('div', { class: 'zero-snap-body' });
-    let expanded = false;
-    cardHeader.addEventListener('click', () => {
-        expanded = !expanded;
-        body.classList.toggle('expanded', expanded);
-        if (expanded) {
-            body.innerHTML = '';
-            renderProfileDetail(body, profile, preset);
-        }
-    });
-
-    // Action buttons
-    const btnRow = h('div', { class: 'zero-snap-actions' },
-        h('button', { class: 'zero-btn', title: '应用', html: '<i class="fa-solid fa-check"></i>', onclick: async () => {
-            try {
-                await ModelProfileManager.apply(profile, preset);
-                const p = await PresetManager.load();
-                renderSnapshots(panel, p || preset, modal, 'profiles');
-                toastr.success(`已应用方案「${profile.name}」`);
-            } catch (e) { toastr.error('应用失败'); console.error(e); }
-        }}),
-        h('button', { class: 'zero-btn', title: '重命名', html: '<i class="fa-solid fa-pen"></i>', onclick: () => {
-            showPrompt(modal, '新名称', profile.name, n => {
-                ModelProfileManager.rename(pName, profile.id, n);
-                renderSnapshots(panel, preset, modal, 'profiles');
-            });
-        }}),
-        h('button', { class: 'zero-btn', title: '覆盖', html: '<i class="fa-solid fa-sync"></i>', onclick: () => {
-            showCreateProfileDialog(panel, preset, modal, profile);
-        }}),
-        h('button', { class: 'zero-btn', title: '删除', html: '<i class="fa-solid fa-trash"></i>', onclick: () => {
-            showConfirm(modal, `删除方案「${profile.name}」?`, () => {
-                ModelProfileManager.delete(pName, profile.id);
-                renderSnapshots(panel, preset, modal, 'profiles');
-            });
-        }})
-    );
-
-    card.appendChild(cardHeader);
-    card.appendChild(btnRow);
-    card.appendChild(body);
-    return card;
-}
-
-function renderProfileDetail(container, profile, preset) {
-    const pName = preset.name;
-    // Render active group tags inside expanded body
-    const activeGids = profile.selectedGroupIds || [];
-    if (activeGids.length > 0) {
-        const tagsContainer = h('div', { style: 'margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center;' });
-        tagsContainer.appendChild(h('span', { style: 'font-size: 11px; color: var(--SmartThemeEmColor, #999); font-weight: bold; margin-right: 4px;', text: '激活分组:' }));
-        activeGids.forEach(gid => {
-            const g = GroupManager.get(pName).find(x => x.id === gid);
-            if (g) {
-                tagsContainer.appendChild(h('span', { class: 'zero-profile-tag', text: g.name }));
-            }
-        });
-        container.appendChild(tagsContainer);
-    }
-
-    // Two-column layout for parameters
-    const columns = h('div', { class: 'zero-profile-detail-columns', style: 'display: flex; gap: 16px;' });
-    const leftCol = h('div', { class: 'zero-profile-detail-col', style: 'flex: 1; min-width: 0;' });
-    const rightCol = h('div', { class: 'zero-profile-detail-col', style: 'flex: 1; min-width: 0;' });
-    columns.appendChild(leftCol);
-    columns.appendChild(rightCol);
-    container.appendChild(columns);
-
-    // Sampling params (Left column)
-    const sp = profile.samplingParams || {};
-    const labels = {
-        temp_openai: '温度', top_p_openai: 'Top P', top_k_openai: 'Top K',
-        min_p_openai: 'Min P', top_a_openai: 'Top A',
-        repetition_penalty_openai: '重复惩罚', freq_pen_openai: '频率惩罚', pres_pen_openai: '存在惩罚'
-    };
-    const rows = Object.entries(sp).filter(([, v]) => v !== undefined && v !== null);
-    if (rows.length > 0) {
-        const table = h('div', { class: 'zero-profile-detail-section' });
-        table.appendChild(h('div', { class: 'zero-profile-detail-title', text: '采样参数' }));
-        rows.forEach(([k, v]) => {
-            table.appendChild(h('div', { class: 'zero-profile-detail-row' },
-                h('span', { class: 'zero-profile-detail-key', text: labels[k] || k }),
-                h('span', { class: 'zero-profile-detail-val', text: String(v) })
-            ));
-        });
-        leftCol.appendChild(table);
-    }
-
-    // Additional params (Right column)
-    const ap = profile.additionalParams || {};
-    const apEntries = Object.entries(ap).filter(([, v]) => v && String(v).trim());
-    if (apEntries.length > 0) {
-        const apLabels = { custom_include_body: '包括主体', custom_exclude_body: '排除主体', custom_include_headers: '请求标头' };
-        const sec = h('div', { class: 'zero-profile-detail-section' });
-        sec.appendChild(h('div', { class: 'zero-profile-detail-title', text: '附加参数' }));
-        apEntries.forEach(([k, v]) => {
-            sec.appendChild(h('div', { class: 'zero-profile-detail-row', style: 'align-items:flex-start' },
-                h('span', { class: 'zero-profile-detail-key', text: apLabels[k] || k }),
-                h('span', { class: 'zero-profile-detail-val', style: 'white-space:pre-wrap; word-break:break-all', text: v })
-            ));
-        });
-        rightCol.appendChild(sec);
-    }
-}
-
-/**
- * Create/overwrite profile dialog.
- * If existingProfile is provided, we are overwriting it.
- */
-async function showCreateProfileDialog(panel, preset, modal, existingProfile) {
-    const pName = preset.name;
-    const jbGroups = GroupManager.getJailbreakGroups(pName);
-
-    if (jbGroups.length === 0) {
-        toastr.info('请先在「分组管理」中将至少一个分组标记为破限类型');
-        return;
-    }
-
-    // Read current sampling params
-    const currentParams = await SamplingParamsHelper.read();
-    const sp = currentParams?.sampling || {};
-    const ap = currentParams?.additional || {};
-
-    const isOverwrite = !!existingProfile;
-    const dialogTitle = isOverwrite ? `覆盖方案「${existingProfile.name}」` : '新建模型方案';
-
-    const box = h('div', { class: 'zero-confirm' });
-    const content = h('div', { class: 'zero-confirm-box zero-profile-dialog' });
-    content.appendChild(h('div', { class: 'zero-confirm-msg', text: dialogTitle }));
-
-    // Name input (only for new)
-    let nameInput = null;
-    if (!isOverwrite) {
-        nameInput = h('input', { class: 'zero-input', type: 'text', value: `方案 ${formatDate(Date.now())}`, style: 'width:100%; margin-bottom:12px;' });
-        content.appendChild(nameInput);
-    }
-
-    // Group selection
-    content.appendChild(h('div', { class: 'zero-profile-section-title', text: '激活的破限分组（未选中的分组将全部关闭）' }));
-    const groupChecks = new Map(); // gid -> checkbox el
-    const groupList = h('div', { class: 'zero-profile-group-list' });
-    const preSelected = new Set(existingProfile?.selectedGroupIds || jbGroups.map(g => g.id));
-    jbGroups.forEach(g => {
-        const cb = h('input', { type: 'checkbox' });
-        cb.checked = preSelected.has(g.id);
-        groupChecks.set(g.id, cb);
-        const row = h('label', { class: 'zero-profile-group-row' }, cb, h('span', { text: ` ${g.name}` }));
-        groupList.appendChild(row);
-    });
-    content.appendChild(groupList);
-
-    // Sampling params display (read-only from current ST values)
-    content.appendChild(h('div', { class: 'zero-profile-section-title', style: 'margin-top:12px', text: '采样参数（读取当前值）' }));
-    const spLabels = {
-        temp_openai: '温度', top_p_openai: 'Top P', top_k_openai: 'Top K',
-        min_p_openai: 'Min P', top_a_openai: 'Top A',
-        repetition_penalty_openai: '重复惩罚', freq_pen_openai: '频率惩罚', pres_pen_openai: '存在惩罚'
-    };
-    const spGrid = h('div', { class: 'zero-profile-sp-grid' });
-    Object.entries(spLabels).forEach(([k, label]) => {
-        spGrid.appendChild(h('div', { class: 'zero-profile-sp-item' },
-            h('span', { class: 'zero-profile-sp-label', text: label }),
-            h('span', { class: 'zero-profile-sp-val', text: String(sp[k] ?? '—') })
-        ));
-    });
-    content.appendChild(spGrid);
-
-    // Additional params display
-    const hasAdditional = Object.values(ap).some(v => v && String(v).trim());
-    if (hasAdditional) {
-        content.appendChild(h('div', { class: 'zero-profile-section-title', style: 'margin-top:8px', text: '附加参数（读取当前值）' }));
-        const apLabels = { custom_include_body: '包括主体', custom_exclude_body: '排除主体', custom_include_headers: '请求标头' };
-        Object.entries(ap).filter(([, v]) => v && String(v).trim()).forEach(([k, v]) => {
-            content.appendChild(h('div', { class: 'zero-profile-detail-row', style: 'font-size:11px; padding: 2px 0;' },
-                h('span', { class: 'zero-profile-detail-key', text: apLabels[k] || k }),
-                h('span', { class: 'zero-profile-detail-val', style: 'max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap', text: v })
-            ));
-        });
-    }
-
-    // Confirm buttons
-    content.appendChild(h('div', { class: 'zero-confirm-btns', style: 'margin-top:16px' },
-        h('button', { class: 'zero-btn', text: '取消', onclick: (e) => { e.stopPropagation(); box.remove(); } }),
-        h('button', { class: 'zero-btn primary', text: isOverwrite ? '覆盖保存' : '创建', onclick: async (e) => {
-            e.stopPropagation();
-            const selectedGroupIds = jbGroups.filter(g => groupChecks.get(g.id)?.checked).map(g => g.id);
-
-            // Capture per-group entry states for selected groups
-            const groupEntryStates = {};
-            selectedGroupIds.forEach(gid => {
-                const g = jbGroups.find(x => x.id === gid);
-                if (g) {
-                    groupEntryStates[gid] = g.ids.map(id => {
-                        const p = preset.prompts.find(x => x.identifier === id);
-                        return { id, e: p ? p.enabled : false };
-                    });
-                }
-            });
-
-            const freshParams = await SamplingParamsHelper.read();
-            const finalSp = freshParams?.sampling || {};
-            const finalAp = freshParams?.additional || {};
-
-            if (isOverwrite) {
-                ModelProfileManager.overwrite(pName, existingProfile.id, selectedGroupIds, groupEntryStates, finalSp, finalAp);
-                toastr.success(`方案「${existingProfile.name}」已覆盖`);
-            } else {
-                const name = nameInput?.value?.trim();
-                if (!name) { toastr.error('请输入方案名称'); return; }
-                ModelProfileManager.create(pName, name, selectedGroupIds, groupEntryStates, finalSp, finalAp);
-                toastr.success(`方案「${name}」已创建`);
-            }
-            box.remove();
-            renderSnapshots(panel, preset, modal, 'profiles');
-        }})
-    ));
-
-    box.appendChild(content);
-    box.addEventListener('pointerdown', (e) => e.stopPropagation());
-    box.addEventListener('click', (e) => {
-        if (e.target === box) {
-            e.stopPropagation();
-            box.remove();
-        }
-    });
-    modal.appendChild(box);
-    if (nameInput) setTimeout(() => nameInput.focus(), 50);
 }
 
 // ═══════════════════════════════════════
@@ -5243,7 +4955,6 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
         snapSelect.appendChild(h('option', { value: '__all_snaps_and_groups', text: '[完整迁移]' }));
         snapSelect.appendChild(h('option', { value: '__prompt_groups_only', text: '[迁移条目分组]' }));
         snapSelect.appendChild(h('option', { value: '__snapshot_groups_only', text: '[迁移快照分组]' }));
-        snapSelect.appendChild(h('option', { value: '__model_profiles_only', text: '[迁移模型方案]' }));
         snapSelect.appendChild(h('option', { value: '__active_layout', text: '[当前活跃开关]' }));
 
         savedSnaps.forEach(snap => {
@@ -5310,23 +5021,6 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
             copyRow.style.display = 'none';
             
             applyBtn.textContent = '导入快照分组';
-            importOnlyBtn.style.display = 'none';
-        } else if (snapId === '__model_profiles_only') {
-            const prompts = await getPresetPromptsWithEnabled(currentSourcePreset);
-            selectedSnapshotObj = {
-                id: '__model_profiles_only',
-                name: '迁移模型方案',
-                presetName: currentSourcePreset,
-                ts: Date.now(),
-                entries: prompts.map(p => ({ id: p.identifier, n: p.name || p.identifier, e: p.enabled === true }))
-            };
-            sourcePrompts = prompts;
-
-            // Hide configuration rows
-            nameRow.style.display = 'none';
-            copyRow.style.display = 'none';
-
-            applyBtn.textContent = '导入模型方案';
             importOnlyBtn.style.display = 'none';
         } else if (snapId === '__active_layout') {
             const prompts = await getPresetPromptsWithEnabled(currentSourcePreset);
@@ -5460,11 +5154,6 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                         // Only migrate snapshot groups (One-off structural action)
                         SnapshotGroupManager.migrate(currentSourcePreset, preset.name, new Map());
                         toastr.success(`已成功同步迁移所有快照分组！`);
-                    } else if (selectedSnapshotObj.id === '__model_profiles_only') {
-                        // Only migrate model profiles
-                        const groupIdMap = GroupManager.migrate(currentSourcePreset, preset.name, promptIdMap);
-                        ModelProfileManager.migrate(currentSourcePreset, preset.name, promptIdMap, groupIdMap);
-                        toastr.success(`已成功同步迁移所有模型方案！`);
                     } else if (selectedSnapshotObj.id === '__all_snaps_and_groups') {
                         // Batch migration of all snapshots + snapshot groups
                         const allSourceSnaps = SnapshotManager.list(currentSourcePreset) || [];
@@ -5504,11 +5193,10 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                         // Migrate Snapshot Groups
                         SnapshotGroupManager.migrate(currentSourcePreset, preset.name, snapshotIdMap);
 
-                        // Migrate Prompt Groups, Hidden states, Linkages, and Model Profiles
-                        const groupIdMap = GroupManager.migrate(currentSourcePreset, preset.name, promptIdMap);
+                        // Migrate Prompt Groups, Hidden states, and Linkages
+                        GroupManager.migrate(currentSourcePreset, preset.name, promptIdMap);
                         HiddenManager.migrate(currentSourcePreset, preset.name, promptIdMap);
                         LinkageManager.migrate(currentSourcePreset, preset.name, promptIdMap);
-                        ModelProfileManager.migrate(currentSourcePreset, preset.name, promptIdMap, groupIdMap);
 
                         // Apply toggles of active source preset if applyToggles is true
                         if (applyToggles) {

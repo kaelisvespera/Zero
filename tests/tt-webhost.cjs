@@ -150,9 +150,9 @@ async function run(browser, mobile) {
         const notes=manager.locator(".zero-update-notes");
         await notes.locator("summary").scrollIntoViewIfNeeded();
         assert.equal(await notes.getAttribute("open"),null);
-        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.8");
+        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.9");
         await notes.locator("summary").press("Enter");
-        await notes.getByText("上一版 · v1.0.7",{exact:true}).waitFor({state:"visible"});
+        await notes.getByText("上一版 · v1.0.8",{exact:true}).waitFor({state:"visible"});
         assert.equal(await notes.locator("section").count(),2);
         await manager.locator("#zero-settings-ui-toggle").click();
         await manager.locator("#zero-settings-theme-toggle").click();
@@ -413,7 +413,27 @@ async function run(browser, mobile) {
         await page.waitForFunction(()=>document.querySelector("#zero-modal .zero-panel.active .zero-toolbar + div")?.firstElementChild?.dataset.id==="first",undefined,{timeout:2500});
         assert.deepEqual(await readRows(),["first","b","middle","a","last"]);
         await page.evaluate(()=>window.resumeFixtureSettingsEvents());
+        await page.evaluate(()=>{
+            const zero=SillyTavern.getContext().extensionSettings.zero;
+            zero.uiState.snapshotViewMode="profiles";
+            zero.modelProfiles={Layout:[{id:"legacy-profile",name:"Legacy model profile fixture"}]};
+        });
         await page.locator('#zero-modal .zero-tab[data-tab="snapshots"]').click();
+        const snapshotBar=entries.locator(".zero-snapshot-toolbar");
+        const here=snapshotBar.getByRole("button",{name:"当前预设",exact:true});
+        const other=snapshotBar.getByRole("button",{name:"其他预设",exact:true});
+        assert.equal(await here.getAttribute("aria-pressed"),"true");
+        assert.equal(await entries.getByText("模型方案",{exact:true}).count(),0);
+        await other.click();
+        assert.equal(await other.getAttribute("aria-pressed"),"true");
+        await here.click();
+        assert.equal(await here.getAttribute("aria-pressed"),"true");
+        await snapshotBar.getByRole("button",{name:"迁移导入",exact:true}).click();
+        const migrationChoice=page.locator(".zero-migration-form-row select").nth(1);
+        await migrationChoice.locator('option[value="__all_snaps_and_groups"]').waitFor({state:"attached"});
+        assert.equal(await migrationChoice.locator('option[value="__model_profiles_only"]').count(),0);
+        await page.getByRole("button",{name:"取消",exact:true}).filter({visible:true}).click();
+        assert.deepEqual(await page.evaluate(()=>SillyTavern.getContext().extensionSettings.zero.modelProfiles),{Layout:[{id:"legacy-profile",name:"Legacy model profile fixture"}]});
         await page.addStyleTag({content:'input[type="text"].zero-input { width:100vw!important; min-width: 480px!important; }'});
         await page.locator('#zero-modal [title="新建快照"]').click();
         const dialog=page.getByRole('dialog',{name:'快照名称'});
@@ -441,6 +461,17 @@ async function run(browser, mobile) {
         const query=find.locator("[data-quick-find]");
         const replace=find.locator("[data-quick-replacement]");
         const action = name => find.locator("[data-quick-find-action="+name+"]");
+        const dimensions=await find.evaluate(el=>{
+            const box=el.getBoundingClientRect(), rect=e=>e.getBoundingClientRect();
+            const fields=[...el.querySelectorAll(".zero-find-field")].map(rect);
+            const controls=[...el.querySelectorAll("button")].map(rect);
+            return {fits:fields.concat(controls).every(r=>r.left>=box.left-1&&r.right<=box.right+1),stacked:fields[1].top>fields[0].top,targets:controls.every(r=>r.height>=44),joined:Math.abs(el.previousElementSibling.getBoundingClientRect().bottom-box.top)<=1};
+        });
+        assert.deepEqual(dimensions,{fits:true,stacked:true,targets:true,joined:true});
+        await query.fill("word-that-cannot-match");
+        await find.getByText("0 处",{exact:true}).waitFor();
+        assert(await action("one").isDisabled());
+        assert(await action("all").isDisabled());
         const original=await draft.inputValue();
         const longPrefix="一段很长的合成文字，用来检查自动换行。".repeat(130);
         const content=longPrefix+"\n甲.* 乙 甲.*\n甲.*";

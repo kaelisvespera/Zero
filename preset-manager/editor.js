@@ -135,22 +135,30 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
 
             <!-- Content Area (Main Focus) -->
             <div style="flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden;">
-                <textarea id="quick-edit-content" class="zero-quick-textarea task_name_edit" data-for="world_entry_content_zero" spellcheck="false" autocomplete="off" style="flex: 1; background: var(--SmartThemeChatTintColor, rgba(255,255,255,0.05)); border: 1px solid var(--SmartThemeBorderColor); color: var(--SmartThemeBodyColor); padding: 20px; border-radius: 12px; font-family: 'Consolas', 'Monaco', monospace; font-size: 15px; resize: none; outline: none; line-height: 1.6; box-shadow: none;">${escapeHtml(prompt.content)}</textarea>
-                
-                <details class="zero-find-replace">
-                    <summary><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> 查找替换</summary>
-                    <div class="zero-find-fields">
-                        <label>查找<input type="text" data-quick-find placeholder="要找的文字" autocomplete="off" spellcheck="false"></label>
-                        <label>替换为<input type="text" data-quick-replacement placeholder="留空则删除" autocomplete="off" spellcheck="false"></label>
-                    </div>
-                    <div class="zero-find-actions">
-                        <button type="button" data-quick-find-action="previous" disabled>上一处</button>
-                        <button type="button" data-quick-find-action="next" disabled>下一处</button>
-                        <button type="button" data-quick-find-action="one" disabled>替换</button>
-                        <button type="button" data-quick-find-action="all" disabled>全部替换</button>
-                    </div>
-                    <output role="status">输入要找的文字</output>
-                </details>
+                <div class="zero-find-dock">
+                    <textarea id="quick-edit-content" class="zero-quick-textarea task_name_edit" data-for="world_entry_content_zero" spellcheck="false" autocomplete="off" style="flex: 1; background: var(--SmartThemeChatTintColor, rgba(255,255,255,0.05)); border: 1px solid var(--SmartThemeBorderColor); color: var(--SmartThemeBodyColor); padding: 20px; border-radius: 12px; font-family: 'Consolas', 'Monaco', monospace; font-size: 15px; resize: none; outline: none; line-height: 1.6; box-shadow: none;">${escapeHtml(prompt.content)}</textarea>
+                    <details class="zero-find-replace">
+                        <summary><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="4.8"/><path d="m12 12 4 4"/></svg><span>查找替换</span><svg class="zero-find-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></summary>
+                        <div class="zero-find-body">
+                            <div class="zero-find-row">
+                                <label class="zero-find-field"><span>查找</span><input type="text" data-quick-find placeholder="输入文字" autocomplete="off" spellcheck="false"></label>
+                                <div class="zero-find-nav">
+                                    <output role="status" aria-label="匹配计数">—</output>
+                                    <button type="button" aria-label="上一处" title="上一处" data-quick-find-action="previous" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12 5-5 5 5"/></svg></button>
+                                    <button type="button" aria-label="下一处" title="下一处" data-quick-find-action="next" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg></button>
+                                </div>
+                            </div>
+                            <div class="zero-find-row zero-find-replace-row">
+                                <label class="zero-find-field"><span>替换为</span><input type="text" data-quick-replacement placeholder="留空即删除" autocomplete="off" spellcheck="false"></label>
+                                <div class="zero-find-actions">
+                                    <button type="button" class="zero-find-primary" data-quick-find-action="one" disabled>替换这处</button>
+                                    <button type="button" data-quick-find-action="all" disabled>全部替换</button>
+                                </div>
+                            </div>
+                            <p class="zero-find-note" data-quick-find-note aria-live="polite">只改当前草稿，保存后生效。</p>
+                        </div>
+                    </details>
+                </div>
 
                 <!-- Quick Phrases Section -->
                 <div id="quick-phrases-section" style="background: rgba(255,255,255,0.01); border: 1px solid var(--SmartThemeBorderColor); border-radius: 12px; padding: 12px; flex-shrink: 0;">

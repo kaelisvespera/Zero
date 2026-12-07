@@ -374,7 +374,6 @@ export function applyScrollbarVisibility(visible = true) {
             .zero-preview-content::-webkit-scrollbar,
             .zero-hidden-box *::-webkit-scrollbar,
             .zero-group-mgr-box *::-webkit-scrollbar,
-            .zero-profile-dialog *::-webkit-scrollbar,
             .zero-migration-box *::-webkit-scrollbar {
                 width: 6px !important;
                 height: 6px !important;
@@ -389,7 +388,6 @@ export function applyScrollbarVisibility(visible = true) {
             .zero-preview-content::-webkit-scrollbar-track,
             .zero-hidden-box *::-webkit-scrollbar-track,
             .zero-group-mgr-box *::-webkit-scrollbar-track,
-            .zero-profile-dialog *::-webkit-scrollbar-track,
             .zero-migration-box *::-webkit-scrollbar-track {
                 background: transparent !important;
             }
@@ -402,7 +400,6 @@ export function applyScrollbarVisibility(visible = true) {
             .zero-preview-content::-webkit-scrollbar-thumb,
             .zero-hidden-box *::-webkit-scrollbar-thumb,
             .zero-group-mgr-box *::-webkit-scrollbar-thumb,
-            .zero-profile-dialog *::-webkit-scrollbar-thumb,
             .zero-migration-box *::-webkit-scrollbar-thumb {
                 background: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.25)) !important;
                 border-radius: 4px !important;
@@ -416,7 +413,6 @@ export function applyScrollbarVisibility(visible = true) {
             .zero-preview-content::-webkit-scrollbar-thumb:hover,
             .zero-hidden-box *::-webkit-scrollbar-thumb:hover,
             .zero-group-mgr-box *::-webkit-scrollbar-thumb:hover,
-            .zero-profile-dialog *::-webkit-scrollbar-thumb:hover,
             .zero-migration-box *::-webkit-scrollbar-thumb:hover {
                 background: var(--SmartThemeQuoteColor, rgba(255, 255, 255, 0.45)) !important;
             }
@@ -455,7 +451,6 @@ export function applyScrollbarVisibility(visible = true) {
             .zero-preview-content::-webkit-scrollbar,
             .zero-hidden-box *::-webkit-scrollbar,
             .zero-group-mgr-box *::-webkit-scrollbar,
-            .zero-profile-dialog *::-webkit-scrollbar,
             .zero-migration-box *::-webkit-scrollbar {
                 display: none !important;
                 width: 0 !important;
@@ -476,7 +471,6 @@ export function applyScrollbarVisibility(visible = true) {
             .zero-preview-content,
             .zero-hidden-box *,
             .zero-group-mgr-box *,
-            .zero-profile-dialog *,
             .zero-migration-box * {
                 -ms-overflow-style: none !important;
                 scrollbar-width: none !important;

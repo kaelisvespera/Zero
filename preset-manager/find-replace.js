@@ -34,6 +34,8 @@ export function mountFindReplace(panel, textarea) {
     const query = panel.querySelector('[data-quick-find]');
     const replacement = panel.querySelector('[data-quick-replacement]');
     const status = panel.querySelector('output');
+    const note = panel.querySelector('[data-quick-find-note]');
+    const defaultNote = note.textContent;
     const buttons = [...panel.querySelectorAll('[data-quick-find-action]')];
     let lastDraft, lastNeedle, matches = [], current = -1, timer;
     const refresh = () => {
@@ -45,7 +47,8 @@ export function mountFindReplace(panel, textarea) {
         current = -1;
     };
     const show = (message = '') => {
-        status.textContent = message || (!query.value ? '输入要找的文字' : matches.length ? (current < 0 ? matches.length + ' 处匹配' : (current + 1) + ' / ' + matches.length) : '没有匹配');
+        status.textContent = !query.value ? '—' : !matches.length ? '0 处' : current < 0 ? matches.length + ' 处匹配' : (current + 1) + ' / ' + matches.length;
+        note.textContent = message || defaultNote;
         buttons.forEach(button => { button.disabled = !matches.length; });
     };
     const schedule = () => {

@@ -743,7 +743,7 @@ function ensurePanel() {
                         </div>
                     </div>
 
-                    <!-- 2. 快照与模型方案 (折叠) -->
+                    <!-- 2. 快照保存范围 (折叠) -->
                     <div class="zero-settings-section" style="
                         display: flex;
                         flex-direction: column;
@@ -761,7 +761,7 @@ function ensurePanel() {
                             user-select: none;
                         ">
                             <div style="font-weight: bold; font-size: 14px; display: flex; align-items: center; gap: 6px;">
-                                <i class="fa-solid fa-camera" style="color: var(--SmartThemeQuoteColor);"></i> 快照与模型方案
+                                <i class="fa-solid fa-camera" style="color: var(--SmartThemeQuoteColor);"></i> 快照保存范围
                             </div>
                             <i class="fa-solid fa-chevron-right zero-settings-chevron" style="transition: transform 0.15s; font-size: 12px; opacity: 0.7;"></i>
                         </div>
@@ -776,15 +776,15 @@ function ensurePanel() {
                             <div class="zero-settings-option-card interactable" data-val="true">
                                 <input type="radio" name="zero-setting-decouple" value="true" class="interactable" style="margin-top: 3px; accent-color: var(--SmartThemeQuoteColor); width: 15px; height: 15px; cursor: pointer;">
                                 <div style="flex: 1;">
-                                    <strong style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; color: var(--SmartThemeBodyColor);">完全解耦模式</strong>
-                                    <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">快照部分仅管理日常条目，不控制或保存破限条目、采样参数及附加参数。破限相关的条目与参数独立交由「模型方案」进行专属管理。</span>
+                                    <strong style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; color: var(--SmartThemeBodyColor);">仅常规条目</strong>
+                                    <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">快照仅记录和恢复常规条目，不改动破限条目、采样参数或附加参数。</span>
                                 </div>
                             </div>
                             <!-- No Decouple Option -->
                             <div class="zero-settings-option-card interactable" data-val="false">
                                 <input type="radio" name="zero-setting-decouple" value="false" class="interactable" style="margin-top: 3px; accent-color: var(--SmartThemeQuoteColor); width: 15px; height: 15px; cursor: pointer;">
                                 <div style="flex: 1;">
-                                    <strong style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; color: var(--SmartThemeBodyColor);">不解耦模式 (默认)</strong>
+                                    <strong style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; color: var(--SmartThemeBodyColor);">全部条目和参数（默认）</strong>
                                     <span style="display: block; font-size: 11px; color: var(--SmartThemeEmColor, #999); line-height: 1.4;">快照部分统一管理日常和破限条目。创建或应用快照时，会一并记录和恢复所有条目的开关状态，并保存与还原当前预设的采样参数及附加参数。</span>
                                 </div>
                             </div>
@@ -2290,7 +2290,7 @@ function ensurePanel() {
         const currentVal = UiStateManager.get().decoupleJailbreak === true;
         if (currentVal !== val) {
             UiStateManager.save({ decoupleJailbreak: val });
-            toastr.success(val ? '已开启完全解耦模式' : '已关闭完全解耦模式（快照将管理全部参数）');
+            toastr.success(val ? '快照仅管理常规条目' : '快照管理全部条目和参数');
         }
     });
 
@@ -3292,17 +3292,17 @@ export function renderSettingsTab() {
         panel.insertAdjacentHTML("beforeend", `<details class="zero-update-notes">
     <summary>
         <svg class="zero-update-notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.8</span>
+        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.9</span>
         <span class="zero-update-notes-chevron" aria-hidden="true"></span>
     </summary>
     <div class="zero-update-notes-body">
         <section>
             <h4>本次更新</h4>
-            <ul><li>从 QR 重开「条目」，会按 TT 当前的条目和分组顺序刷新，不再沿用旧列表。</li></ul>
+            <ul><li>「查找替换」改成紧贴正文的工具栏，查找、前后定位和替换更好点按。</li><li>移除「模型方案」，普通快照可直接新建、分组和迁移。</li></ul>
         </section>
         <section>
-            <h4>上一版 · v1.0.7</h4>
-            <ul><li>条目页按 TT 预设界面的顺序显示分组和条目；共享分组不受 Zero 本地置顶影响。</li><li>搭配千机伞 0.1.56，预设选择下拉可收起分组，并共用折叠状态。</li></ul>
+            <h4>上一版 · v1.0.8</h4>
+            <ul><li>从 QR 重开「条目」，会按 TT 当前的条目和分组顺序刷新，不再沿用旧列表。</li></ul>
         </section>
     </div>
 </details>`);
