@@ -3292,17 +3292,17 @@ export function renderSettingsTab() {
         panel.insertAdjacentHTML("beforeend", `<details class="zero-update-notes">
     <summary>
         <svg class="zero-update-notes-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
-        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.6</span>
+        <span>版本更新说明</span><span class="zero-update-notes-badge">v1.0.7</span>
         <span class="zero-update-notes-chevron" aria-hidden="true"></span>
     </summary>
     <div class="zero-update-notes-body">
         <section>
             <h4>本次更新</h4>
-            <ul><li>TT 原生「对话补全预设」直接显示 Zero 分组。使用千机伞美化时也保留分组、搜索和置顶。</li></ul>
+            <ul><li>条目页按 TT 预设界面的顺序显示分组和条目；共享分组不受 Zero 本地置顶影响。</li><li>搭配千机伞 0.1.56，预设选择下拉可收起分组，并共用折叠状态。</li></ul>
         </section>
         <section>
-            <h4>上一版 · v1.0.5</h4>
-            <ul><li>管理页新增整套预设分组、筛选和批量移动。</li></ul>
+            <h4>上一版 · v1.0.6</h4>
+            <ul><li>TT 原生「对话补全预设」直接显示 Zero 分组。使用千机伞美化时也保留分组、搜索和置顶。</li></ul>
         </section>
     </div>
 </details>`);

@@ -4,6 +4,6 @@
     "js": "index.js",
     "css": "qr-snapshot/style.css",
     "author": "Zero/ kaelisvespera",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "description": "Preset management with snapshots and grouping"
 }

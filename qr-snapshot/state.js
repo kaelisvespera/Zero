@@ -97,7 +97,8 @@ export const PresetManager = {
 
             const presetName = pm.getSelectedPresetName() || 'Default';
             const presetObj = pm.getCompletionPresetByName?.(presetName);
-            let promptOrder = promptManager?.getPromptOrderForCharacter?.(promptManager?.activeCharacter) || [];
+            const liveOrder = promptManager?.getPromptOrderForCharacter?.(promptManager.activeCharacter);
+            const promptOrder = liveOrder?.length ? liveOrder : (presetOrderIds(presetObj) ?? []);
 
             const presetMapById = new Map();
             const presetMapByName = new Map();
@@ -110,8 +111,10 @@ export const PresetManager = {
 
             let prompts = [];
             if (Array.isArray(promptOrder) && promptOrder.length > 0) {
-                prompts = promptOrder.map(orderItem => {
-                    const p = promptManager ? promptManager.getPromptById(orderItem.identifier) : null;
+                prompts = promptOrder.map(row => {
+                    const orderItem = typeof row === 'string' ? { identifier: row } : row;
+                    if (!orderItem?.identifier) return null;
+                    const p = promptManager?.getPromptById?.(orderItem.identifier);
                     const presetP = presetMapById.get(orderItem.identifier) ||
                         (p ? (presetMapByName.get(p.name) || presetMapById.get(p.name)) : null) ||
                         presetMapByName.get(orderItem.identifier);
@@ -128,7 +131,7 @@ export const PresetManager = {
                         ...(presetP || {}),
                         identifier: orderItem.identifier,
                         name: base.name || orderItem.identifier,
-                        enabled: orderItem.enabled
+                        enabled: orderItem.enabled ?? (base.enabled !== false)
                     };
                 }).filter(Boolean);
             }

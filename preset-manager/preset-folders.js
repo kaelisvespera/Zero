@@ -68,7 +68,10 @@ export function syncPresetFolderSelect(select, names, selected, { placeholder = 
         for (const group of groups) {
             const parent = groups.length === 1 && !data.folders.length && !favorites.length && !placeholder
                 ? opts : doc.createElement('optgroup');
-            if (parent !== opts) parent.label = group.label;
+            if (parent !== opts) {
+                parent.label = group.label;
+                parent.setAttribute('data-zero-preset-folder', group.id);
+            }
             for (const name of group.names) parent.append(new Option(group.id === '@favorites' ? name.slice(1) : name, name));
             if (parent !== opts) opts.append(parent);
         }

@@ -17,11 +17,13 @@ export function projectGroups(payload, rawOrder, rawPrompts, collapse) {
     const byId = new Map();
     for (const row of payload.groups) {
         if (typeof row?.id !== 'string' || !row.id || byId.has(row.id)) continue;
+        // Match the preset editor, including numeric order values from imported presets.
+        const order = Number(row.order);
         byId.set(row.id, {
             id: row.id, name: String(row.name || '未命名分组'), ids: [],
             col: collapse?.get(row.id) ?? Boolean(row.collapsed),
             single: false, type: 'normal', enabled: row.enabled !== false,
-            order: typeof row.order === 'number' && Number.isFinite(row.order) ? row.order : byId.size,
+            order: Number.isFinite(order) ? order : byId.size,
         });
     }
     const meta = payload.prompts && typeof payload.prompts === 'object' ? payload.prompts : {};

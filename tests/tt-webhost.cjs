@@ -32,7 +32,7 @@ const prelude = `
     const definitions=["first","a1","a2","b1","b2","middle","last"];
     layout.prompts=definitions.map(identifier=>({identifier,name:identifier,content:"Synthetic content",role:"system",system_prompt:false}));
     layout.prompt_order[0].order=["first","a2","middle","b2","a1","b1","last"].map(identifier=>({identifier,enabled:true}));
-    layout.extensions={baibaiToolkit:{presetPromptGroups:{version:1,groups:[{id:"b",name:"Second group",order:0,collapsed:true},{id:"a",name:"First group",order:1,collapsed:false}],prompts:{a1:{groupId:"a"},a2:{groupId:"a"},b1:{groupId:"b"},b2:{groupId:"b"}}}}};
+    layout.extensions={baibaiToolkit:{presetPromptGroups:{version:1,groups:[{id:"a",name:"First group",order:"10",collapsed:false},{id:"b",name:"Second group",order:"2",collapsed:true}],prompts:{a1:{groupId:"a"},a2:{groupId:"a"},b1:{groupId:"b"},b2:{groupId:"b"}}}}};
     data.settings = JSON.stringify(settings);
     data.openai_settings = [JSON.stringify(layout),JSON.stringify(globalThis.fixturePresetSaves?.Alpha ?? make('Alpha','alpha-id',true)), JSON.stringify(make('Beta','beta-id',true)), JSON.stringify(make('Local','local-id',false))];
     const extra = Array.from({length:8}, (_, i) => 'Synthetic extra ' + i);
@@ -150,9 +150,9 @@ async function run(browser, mobile) {
         const notes=manager.locator(".zero-update-notes");
         await notes.locator("summary").scrollIntoViewIfNeeded();
         assert.equal(await notes.getAttribute("open"),null);
-        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.6");
+        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.7");
         await notes.locator("summary").press("Enter");
-        await notes.getByText("上一版 · v1.0.5",{exact:true}).waitFor({state:"visible"});
+        await notes.getByText("上一版 · v1.0.6",{exact:true}).waitFor({state:"visible"});
         assert.equal(await notes.locator("section").count(),2);
         await manager.locator("#zero-settings-ui-toggle").click();
         await manager.locator("#zero-settings-theme-toggle").click();
@@ -197,6 +197,34 @@ async function run(browser, mobile) {
             const section=optionsMenu.locator(".gr-group-label").filter({hasText:"写作预设"});
             await section.waitFor({state:"visible"});
             const option=(value)=>optionsMenu.locator('.gr-option[data-value="' + value + '"]');
+            await tap(section);
+            assert.equal(await section.getAttribute("aria-expanded"),"false");
+            await option("2").waitFor({state:"hidden"});
+            await page.evaluate(()=>document.body.click());
+            await optionsMenu.waitFor({state:"hidden"});
+            await tap(currentNative);
+            assert.equal(await section.getAttribute("aria-expanded"),"false");
+            const searchCollapsed=optionsMenu.locator(".gr-search-input");
+            await searchCollapsed.fill("Beta");
+            await option("2").waitFor({state:"visible"});
+            await searchCollapsed.fill("");
+            await option("2").waitFor({state:"hidden"});
+            await page.evaluate(async prefix=>{ document.body.click(); await (await import(prefix+"preset-manager/main.js")).showPanel(); },prefix);
+            await manager.locator('[data-tab="stitch"].zero-tab-link').click();
+            for (const id of ["stitch-preset-source", "stitch-preset-target"]) {
+                await tap(manager.locator("#"+id));
+                assert.equal(await section.getAttribute("aria-expanded"),"false");
+                await option("Beta").waitFor({state:"hidden"});
+                await optionsMenu.locator(".gr-search-input").fill("Beta");
+                await option("Beta").waitFor({state:"visible"});
+                await page.evaluate(()=>document.body.click());
+                await optionsMenu.waitFor({state:"hidden"});
+            }
+            await page.evaluate(async prefix=>(await import(prefix+"preset-manager/main.js")).closePanel(),prefix);
+            if (!(await currentNative.isVisible())) await page.locator("#leftNavDrawerIcon:visible").first().click();
+            await tap(currentNative);
+            await tap(section);
+            assert.equal(await section.getAttribute("aria-expanded"),"true");
             await tap(option("2").locator(".gr-option-pin"));
             await optionsMenu.locator(".gr-group-label").filter({hasText:"已固定"}).waitFor({state:"visible"});
             assert.equal(await option("2").count(),1);
@@ -328,6 +356,16 @@ async function run(browser, mobile) {
         const readRows = () => entries.locator(".zero-toolbar + div").evaluate(el => [...el.children].map(row=>row.dataset.gid ?? row.dataset.id).filter(id=>["a","b","first","middle","last"].includes(id)));
         assert.deepEqual(await readRows(),["first","b","middle","a","last"]);
         assert.equal(await entries.locator("[data-gid=__ungrouped]").count(),0);
+        if (umbrella) {
+            const nativeRows=page.locator(".bai-bai-preset-top-level-draggable");
+            const layoutIds=["a","b","first","middle","last"];
+            await page.waitForFunction(() => document.querySelector(".bai-bai-preset-top-level-draggable[data-pm-identifier=first]"));
+            assert.deepEqual(await readRows(),await nativeRows.evaluateAll((rows,ids)=>rows.map(row=>row.dataset.presetGroupId || row.dataset.pmIdentifier).filter(id=>ids.includes(id)),layoutIds));
+        }
+        await page.evaluate(async prefix=>{
+            const {PinnedManager}=await import(prefix+"qr-snapshot/state.js");
+            if (!PinnedManager.isPinned("Layout","b1")) PinnedManager.togglePin("Layout","b1");
+        },prefix);
         const bGroup=entries.locator("[data-gid=b]");
         await bGroup.locator(".zero-group-header").click();
         assert.deepEqual(await bGroup.locator(".zero-entry").evaluateAll(rows=>rows.map(row=>row.dataset.id)),["b2","b1"]);

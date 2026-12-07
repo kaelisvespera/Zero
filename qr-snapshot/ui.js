@@ -218,10 +218,15 @@ function entryHTML(p, cachedActions = null, isPinned = false) {
 
 // pinnedSet: pre-computed Set<string> for the current preset — avoids one getSettings()
 // call per member. Pass null to fall back to the legacy per-call path.
-function renderGroupMembersHTML(members, cachedActions = null, presetName = null, pinnedSet = null) {
+function renderGroupMembersHTML(members, cachedActions = null, presetName = null, pinnedSet = null, followPresetOrder) {
     const pName = presetName || _currentPreset?.name || '';
     const actions = (Array.isArray(cachedActions) ? cachedActions : null) || UiStateManager.get().entryActions || ['pin', 'inject-var', 'folder', 'preview'];
     
+    // Zero-only pins must not move a row in a shared preset out of the host order.
+    if (followPresetOrder ?? GroupManager.hasShared(pName)) {
+        const orderedActions = actions.filter(action => action !== 'pin');
+        return members.map(member => entryHTML(member, orderedActions)).join('');
+    }
     const pins = pinnedSet ?? PinnedManager.getSet(pName);
     const pinned = [], regular = [];
     for (const member of members) {
@@ -231,13 +236,13 @@ function renderGroupMembersHTML(members, cachedActions = null, presetName = null
     return pinned.join("") + regular.join("");
 }
 
-function groupSectionHTML(group, members, cachedActions = null, presetName = null, pinnedSet = null) {
+function groupSectionHTML(group, members, cachedActions = null, presetName = null, pinnedSet = null, followPresetOrder) {
     const enabledCount = members.filter(p => p.enabled).length;
     const allOn = members.length > 0 && members.every(p => p.enabled);
     const collapsed = group.col;
     // Collapsed groups: always skip member render — lazy expand handles it in handleGroupCollapse.
     // This avoids building potentially hundreds of entry HTML strings that the user never sees.
-    const bodyContent = collapsed ? '' : renderGroupMembersHTML(members, cachedActions, presetName, pinnedSet);
+    const bodyContent = collapsed ? '' : renderGroupMembersHTML(members, cachedActions, presetName, pinnedSet, followPresetOrder);
     
     const isSingle = group.single || false;
     const switchHTML = isSingle ? '' : `<label class="zero-switch"><input type="checkbox"${allOn ? ' checked' : ''}><span class="zero-slider"></span></label>`;
@@ -1569,7 +1574,7 @@ function renderEntries(panel, preset, modal) {
     const cachedActions = UiStateManager.get().entryActions || ['inject-var', 'folder', 'preview'];
     // Pre-compute pinned set once for this entire render pass — avoids one
     // getSettings() + new Set() call per entry (O(n) → O(1) per member).
-    const pinnedSet = PinnedManager.getSet(pName);
+    const pinnedSet = panel._sharedGroups ? null : PinnedManager.getSet(pName);
 
     const matches = p => !hidden.has(p.identifier) && (!query || matchPrompt(p, searchQuery, searchScopeName, searchScopeContent));
     const standaloneActions = cachedActions.filter(action => action !== "pin");
@@ -1581,7 +1586,7 @@ function renderEntries(panel, preset, modal) {
         }
         const members = row.members.filter(matches);
         _groupMemberMap.set(row.group.id, members);
-        if (!query || members.length) html += groupSectionHTML(row.group, members, cachedActions, pName, pinnedSet);
+        if (!query || members.length) html += groupSectionHTML(row.group, members, cachedActions, pName, pinnedSet, panel._sharedGroups);
     }
 
     if (!html.trim()) {
@@ -1800,7 +1805,8 @@ function showEntryContextMenu(panel, entry, prompt) {
     $(`#${modalId}`).remove();
 
     const name = prompt ? (prompt.name || prompt.identifier) : '条目';
-    const isPinned = PinnedManager.isPinned(_currentPreset.name, prompt.identifier);
+    const canPin = !panel._sharedGroups;
+    const isPinned = canPin && PinnedManager.isPinned(_currentPreset.name, prompt.identifier);
     const menuHtml = `
         <div id="${modalId}" class="zero-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: transparent; pointer-events: auto; z-index: 20050; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
             <div class="zero-modal-card" style="background: var(--zero-bg-color, var(--SmartThemeBlurTintColor-Original, #1e1e28)); color: var(--zero-text-color, inherit); border: 1px solid var(--zero-border-color, var(--SmartThemeBorderColor, #444)); border-radius: 12px; width: 100%; max-width: 300px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.65); display: flex; flex-direction: column; gap: 8px; pointer-events: auto;">
@@ -1808,10 +1814,10 @@ function showEntryContextMenu(panel, entry, prompt) {
                     ${esc(name)}
                 </div>
                 
-                <div class="zero-ctx-item interactable" data-act="pin" style="padding: 10px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04);">
+                ${canPin ? `<div class="zero-ctx-item interactable" data-act="pin" style="padding: 10px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04);">
                     <i class="fa-solid fa-thumbtack" style="color: var(--SmartThemeQuoteColor); width: 16px;"></i>
                     <span>${isPinned ? '取消组内置顶' : '组内置顶'}</span>
-                </div>
+                </div>` : ''}
 
                 <div class="zero-ctx-item interactable" data-act="clone" style="padding: 10px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04);">
                     <i class="fa-solid fa-clone" style="color: var(--SmartThemeQuoteColor); width: 16px;"></i>
