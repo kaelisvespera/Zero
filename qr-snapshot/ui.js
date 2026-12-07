@@ -277,6 +277,14 @@ function nativeEntryOrderKey() {
     return Array.isArray(order) ? JSON.stringify(order.map(item => item?.identifier)) : null;
 }
 
+function sharedEntrySignature(groups) {
+    return JSON.stringify(groups.map(({ id, name, ids, col, enabled }) => [id, name, ids, col, enabled]));
+}
+
+function entryOrderKey(preset) {
+    return JSON.stringify(preset.prompts.map(prompt => prompt.identifier));
+}
+
 let snapshotFrame = 0;
 export function markSnapshotDirty() {
     _isSnapshotDirty = true;
@@ -294,7 +302,7 @@ export function markSnapshotDirty() {
                 const panel = _currentPanels.entries;
                 const orderChanged = nativeEntryOrderKey() !== panel._nativeEntryOrderKey;
                 const shared = GroupManager.hasShared(_currentPreset.name);
-                const signature = shared ? JSON.stringify(GroupManager.get(_currentPreset.name).map(({ id, name, ids, col }) => [id, name, ids, col])) : null;
+                const signature = shared ? sharedEntrySignature(GroupManager.get(_currentPreset.name)) : null;
                 if (orderChanged || signature !== panel._sharedGroupsSignature) {
                     const fresh = orderChanged ? PresetManager.loadSync() : _currentPreset;
                     if (fresh?.name === _currentPreset.name) renderEntries(panel, fresh, modal);
@@ -672,6 +680,8 @@ export async function openUI() {
     // ── STEP 2: Async Data Populating & Dirty Checking in requestAnimationFrame ──
     requestAnimationFrame(async () => {
         try {
+            if (!PresetManager.getPromptManager()) await getOpenai();
+            if (!_isOpen || _lastToggleTime !== now) return;
             PresetManager.invalidate();
             let preset = PresetManager.loadSync();
             let listInfo = PresetManager.listNamesSync();
@@ -697,6 +707,20 @@ export async function openUI() {
                 _lastRenderedPresetName = preset.name;
             } else {
                 syncModalDynamicState(mo, listInfo);
+                const entries = _currentPanels?.entries;
+                if (entries?._rendered) {
+                    const shared = GroupManager.hasShared(activePresetName);
+                    const signature = shared ? sharedEntrySignature(GroupManager.get(activePresetName)) : null;
+                    if (entryOrderKey(preset) !== entries._entryOrderKey || signature !== entries._sharedGroupsSignature) {
+                        entries._dirty = true;
+                        if (entries.classList.contains("active")) {
+                            const content = mo.querySelector(".zero-content");
+                            const scrollTop = content?.scrollTop;
+                            renderTab("entries", entries, preset, mo);
+                            if (content) content.scrollTop = scrollTop;
+                        }
+                    }
+                }
             }
 
             detectPresetRenames().catch(e => console.warn('[Zero] detectPresetRenames background check:', e));
@@ -1549,7 +1573,8 @@ function renderEntries(panel, preset, modal) {
     const pName = preset.name;
     const groups = GroupManager.get(pName);
     panel._sharedGroups = GroupManager.hasShared(pName);
-    panel._sharedGroupsSignature = panel._sharedGroups ? JSON.stringify(groups.map(({ id, name, ids, col }) => [id, name, ids, col])) : null;
+    panel._sharedGroupsSignature = panel._sharedGroups ? sharedEntrySignature(groups) : null;
+    panel._entryOrderKey = entryOrderKey(preset);
     panel._nativeEntryOrderKey = nativeEntryOrderKey();
     const hidden = HiddenManager.get(pName);
 

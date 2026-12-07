@@ -150,9 +150,9 @@ async function run(browser, mobile) {
         const notes=manager.locator(".zero-update-notes");
         await notes.locator("summary").scrollIntoViewIfNeeded();
         assert.equal(await notes.getAttribute("open"),null);
-        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.7");
+        assert.equal(await notes.locator(".zero-update-notes-badge").textContent(),"v1.0.8");
         await notes.locator("summary").press("Enter");
-        await notes.getByText("上一版 · v1.0.6",{exact:true}).waitFor({state:"visible"});
+        await notes.getByText("上一版 · v1.0.7",{exact:true}).waitFor({state:"visible"});
         assert.equal(await notes.locator("section").count(),2);
         await manager.locator("#zero-settings-ui-toggle").click();
         await manager.locator("#zero-settings-theme-toggle").click();
@@ -381,6 +381,38 @@ async function run(browser, mobile) {
         },prefix);
         await page.waitForFunction(()=>document.querySelector("#zero-modal .zero-panel.active .zero-toolbar + div")?.firstElementChild?.dataset.id==="last");
         assert.deepEqual(await readRows(),["last","first","b","middle","a"]);
+        // Reopening through the actual QR button must resample the active prompt layout.
+        await page.waitForTimeout(450);
+        await page.evaluate(()=>{
+            const {eventSource,event_types}=SillyTavern.getContext();
+            const emit=eventSource.emit;
+            window.resumeFixtureSettingsEvents=()=>{ eventSource.emit=emit; };
+            eventSource.emit=function(type,...args){
+                if (type===event_types.SETTINGS_UPDATED) return Promise.resolve();
+                return emit.call(this,type,...args);
+            };
+        });
+        await button.evaluate(el=>el.click());
+        await page.locator("#zero-modal").waitFor({state:"hidden"});
+        await page.waitForTimeout(250);
+        await button.evaluate(el=>el.click());
+        await entries.locator(".zero-entry[data-id=last]").waitFor({state:"visible"});
+        await page.waitForTimeout(250);
+        await button.evaluate(el=>el.click());
+        await page.locator("#zero-modal").waitFor({state:"hidden"});
+        await page.waitForTimeout(250);
+        await page.evaluate(async prefix=>{
+            const {PresetManager}=await import(prefix+"qr-snapshot/state.js");
+            const pm=PresetManager.getPromptManager();
+            const [first,...rest]=pm.getPromptOrderForCharacter(pm.activeCharacter);
+            pm.removePromptOrderForCharacter(pm.activeCharacter);
+            pm.addPromptOrderForCharacter(pm.activeCharacter,[...rest,first]);
+        },prefix);
+        await button.evaluate(el=>el.click());
+        await entries.locator(".zero-entry[data-id=first]").waitFor({state:"visible"});
+        await page.waitForFunction(()=>document.querySelector("#zero-modal .zero-panel.active .zero-toolbar + div")?.firstElementChild?.dataset.id==="first",undefined,{timeout:2500});
+        assert.deepEqual(await readRows(),["first","b","middle","a","last"]);
+        await page.evaluate(()=>window.resumeFixtureSettingsEvents());
         await page.locator('#zero-modal .zero-tab[data-tab="snapshots"]').click();
         await page.addStyleTag({content:'input[type="text"].zero-input { width:100vw!important; min-width: 480px!important; }'});
         await page.locator('#zero-modal [title="新建快照"]').click();

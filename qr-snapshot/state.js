@@ -1045,16 +1045,20 @@ export const GroupManager = {
         if (!presetName) return null;
         try {
             const ctx = SillyTavern.getContext();
-            const saved = ctx.getPresetManager?.('openai')?.getCompletionPresetByName?.(presetName);
+            const presetManager = ctx.getPresetManager?.('openai');
+            const saved = presetManager?.getCompletionPresetByName?.(presetName);
             const live = this._getOpenaiSettings();
             const isActive = live?.preset_settings_openai === presetName;
             const livePayload = isActive ? readGroupPayload(live) : null;
             const payload = livePayload ?? readGroupPayload(saved);
             if (!payload) return null;
             if (metadataOnly) return { payload };
-            const manager = livePayload ? PresetManager.getPromptManager() : null;
-            const order = manager?.getPromptOrderForCharacter?.(manager.activeCharacter) ?? presetOrderIds(saved);
-            return { payload, order, prompts: livePayload ? (live.prompts ?? saved?.prompts) : saved?.prompts };
+            const selected = isActive || (!live?.preset_settings_openai && presetManager?.getSelectedPresetName?.() === presetName);
+            const manager = selected ? PresetManager.getPromptManager() : null;
+            const currentOrder = manager?.getPromptOrderForCharacter?.(manager.activeCharacter);
+            const order = currentOrder?.length ? currentOrder : presetOrderIds(saved);
+            const prompts = currentOrder?.length ? manager?.serviceSettings?.prompts : null;
+            return { payload, order, prompts: prompts ?? (livePayload ? live.prompts : null) ?? saved?.prompts };
         } catch (error) {
             console.warn('[Zero] Could not read shared groups:', error);
             return null;
