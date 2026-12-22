@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.16";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -499,7 +499,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.15").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.16").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
@@ -1065,7 +1065,11 @@ export const GroupManager = {
                     rawEntries = entryGrouping.groups || entryGrouping.entries || entryGrouping.entryGroups || entryGrouping.items || [];
                 }
                 if (Array.isArray(rawEntries) && rawEntries.length > 0) {
-                    const allPromptIds = Array.isArray(preset?.prompts) ? preset.prompts.map(p => p.identifier) : [];
+                    const manager = pm.getSelectedPresetName?.() === presetName ? PresetManager.getPromptManager() : null;
+                    const live = manager?.getPromptOrderForCharacter?.(manager.activeCharacter);
+                    const slots = live?.length ? live : presetOrderIds(preset) ?? preset.prompts ?? [];
+                    const allPromptIds = slots.map(row => row?.identifier ?? row);
+                    const known = new Set(allPromptIds);
                     const groups = [];
                     const s = getSettings();
                     const zeroGroups = (s.groups && s.groups[presetName]) || [];
@@ -1084,7 +1088,7 @@ export const GroupManager = {
                         const name = String(entry.name || __xT("AnUllQJcyWLFg2"));
                         let memberIds = [];
                         if (Array.isArray(entry.memberIdentifiers)) {
-                            memberIds = entry.memberIdentifiers.filter(id => allPromptIds.includes(id));
+                            memberIds = entry.memberIdentifiers.filter(id => known.has(id));
                         }
                         else if (entry.startIdentifier && entry.endIdentifier) {
                             const sIdx = allPromptIds.indexOf(entry.startIdentifier);
@@ -1127,7 +1131,7 @@ export const GroupManager = {
             return groups[presetName];
         return this._isBaibaiMode() ? this._getBaibaiGroups(presetName) : [];
     },
-    _save(presetName, groups) {
+    _save(presetName, groups, collapseOnly = false) {
         const bridge = this.sharedEditor(presetName);
         if (bridge)
             return bridge.write(presetName, serializeGroups(groups, this._readSharedPreset(presetName, true)?.payload));
@@ -1138,7 +1142,7 @@ export const GroupManager = {
             s.groups = {};
         Object.defineProperty(s.groups, presetName, { value: groups, enumerable: true, configurable: true, writable: true });
         saveSettings();
-        window.dispatchEvent(new Event('zero-local-groups-changed'));
+        window.dispatchEvent(new CustomEvent('zero-local-groups-changed', { detail: { collapseOnly } }));
         return true;
     },
     create(presetName, name, prompts = [], identifiers = []) {
@@ -1206,18 +1210,29 @@ export const GroupManager = {
         this._save(presetName, groups);
     },
     setCollapse(presetName, gid, collapsed) {
+        this.setCollapses(presetName, new Set([String(gid)]), collapsed);
+    },
+    setCollapses(presetName, ids, collapsed) {
+        if (!ids.size)
+            return;
         if (this.hasShared(presetName)) {
             if (!sharedCollapse.has(presetName))
                 sharedCollapse.set(presetName, new Map());
-            sharedCollapse.get(presetName).set(gid, Boolean(collapsed));
+            const state = sharedCollapse.get(presetName);
+            for (const id of ids)
+                state.set(id, Boolean(collapsed));
             return;
         }
         const groups = this.get(presetName);
-        const g = groups.find(x => x.id === gid);
-        if (g && g.col !== collapsed) {
-            g.col = collapsed;
-            this._save(presetName, groups);
+        let changed = false;
+        for (const group of groups) {
+            if (!ids.has(String(group.id)) || group.col === collapsed)
+                continue;
+            group.col = collapsed;
+            changed = true;
         }
+        if (changed)
+            this._save(presetName, groups, true);
     },
     setSingle(presetName, gid, isSingle) {
         if (this.hasShared(presetName) || this.sharedEditor(presetName))

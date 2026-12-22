@@ -1,11 +1,11 @@
-import { T as __xT, R as __xR } from "./textTable.js?v=1.1.15";
-import { watchBaselines } from "./preset-manager/baseline.js?v=1.1.15";
-import { installNativePresetFolders } from "./preset-manager/native-preset-folders.js?v=1.1.15";
-import { FOLDERS_CHANGED, bindPresetFolderLifecycle } from "./preset-manager/preset-folders.js?v=1.1.15";
-import { openUI, toggleUI, initSnapshotUI, markSnapshotDirty, flushToggles } from "./qr-snapshot/ui.js?v=1.1.15";
-import { preloadOpenai, PresetManager, UiStateManager, StreamManager } from "./qr-snapshot/state.js?v=1.1.15";
-import { init as initPresetManager, injectExtensionButton, invalidatePresetViews } from "./preset-manager/main.js?v=1.1.15";
-import { ThemeManager, applyScrollbarVisibility } from "./preset-manager/theme.js?v=1.1.15";
+import { T as __xT, R as __xR } from "./textTable.js?v=1.1.16";
+import { watchBaselines } from "./preset-manager/baseline.js?v=1.1.16";
+import { installNativePresetFolders } from "./preset-manager/native-preset-folders.js?v=1.1.16";
+import { FOLDERS_CHANGED, bindPresetFolderLifecycle } from "./preset-manager/preset-folders.js?v=1.1.16";
+import { openUI, toggleUI, initSnapshotUI, markSnapshotDirty, flushToggles } from "./qr-snapshot/ui.js?v=1.1.16";
+import { preloadOpenai, PresetManager, UiStateManager, StreamManager } from "./qr-snapshot/state.js?v=1.1.16";
+import { init as initPresetManager, injectExtensionButton, invalidatePresetViews } from "./preset-manager/main.js?v=1.1.16";
+import { ThemeManager, applyScrollbarVisibility } from "./preset-manager/theme.js?v=1.1.16";
 const MODULE_NAME = 'zero';
 const BTN_ID = 'zero-preset-btn';
 const ctx = SillyTavern.getContext();
@@ -300,7 +300,7 @@ export async function registerZeroSlashCommands() {
             aliases: ['zero-presets', 'zeropreset', 'zero-preset-manager'],
             helpString: __xT("07XXTC8ACYCU6JcI5ObY7_O35Vdg4MIM9ZELTK"),
             callback: async () => {
-                const { showPanel } = await import("./preset-manager/main.js?v=1.1.15");
+                const { showPanel } = await import("./preset-manager/main.js?v=1.1.16");
                 showPanel();
                 return '';
             },
@@ -321,7 +321,7 @@ export async function registerZeroSlashCommands() {
             aliases: ['zerostream', 'zero-streaming'],
             helpString: __xT("4N4-RBq2hhpm4GzpL9Hk21EI8hSvPKVca4eiugtSbJasOHDW94izz24j9Bs_f51kWQgnk4hqTs4w-LwSrnCf6Rk3l22caCel"),
             callback: async (args) => {
-                const { StreamManager } = await import("./qr-snapshot/state.js?v=1.1.15");
+                const { StreamManager } = await import("./qr-snapshot/state.js?v=1.1.16");
                 const rawArg = typeof args === 'string' ? args : (args?.unnamed || '');
                 const arg = String(rawArg).trim().toLowerCase();
                 let target = undefined;

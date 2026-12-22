@@ -1,11 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.15";
-import { icon } from "./workbench.js?v=1.1.15";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.15";
-import { readView } from "./migration.js?v=1.1.15";
-import { insertPrompts } from "./stitch-data.js?v=1.1.15";
-import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.15";
-import { overlayParent } from "./layers.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.16";
+import { groupComparison } from "./result-groups.js?v=1.1.16";
+import { icon } from "./workbench.js?v=1.1.16";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.16";
+import { readView } from "./migration.js?v=1.1.16";
+import { insertPrompts } from "./stitch-data.js?v=1.1.16";
+import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.16";
+import { overlayParent } from "./layers.js?v=1.1.16";
 const h = x => escapeHtml(String(x ?? ''));
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const busy = new Set();
@@ -317,6 +318,7 @@ export function attachDiff(list, items, a, b, refresh) {
     tab.summaryItems = (left, right) => a === left && b === right && rows[0]?.isConnected ? items : null;
     const checked = new Set();
     const mount = observeDiffRows(list, items, checked);
+    const updateGroupCounts = groupComparison(nav, [list], items, a, b);
     const selected = () => items.filter((_, i) => checked.has(i));
     let visible = [];
     const count = () => bar.querySelector('small').textContent = `${__xT("iKQYfklT")}${visible.length} / ${items.length}${__xT("-0w7OhKsMc-T7gFHTQwuhK")}${checked.size}${__xT("Wi0UJ2")}`;
@@ -339,6 +341,7 @@ export function attachDiff(list, items, a, b, refresh) {
                 row.hidden = hidden;
         }
         visible = rows.filter(r => !r.hidden);
+        updateGroupCounts();
         if (mount)
             visible.slice(0, 7).forEach(mount);
         list.querySelector('.zd-empty').hidden = !!visible.length;

@@ -1,13 +1,14 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.15";
-import { overlayParent } from "./layers.js?v=1.1.15";
-import { touchLayout } from "./touch-picker.js?v=1.1.15";
-import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.15";
-import { rowBlocks } from "./row-blocks.js?v=1.1.15";
-import { openQuickEditor } from "./editor.js?v=1.1.15";
-import { prepareDiff, attachDiff, renderDiffRows } from "./pc-work.js?v=1.1.15";
-import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.15";
-import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.16";
+import { overlayParent } from "./layers.js?v=1.1.16";
+import { touchLayout } from "./touch-picker.js?v=1.1.16";
+import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.16";
+import { rowBlocks } from "./row-blocks.js?v=1.1.16";
+import { openQuickEditor } from "./editor.js?v=1.1.16";
+import { groupComparison } from "./result-groups.js?v=1.1.16";
+import { prepareDiff, attachDiff, renderDiffRows } from "./pc-work.js?v=1.1.16";
+import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.16";
+import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.16";
 let isRestoringContrastScroll = false;
 export function initScroll() {
     const saveScrollDebounced = debounce((scrollTop) => {
@@ -404,7 +405,7 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
     else {
         const subNavHtml = `
         <div class="zero-sub-tabs" style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
-            ${desktop ? __xT("Havm1sSryYuBVrC0OZa92sYlnAgMO6Pecosq8LIQPFoI2sDHk_i3If6ZzvbnXuNn3KdyO7u43kNZJh7HUcTzWQhFeKxIJqYq-dKUVgSEuMws8WfLCpIib0NESK_fdd7hgCyezHOoZTh") + allItems.length + ')</div>' : ''}${__xT("_s5BdNUmK88Xs0UxNWUKzySPH_sGrDP2WqrvheRQD-QwOweJABI44L-rwmX2Geyv4LV4eMA1_Wvbh97hixWAwlshrKI2_ZxPgpEzuA4Yznw89pMTBqX2Gvkofov0sBUgMRnpqXvq6_CFYlR84N408Cl6mSG5BueADzHgklwp6DbGdN1uMPiCBAXqMT1-xZETuAFN8CB3JXbU7zwEa2vwQ3TU5w-KC7kSwEkDZ1r9nYxtPoey2530XSqUbvksW733kvzNymaWC2sIKA4N2aFAWnxBS5wJdlHf2WWnF2nvzI9kRjaTNLimt7KDHl6IUxrrAZkngkCgQyYalU7YJWSdzWu-pJx2Ak7u96nUSRCSHebXyX947nPwl97beWJf5Wsrw7YtGI9SCADIaxBZa28yN0WpKQJ5vwTCbcoswO6cB6Fqdg7Mfim3LSmuZGtWxAz4cR8IfC50Tk40A2OE4jmY2GV5a7Fg6bM3DkfDm7nHeCXudnWY6I3jifUoOMPwQI1clYK")}${matched.length}${__xT("yg9QTAXoJDvGcDrdt2ohut46SxYShpBNzKBrCoiBKmUeqhxPVHWGg8SzWgOITV-0iRu29pUVYRRChUVvhDM5otEKbQAsb5oYGtp5itcnK_iANxa5cwOiyvwn0u7k3ILo8CabRtmkxkRHo_0h3dq0wfOnzOCZQYb-tIBzCr7IojvOFx9knNlL3J_7dstnP9aIglPCoyup6Fx0sTwWb590fxK2_wDu1xVu-6LlsvkMpPeYVBe1Kdp1ZrskzkaGdniH8cmEhMFoL7Puihz4Lh7ozG3GNo8bq5Jh0_ixK0iid7XQEIBNxA9SMM3eGXBNeVvHTyp_RdBQ5sFhySJ4yzl8RDgGI9fCmXb5gjB4V6YYnUsXhD4ewywgpyfxe3Dywx4T0FVWfRA9ifSsU2DqKS8gnrWMbxMMpGx5uq8HjsD-HHHunxZmHMC9tbH91SlK887MA1JtSWl6Y3ealvL4TWoYfpv9WKXQ7OBm7O4xbO4AIZS9EmI9M3sTj7lNdsfRM8Lc")}${manualMatched.length}${__xT("yg9QTAXoJDvGcDrdt2ohut46SxYShpBNzKBrCoiBKmUeqhxPVHWGg8SzWgOITV-0iRu29pUVYRRChUVvhDM5otEKbQAsb5oYGtp5itcnK_iANxa5cwOiyvwn0u7k3ILo8CabRtmkxkRHo_0h3dq0wfVnGQCUQY3-EIw8CrCINWvFFxnkqulR38p7v8-JP9MIe6P6oR8pQNxgsTQWyUEHfxz234Ck1PXuhTLCsYkMtPyVVwJ1_Pp9ZBskokFzd8mHCcmYhMyoL7PJihZ4dbiMzo1Giynyq5Yh2SiGKhJiLoXzEczN83E9MU1e6gBfe1NHgopARdBQs5F1yg64b0NCRCSGqYfNm3z5tjB3V6mYcssxhUfeLoBypyXxgbDWw4PTpuWOfTB9GwS-UgLq_k82ndbM-BUzpo356C80jmY-1P1nn4hmWMDmtbP9r_lJ8qUMQZJpSWi6r3evl5n4gxG9fhN9V0Xu70zmNg4nbpHAJcSTE02pJgEtBlO83nIRM8Lc")}${onlyA.length}${__xT("yg9QTAXoJDvGcDrdt2ohut46SxYShpBNzKBrCoiBKmUeqhxPVHWGg8SzWgOITV-0iRu29pUVYRRChUVvhDM5otEKbQAsb5oYGtp5itcnK_iANxa5cwOiyvwn0u7k3ILo8CabRtmkxkRHo_0h3dq0wfVnGQCUQY3-EHw8CrCINWvFFxnkqulR38p7v8-JP9MIe6P6oR8pQNxgsTQWyUEHfxz234Ck1PXuhTLCsYkMtPyVVwJ1_Pp9ZBskokFzd8mHCcmYhMyoL7PJihZ4dbiMzo1Giynyq5Yh2SiGKhJiLoXzEczN83E9MU1e6gBfe1NHgopARdBQs5F1yg64b0NCRCSGqYfNm3z5tjB3V6mYcssxhUfeLoBypyXxgbDWw4PTpuWOfTB9GwS-UgLq_k82ndbM-BUzpo356C80jmY-1P1nn4hmWMDmtbP9r_lJ8qUMQZJpSWi6r3evl5n4gxG9fhN9V0Xu70zmNg4nbpHAJcSTE02pJgEOBlO83nIRM8Lc")}${onlyB.length})</div>
+            ${desktop ? __xT("Havm1sSryYuBVrC0OZa92sYlnAgMO6Pecosq8LIQPFoI2sDHk_i3If6ZzvbnXuNn3KdyO7u43kNZJh7HUcTzWQhFeKxIJqYq-dKUVgSEuMws8WfLCpIib0NESK_fdd7hgCyezHOoZTh") + allItems.length + ')</div>' : ''}${__xT("IApMiEKUuYWU7exTPShfbXhPIgsuSs8KuY3-TRz93bMHBBDuFBtuLteIKKGkE2fiKW64PIzBmnr4P9zvg8RMbvpJ1929nn5Ya-trRBrlOXxXBWXgoEfRveSjtnniGgwP-ZVRKBhfOitfzDMbPTlAnKbGTdj27fyC8M_oBvyZq5WZmczEh7g749ASPPfcF7Vc8nGIAr3swCvlxlkfW0JuqQR4abXo3WEDL2kQEiyepa1tTerNyfSUcSBSracdWusiflTAUTrzaESofhhdgti4hc5QOVNNBVz1nac0kT1iubkfgBGnDE5mYX5nKnC9XfFAq41HnDONb8yxRL3Q2at4sTcvRM_MW8xIq0GVku9a2TXIgUzHBHmWjzJjV-Xb7OQTkl320H74O0hHubNJM0cN0muYRfED8ZOCViHBAjyOa7-hodfqZq1eNAcQZEK_lnG3lOsa_RwE5sCwPAcd77xI3ugdaXkclDS9pqAW2w7h_WoO7WWp-UdaJjzUOhSwK3HT9FqiCjwuXFwS5qKM")}${matched.length}${__xT("5QVHBPV_R6KjMBDB9eNA54clzbWoKBdDfGSZ2f9Vhb_WpAXqfVMvLrHd8wBSe4AG6MENfnoXE4NRzvlFCZvCJ6fIP42FK844HSdYlcwev7x-mefDDTNxSSepI_MN2F7qcghFOn2tDnOvYWg7LrKLIn9-Rkj76Ca85lwbixtjY8jzy0UYLzGLm-EhLSDAwHattms976vRSNiTK_EX-Oq1gZ4lFG9S4VraY9XZuOWVI-MVat5H1Mh1J0UQFqbaBv4k8ijgEVXbpI6Ewn3tIArbfEqCxQvYXuHiYayUCp8KJxjhmfJYTRN3VIUJIbLrFHbEX8XcdPLcMc88YwpW8txOopJDyR-XMmlWHmkXWSb_QIGCDJLZo-N6CdF9Ddt2-ICtwbPUiALDNkDyJtTTJSfz8gtngxbOJ8LwzZlzEe43o-0F47wYYWXkftWZxTsrJMJWYUPbL2uccBEH-ghNKFMYpPwMCUEQjdobJ9SFxXVYA6JZzxNigdIRRPcwkWA0yekD7m7k1XyVtZ8aTQaichKA7g3uBpJnQxz3")}${manualMatched.length}${__xT("5QVHBPV_R6KjMBDB9eNA54clzbWoKBdDfGSZ2f9Vhb_WpAXqfVMvLrHd8wBSe4AG6MENfnoXE4NRzvlFCZvCJ6fIP42FK844HSdYlcwev7x-mefDDTNxSSepI_MN2F7qcghFOn2tDnOvYWg7LrKLIn9-Rkj76Ca85lwbixtjY5jny0NYrzGnmaohLkClwHYtOLs5768R-NiWKXvXOXqpgPdlRe9m4WBawDX6upcVc-MsaFyHvmhyJ0vQtqbYBLXkj-jFEVIbSI6twJxtJhdhf98C4XvYXufiv6ylC0EKIWjymIiYSRllVctJZALSFH2El5K_dxlc4r8PYBfW4oxYohnDyRtKMmaWdnkqW2h_kPG6DJMZ3elJCdo9CHt5-Ist1bPAizeDlSDwJ-nTnpfl8SNnTBS-J8Dw6clNEeP36GOw4l_YLjXzftcZMTsvJDLWdsP0LbNc8B9s-2xNzuMHpPpMC8EPjrFb49Srx3VYGaJCzxqiTIIaRZKwlBAwyypDrJYNBzhVbkdKeXaichKA7g3uBpJnQxz3")}${onlyA.length}${__xT("5QVHBPV_R6KjMBDB9eNA54clzbWoKBdDfGSZ2f9Vhb_WpAXqfVMvLrHd8wBSe4AG6MENfnoXE4NRzvlFCZvCJ6fIP42FK844HSdYlcwev7x-mefDDTNxSSepI_MN2F7qcghFOn2tDnOvYWg7LrKLIn9-Rkj76Ca85lwbixtjY5jny0NYrzGcmaohLkClwHYtOLs5768R-NiWKXvXOXqpgPdlRe9m4WBawDX6upcVc-MsaFyHvmhyJ0vQtqbYBLXkj-jFEVIbSI6twJxtJhdhf98C4XvYXufiv6ylC0EKIWjymIiYSRllVctJZALSFH2El5K_dxlc4r8PYBfW4oxYohnDyRtKMmaWdnkqW2h_kPG6DJMZ3elJCdo9CHt5-Ist1bPAizeDlSDwJ-nTnpfl8SNnTBS-J8Dw6clNEeP36GOw4l_YLjXzftcZMTsvJDLWdsP0LbNc8B9s-2xNzuMHpPpMC8EPjrFb49Srx3VYGaJCzxqiTIIaRZKwlBAwyypDrJYNBzWVbkdKeXaichKA7g3uBpJnQxz3")}${onlyB.length}</small></div>
         </div>
         <div id="sub-content-matched" class="zero-sub-content"></div>
         <div id="sub-content-manual" class="zero-sub-content" style="display: none;"></div>
@@ -546,6 +547,7 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
         restoreScroll();
         return;
     }
+    groupComparison($list[0].querySelector('.zero-sub-tabs'), Array.from($list[0].querySelectorAll('.zero-sub-content')), allItems, presetA, presetB);
     $('.zero-sub-tab').on('click', function () {
         const sub = $(this).data('sub');
         localStorage.setItem(desktop ? 'zero_pc_contrast_filter' : 'zero_last_sub_tab', sub);
@@ -788,7 +790,7 @@ export async function showComparisonDetail(index, allItems) {
             }
             catch { }
         };
-        import("./window.js?v=1.1.15").then(m => {
+        import("./window.js?v=1.1.16").then(m => {
             if (overlay.isConnected)
                 m.WindowManager.makeOverlayDraggable(overlay, overlay.querySelector('#comparison-overlay-header'), savePosition);
         });
@@ -1089,7 +1091,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showInjectVariableModal } = await import("./utils.js?v=1.1.15");
+        const { showInjectVariableModal } = await import("./utils.js?v=1.1.16");
         await showInjectVariableModal(prompt, targetPreset, () => {
             renderDetailContent();
             if (typeof performAutoMatch === 'function')
@@ -1105,7 +1107,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showBindRegexModal } = await import("./utils.js?v=1.1.15");
+        const { showBindRegexModal } = await import("./utils.js?v=1.1.16");
         await showBindRegexModal(prompt, targetPreset, () => {
             renderDetailContent();
             if (typeof performAutoMatch === 'function')
@@ -1121,7 +1123,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const originPreset = isA ? nameA : nameB;
-        const { showCollectModal } = await import("./utils.js?v=1.1.15");
+        const { showCollectModal } = await import("./utils.js?v=1.1.16");
         await showCollectModal(prompt, originPreset);
     });
     $('#comparison-overlay').on('click', '.zero-overwrite-btn', async function () {
@@ -1152,10 +1154,10 @@ export async function showComparisonDetail(index, allItems) {
         tgtPrompt.forbid_overrides = srcPrompt.forbid_overrides;
         tgtPrompt.bound_regex_ids = Array.isArray(srcPrompt.bound_regex_ids) ? [...srcPrompt.bound_regex_ids] : [];
         try {
-            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.15");
+            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.16");
             const autoMigrate = UiStateManager.get().autoMigrateBoundRegex !== false;
             if (autoMigrate && Array.isArray(srcPrompt.bound_regex_ids) && srcPrompt.bound_regex_ids.length > 0) {
-                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.15");
+                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.16");
                 const migratedCount = migrateBoundRegexes(srcPresetObj, tgtPresetObj, srcPrompt.bound_regex_ids);
                 if (migratedCount > 0) {
                     console.log(`[Zero] Auto-migrated ${migratedCount} bound regexes to ${tgtPreset}`);

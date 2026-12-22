@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.15";
-import { lowerPanel, raisePanel } from "./layers.js?v=1.1.15";
-import { FloatingBall } from "./floating-ball.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.16";
+import { lowerPanel, raisePanel } from "./layers.js?v=1.1.16";
+import { FloatingBall } from "./floating-ball.js?v=1.1.16";
 function trackWindow(element, down, rect, right, bottom, save) {
     const { pointerId, clientX, clientY } = down;
     const style = element.style;

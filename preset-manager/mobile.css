@@ -1,5 +1,13 @@
 .zm-work,.zm-nav{display:none}
 
+.zm-mobile #zero-tab-stitch .zero-row-block {display:contents}
+@supports (content-visibility:auto) and selector(:has(*)) {
+    .zm-mobile #zero-tab-stitch .zero-row-block {
+        display:flex;flex-direction:column;gap:inherit;flex:none;content-visibility:auto
+    }
+    .zm-mobile #zero-tab-stitch .zero-row-block:has(#zero-stitch-actions) {content-visibility:visible}
+}
+
 .zm-title,.zm-back {display:none}
 #zero-layer-root .zm-mobile {flex-direction:column!important;--zm-edge:var(--SmartThemeBorderColor,#8885);--zm-accent:var(--SmartThemeQuoteColor,#54baa4);--zm-tint:color-mix(in srgb,var(--zm-accent) 14%,transparent)}
 #zero-layer-root .zm-mobile .zero-tabs-nav {display:contents!important}
@@ -40,6 +48,11 @@
 .zm-row span {color:var(--zm-accent);font-size:10px}
 .zm-options {position:relative}
 .zm-options:has(#zero-stitch-actions) {z-index:4}
+
+.zm-folder>.zm-rows:not(:has(#zero-stitch-actions,pre)) {
+    content-visibility:auto;
+    contain-intrinsic-block-size:auto var(--zm-height);
+}
 .zm-list pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.6;padding:8px}
 #zero-layer-root .zm-work [data-do=preview] {background:var(--zm-accent);color:var(--zero-bg-color,#171717);font-weight:700}
 #zero-layer-root .zm-work button:disabled {opacity:.42}

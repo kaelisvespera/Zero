@@ -1,17 +1,33 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { popupChoices } from "./migration-picker.js?v=1.1.15";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, showBindRegexModal, syncBoundRegexOnPromptToggle, migrateBoundRegexes } from "./utils.js?v=1.1.15";
-import { overlayParent } from "./layers.js?v=1.1.15";
-import { openContextMenu } from "./context-menu.js?v=1.1.15";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.15";
-import { rowBlocks, stitchWindow } from "./row-blocks.js?v=1.1.15";
-import { enableDrag } from "./drag.js?v=1.1.15";
-import { prepareTarget, insertPrompts } from "./stitch-data.js?v=1.1.15";
-import { getOpenai, StitchOrigins, HistoryManager, UiStateManager, GroupManager, OpLogManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.15";
-import { buildGroupedLayout } from "../qr-snapshot/entry-layout.js?v=1.1.15";
-import { matchStitch, highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { popupChoices } from "./migration-picker.js?v=1.1.16";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, showBindRegexModal, syncBoundRegexOnPromptToggle, migrateBoundRegexes } from "./utils.js?v=1.1.16";
+import { overlayParent } from "./layers.js?v=1.1.16";
+import { openContextMenu } from "./context-menu.js?v=1.1.16";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.16";
+import { rowBlocks, stitchWindow } from "./row-blocks.js?v=1.1.16";
+import { enableDrag } from "./drag.js?v=1.1.16";
+import { prepareTarget, insertPrompts } from "./stitch-data.js?v=1.1.16";
+import { getOpenai, StitchOrigins, HistoryManager, UiStateManager, GroupManager, OpLogManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.16";
+import { buildGroupedLayout } from "../qr-snapshot/entry-layout.js?v=1.1.16";
+import { matchStitch, highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.16";
+let renderedOrder;
+function activeOrder() {
+    const name = SillyTavern.getContext().getPresetManager('openai')?.getSelectedPresetName?.();
+    if (!name || !['stitch-preset-source', 'stitch-preset-target'].some(id => document.getElementById(id)?.value === name))
+        return null;
+    const manager = PresetManager.getPromptManager();
+    const rows = manager?.getPromptOrderForCharacter?.(manager.activeCharacter);
+    return rows?.length ? { name, rows } : null;
+}
+export function hostOrderChanged() {
+    const current = activeOrder();
+    if (!current || !renderedOrder)
+        return Boolean(current) !== Boolean(renderedOrder);
+    return current.name !== renderedOrder.name || current.rows.length !== renderedOrder.ids.length ||
+        current.rows.some((r, i) => (r?.identifier ?? r) !== renderedOrder.ids[i]);
+}
 async function readStitchPrompts(presetName) {
-    if (PresetManager.listNamesSync().active === presetName) {
+    if (SillyTavern.getContext().getPresetManager('openai')?.getSelectedPresetName?.() === presetName) {
         const current = PresetManager.loadSync({ updateCache: false });
         if (current?.name === presetName)
             return current.prompts;
@@ -29,9 +45,9 @@ function regexNames(preset) {
     }
     return names;
 }
-function stitchRows(allPrompts, visiblePrompts, groups, searching) {
+function stitchRows(allPrompts, visiblePrompts, name, searching) {
     const indices = new Map(visiblePrompts.map((prompt, index) => [prompt, index]));
-    return buildGroupedLayout(allPrompts, groups, UiStateManager.get().ungroupedCol === true).flatMap(row => {
+    return buildGroupedLayout(allPrompts, GroupManager.get(name), UiStateManager.get().ungroupedCol === true, GroupManager.hasShared(name)).flatMap(row => {
         const members = row.members.filter(p => indices.has(p)).map(p => ({ prompt: p, index: indices.get(p) }));
         return members.length || (!searching && !row.group.virtual) ? [{ group: row.group, members }] : [];
     });
@@ -56,17 +72,18 @@ function rememberScroll(el) {
 function restorePane(el, key, filtered) {
     if (!el || !key)
         return;
+    const first = !el.dataset.zeroScrollKey;
     const sameFilter = el.dataset.zeroScrollKey === key && el.dataset.zeroFiltered === filtered;
     if (!sameFilter)
         filteredPositions.delete(el);
     el.dataset.zeroScrollKey = key;
     el.dataset.zeroFiltered = filtered || '';
-    if (!el.clientHeight)
+    const top = filtered ? (sameFilter ? filteredPositions.get(el) ?? 0 : 0)
+        : scrollPositions.get(key) ?? Number(localStorage.getItem(key) || 0);
+    if (first && !top)
         return;
-    if (!filtered)
-        el.scrollTop = scrollPositions.get(key) ?? Number(localStorage.getItem(key) || 0);
-    else
-        el.scrollTop = sameFilter ? (filteredPositions.get(el) ?? 0) : 0;
+    if (el.clientHeight)
+        el.scrollTop = top;
 }
 export function initScroll() {
     for (const el of document.querySelectorAll('#stitch-list, #stitch-peek-body')) {
@@ -107,7 +124,7 @@ function bindPreview($list, prefix, prompts, highlight) {
             if (e.target.closest('span.stitch-peek-expand-trigger')) {
                 const p = prompts[Number(row.dataset.index)], name = $('#stitch-preset-target').val();
                 if (p)
-                    import("./editor.js?v=1.1.15").then(m => m.openQuickEditor(name, p.name, p.identifier));
+                    import("./editor.js?v=1.1.16").then(m => m.openQuickEditor(name, p.name, p.identifier));
                 return;
             }
         }
@@ -252,6 +269,10 @@ function renderStitchRowHTML(pA, index, effectiveName, regexMapA, currentPresetN
 export async function renderStitchList(forceRefresh = true, refreshTarget = true) {
     document.querySelector('#zero-stitch-actions.zero-context')?.remove();
     const render = ++sourceRender;
+    if (forceRefresh) {
+        const active = activeOrder();
+        renderedOrder = active && { name: active.name, ids: active.rows.map(r => r?.identifier ?? r) };
+    }
     const mobile = document.getElementById('zero-tab-stitch')?.mobile;
     if (mobile?.active())
         return mobile.render();
@@ -323,11 +344,11 @@ export async function renderStitchList(forceRefresh = true, refreshTarget = true
         const originsA = StitchOrigins.get(effectiveName);
         const { row: renderRow, observe } = stitchWindow($list[0], promptsA, (prompt, index) => renderStitchRowHTML(prompt, index, effectiveName, regexMapA, currentPresetNames, highlightText, badgeMode, originsA[prompt.identifier]), escapeHtml);
         if (isGroupDisplay) {
-            const rows = stitchRows(_cachedStitchPrompts, promptsA, GroupManager.get(effectiveName), queryLower);
+            const rows = stitchRows(_cachedStitchPrompts, promptsA, effectiveName, queryLower);
             const groupSections = [];
             for (const row of rows) {
                 const { group: g, members: groupMembers } = row;
-                const rowsHtml = rowBlocks(groupMembers.map(m => renderRow(m.prompt, m.index)), 46);
+                const rowsHtml = rowBlocks(groupMembers.map(m => renderRow(m.prompt, m.index)), 46, 34);
                 const isCollapsed = g.col === true && !queryLower;
                 groupSections.push(`
                     <div class="stitch-group" data-gid="${escapeHtml(g.id)}" data-ungrouped="${g.virtual === true}">
@@ -369,7 +390,7 @@ export async function renderStitchList(forceRefresh = true, refreshTarget = true
             $list.html(groupSections.join(''));
         }
         else {
-            $list.html(rowBlocks(promptsA.map(renderRow), 46));
+            $list.html(rowBlocks(promptsA.map(renderRow), 46, 40));
         }
         observe?.();
         $list.off('click.collapse').on('click.collapse', '.stitch-group-header', function (e) {
@@ -379,8 +400,9 @@ export async function renderStitchList(forceRefresh = true, refreshTarget = true
             const restore = anchorRow(this);
             const $body = $(this).closest('.stitch-group').children('.stitch-group-body');
             const $chevron = $(this).find('.stitch-group-chevron');
-            const isCurrentlyHidden = $body.css('display') === 'none';
+            const isCurrentlyHidden = $body[0].style.display === 'none';
             if (isCurrentlyHidden) {
+                $list[0].prepareGroup?.($body[0]);
                 $body.css('display', 'flex');
                 $chevron.css('transform', 'rotate(0deg)');
             }
@@ -606,7 +628,7 @@ export async function performMove(itemsA, presetName, position) {
         return;
     try {
         const pm = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.15")).readView(pm, presetName);
+        const view = (await import("./migration.js?v=1.1.16")).readView(pm, presetName);
         const before = structuredClone(view.draft.target), orderArray = view.draft.order;
         const idsToMove = items.map(p => p.identifier);
         const extracted = [];
@@ -638,7 +660,7 @@ export async function performMove(itemsA, presetName, position) {
                 throw Error(__xT("AMk40mDIsK8rEUSXoVr"));
             }
         }
-        await (await import("./pc-work.js?v=1.1.15")).commitView(view, before);
+        await (await import("./pc-work.js?v=1.1.16")).commitView(view, before);
         await renderStitchList();
         return true;
     }
@@ -650,7 +672,7 @@ export async function performMove(itemsA, presetName, position) {
 export async function performBatchDelete(items, presetName) {
     try {
         const manager = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.15")).readView(manager, presetName);
+        const view = (await import("./migration.js?v=1.1.16")).readView(manager, presetName);
         const preset = view.draft.target, before = structuredClone(preset);
         const idsToRemove = items.map(p => p.identifier);
         if (Array.isArray(preset.prompts)) {
@@ -697,7 +719,7 @@ export async function performBatchDelete(items, presetName) {
         if (!view.shared)
             for (const g of view.groups)
                 g.ids = g.ids.filter(id => !idsToRemove.includes(id));
-        await (await import("./pc-work.js?v=1.1.15")).commitView(view, before);
+        await (await import("./pc-work.js?v=1.1.16")).commitView(view, before);
         const origins = { ...StitchOrigins.get(presetName) };
         for (const id of idsToRemove)
             delete origins[id];
@@ -713,7 +735,7 @@ export async function performBatchDelete(items, presetName) {
 export async function performSingleClone(item, presetName) {
     try {
         const manager = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.15")).readView(manager, presetName);
+        const view = (await import("./migration.js?v=1.1.16")).readView(manager, presetName);
         const preset = view.draft.target, before = structuredClone(preset);
         const originalId = item.identifier;
         const newId = 'system_prompt_' + Date.now() + Math.floor(Math.random() * 1000);
@@ -764,7 +786,7 @@ export async function performSingleClone(item, presetName) {
             else
                 group.ids.splice(group.ids.indexOf(originalId) + 1, 0, newId);
         }
-        await (await import("./pc-work.js?v=1.1.15")).commitView(view, before, clone.name);
+        await (await import("./pc-work.js?v=1.1.16")).commitView(view, before, clone.name);
         const origins = StitchOrigins.get(presetName);
         if (origins[originalId])
             StitchOrigins.write(presetName, { ...origins, [newId]: structuredClone(origins[originalId]) });
@@ -803,7 +825,7 @@ export async function showMoveModal(items, presetName) {
             const position = $('#move-position-select').val();
             if (position?.startsWith('zero-group:') && document.querySelector('.zero-pc')) {
                 try {
-                    const { editGroup } = await import("./library.js?v=1.1.15");
+                    const { editGroup } = await import("./library.js?v=1.1.16");
                     await editGroup(presetName, 'move', position.slice(11), null, itemIds);
                     document.getElementById('pc-clear').click();
                     await renderStitchList();
@@ -896,7 +918,7 @@ export async function renderTargetBPeek() {
         return;
     }
     $drawer.css('display', 'flex');
-    if ($drawer[0].dataset.target !== nameB && $drawer.closest('.zero-pc').width() >= 850) {
+    if ($drawer[0].dataset.target !== nameB && $drawer.closest('.zero-pc')[0]?.stitchWide) {
         $drawer.addClass('expanded');
         $('#stitch-peek-toggle-icon i').removeClass('fa-chevron-up').addClass('fa-chevron-down');
     }
@@ -956,11 +978,11 @@ export async function renderTargetBPeek() {
             const isGroupDisplay = UiStateManager.get().stitchGroupByPresetGroup !== false;
             const { row: renderRow, observe } = stitchWindow($list[0], promptsB, (prompt, index) => renderPeekRowHTML(prompt, index, nameB, regexMapB, highlightText, badgeMode, tracked(prompt) ? origins[prompt.identifier]?.from || __xT("2idcjTF-") : ''), escapeHtml, true);
             if (isGroupDisplay) {
-                const rows = stitchRows(fullPromptsB, promptsB, GroupManager.get(nameB), queryLower || onlyTracked);
+                const rows = stitchRows(fullPromptsB, promptsB, nameB, queryLower || onlyTracked);
                 const peekSections = [firstInsertRow];
                 for (const row of rows) {
                     const { group: g, members: groupMembers } = row;
-                    const rowsHtml = rowBlocks(groupMembers.map(m => renderRow(m.prompt, m.index)), 46);
+                    const rowsHtml = rowBlocks(groupMembers.map(m => renderRow(m.prompt, m.index)), 46, 34);
                     const isCollapsed = g.col === true && !queryLower;
                     peekSections.push(`
                         <div class="stitch-peek-group" data-gid="${escapeHtml(g.id)}" data-ungrouped="${g.virtual === true}">
@@ -998,7 +1020,7 @@ export async function renderTargetBPeek() {
                 $list.html(peekSections.join(''));
             }
             else {
-                $list.html(firstInsertRow + rowBlocks(promptsB.map(renderRow), 46));
+                $list.html(firstInsertRow + rowBlocks(promptsB.map(renderRow), 46, 40));
             }
             observe?.();
             $list.off('click.collapse').on('click.collapse', '.stitch-peek-group-header', function (e) {
@@ -1011,8 +1033,9 @@ export async function renderTargetBPeek() {
                 const restore = anchorRow(this);
                 const $body = $(this).siblings('.stitch-peek-group-body');
                 const $chevron = $(this).find('.stitch-peek-group-chevron');
-                const isCurrentlyHidden = $body.css('display') === 'none';
+                const isCurrentlyHidden = $body[0].style.display === 'none';
                 if (isCurrentlyHidden) {
+                    $list[0].prepareGroup?.($body[0]);
                     $body.css('display', 'flex');
                     $chevron.css('transform', 'rotate(0deg)');
                 }

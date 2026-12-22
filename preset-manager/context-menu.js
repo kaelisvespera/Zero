@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
 export function openContextMenu(event, items, owner) {
     const host = owner.closest('#zero-layer-root');
     if (!host || !owner.closest('.zero-pc') || !items.length)
@@ -64,6 +64,8 @@ export function openContextMenu(event, items, owner) {
     menu.style.translate = 'min(0px, calc(100vw - ' + (left + 6) + 'px - 100%)) min(0px, calc(100dvh - ' + (top + 6) + 'px - 100%))';
     host.append(menu);
     menu.firstChild.focus({ preventScroll: true });
+    if (menu.scrollHeight <= menu.clientHeight)
+        menu.classList.add('zero-fits');
 }
 export function initContextMenus(panel) {
     const dismiss = () => document.querySelector('#zero-stitch-actions.zero-context')?.remove();

@@ -1,9 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { readView } from "./migration.js?v=1.1.15";
-import { overlayParent } from "./layers.js?v=1.1.15";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.15";
-import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.15";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.16";
+import { readView } from "./migration.js?v=1.1.16";
+import { overlayParent } from "./layers.js?v=1.1.16";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.16";
+import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.16";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.16";
 const h = s => escapeHtml(String(s ?? ''));
 const id = k => document.getElementById(k);
 const enabled = r => r.slot?.enabled ?? r.p.enabled ?? true;
@@ -72,7 +73,9 @@ export function initMobile(panel) {
             const rows = el.rows, n = rows.reduce((s, r) => s + Number(chosen.has(key(r.id))), 0);
             el.setAttribute('aria-pressed', String(n > 0 && n === rows.length));
             el.classList.toggle('partial', n > 0 && n < rows.length);
-            el.querySelector('small').textContent = (n ? n + '/' : '') + rows.length;
+            const count = el.querySelector('small'), caption = (n ? n + '/' : '') + rows.length;
+            if (count.textContent !== String(caption))
+                count.textContent = caption;
         }
         const dest = lists[1];
         const caption = dest.querySelector('.zm-status b');
@@ -105,42 +108,57 @@ export function initMobile(panel) {
         else
             group?.lastElementChild.prepend(marker);
     }
-    function draw(i) {
+    const rowTools = tool('peek', __xT("amMgM0TERECeP0")) + tool('text', __xT("blfH3ep5rv3"));
+    function rowMarkup(i, rows) {
+        return rows.map(r => `<div class="zm-line zm-row${enabled(r) ? '' : ' zm-off'}"><button data-r="${r.index}" aria-pressed="${!i && chosen.has(key(r.id))}"><span class="zm-dot"></span>${h(r.name)}</button>
+                        ${rowTools}${i ? '' : `${__xT("-yy49JKaf4xQ_PhukfEe5Aa_RwiM-WVz6znjQKdG0aoOTjOeyGBLwsHWPKo7ae1Vf3-z1DJ3wFWfZKRlCsIlVp7l7bOg44RJ5k2k_JRYrxRjLH13krNIomeJdPSZIB3S1QRfdpPRe4s_o8W7DEykCGzfJq18CZt--sYcY6f7DYtRDtpaq-v0_eULZE2TJajvJZpesjesIDlwnVH9AI25M4ni3lvPgQpcMbrwyK")}${r.index}${__xT("XePp-zQzbCjagrO7MqlKUKYAkOVhx7lWdb7iEz3ew1tIZz1z")}`}</div>`).join('');
+    }
+    function ensureRows(folder, i) {
+        const body = folder.lastElementChild;
+        if (!body.hasAttribute('data-lazy'))
+            return;
+        const rows = folder.querySelector('[data-group]').rows;
+        body.insertAdjacentHTML('beforeend', rowMarkup(i, rows));
+        body.removeAttribute('data-lazy');
+    }
+    function draw(i, top = lists[i].scrollTop) {
         const pane = panes[i], v = views[i], list = lists[i], q = pane.querySelector('input').value.trim().toLowerCase();
         if (!v) {
+            list.visibleRows = [];
             list.textContent = i ? __xT("VwYonUNa3wFyuF5NAXJxN2") : __xT("VwYonUNaOwlOuu5NAXJxN2");
             return;
         }
-        const groups = [...v.groups, { id: '', name: __xT("NKklG9u4") }], map = new Map(groups.map(g => [String(g.id), []]));
+        const groups = [...viewGroups(v), { id: '', name: __xT("NKklG9u4") }], map = new Map(groups.map(g => [String(g.id), []]));
         for (const r of v.rows) {
             if (q && !r.name.toLowerCase().includes(q) && !String(r.p.content || '').toLowerCase().includes(q) && !r.group?.name.toLowerCase().includes(q))
                 continue;
             (map.get(String(r.group?.id ?? '')) || map.get('')).push(r);
         }
-        const top = list.scrollTop;
         list.innerHTML = (i ? `<div class="zm-status"><b></b>${btn('top', __xT("iKIX8eyp"))}</div>` : '') +
             groups.map((g, k) => {
                 const rows = map.get(String(g.id));
                 if (!rows.length && (!i || q))
                     return '';
                 const open = !!q || expanded[i].has(String(g.id));
+                const mount = open || !!(i && position?.after && rows.some(r => r.id === position.after));
                 return `<div class="zm-folder" data-k="${k}"><div class="zm-line zm-head">
                     <button data-do="toggle" aria-expanded="${open}${__xT("knPGVmkH1f7OG78h3REApE2gM3PxnEBlAW7ImLot_W-21ab21uBwClZ08tFvuz")}${glyph(icons.toggle)}</button>
                     <button data-do="group" data-group="${h(g.name)}">${h(g.name)}<small>${rows.length}</small></button>
                     ${i ? btn('start', __xT("Q3JOJ0")) : ''}</div>
-                    <div ${open ? '' : 'hidden'}>${rows.map(r => `<div class="zm-line zm-row${enabled(r) ? '' : ' zm-off'}"><button data-r="${r.index}" aria-pressed="false"><span class="zm-dot"></span>${h(r.name)}</button>
-                        ${tool('peek', __xT("amMgM0TERECeP0")) + tool('text', __xT("blfH3ep5rv3"))}${i ? '' : `${__xT("-yy49JKaf4xQ_PhukfEe5Aa_RwiM-WVz6znjQKdG0aoOTjOeyGBLwsHWPKo7ae1Vf3-z1DJ3wFWfZKRlCsIlVp7l7bOg44RJ5k2k_JRYrxRjLH13krNIomeJdPSZIB3S1QRfdpPRe4s_o8W7DEykCGzfJq18CZt--sYcY6f7DYtRDtpaq-v0_eULZE2TJajvJZpesjesIDlwnVH9AI25M4ni3lvPgQpcMbrwyK")}${r.index}${__xT("XePp-zQzbCjagrO7MqlKUKYAkOVhx7lWdb7iEz3ew1tIZz1z")}`}</div>`).join('')}</div></div>`;
+                    <div class="zm-rows" ${mount ? '' : 'data-lazy'} style="--zm-height:${37 * rows.length}px" ${open ? '' : 'hidden'}>${mount ? rowMarkup(i, rows) : ''}</div></div>`;
             }).join('') + (i ? btn('bottom', __xT("TTWOgZfqu0ManBP7")) : '') + (!map.size || !Array.from(map.values()).some(a => a.length) ? __xT("HAGdFHYWwrlG1WwTy9QU-jQ2x-wZFd_ZCwr") : '');
         list.visibleRows = Array.from(map.values()).flat();
         for (const el of list.querySelectorAll('[data-k]')) {
             el.group = groups[Number(el.dataset.k)];
             el.querySelector('[data-group]').rows = map.get(String(el.group.id));
         }
-        list.scrollTop = top;
+        if (top)
+            list.scrollTop = top;
     }
     function render() {
         if (!active())
             return;
+        const tops = lists.map(list => list.scrollTop);
         for (const i of [0, 1]) {
             const field = panes[i].querySelector('select'), name = original[i].value;
             field.innerHTML = original[i].innerHTML;
@@ -152,7 +170,8 @@ export function initMobile(panel) {
                 }
                 expanded[i].clear();
                 panes[i].querySelector('input').value = '';
-                lists[i].scrollTop = 0;
+                if (tops[i])
+                    lists[i].scrollTop = tops[i] = 0;
             }
             try {
                 views[i] = name ? readView(pm(), name) : null;
@@ -168,7 +187,7 @@ export function initMobile(panel) {
                 window.zero_stitch_promptsA = views[0]?.rows.map(r => r.p) || [];
                 window.zero_stitch_sourceName = name;
             }
-            draw(i);
+            draw(i, tops[i]);
         }
         status();
     }
@@ -181,7 +200,7 @@ export function initMobile(panel) {
             if (active())
                 render();
             else
-                import("./stitch.js?v=1.1.15").then(m => m.renderStitchList());
+                import("./stitch.js?v=1.1.16").then(m => m.renderStitchList());
         }
     }
     back.onclick = () => { classic = false; localStorage.zero_mobile_classic = '0'; sync(); };
@@ -265,7 +284,7 @@ export function initMobile(panel) {
                     if (JSON.stringify(sources.get(r.from).byId.get(r.id)?.p) !== JSON.stringify(r.p))
                         throw Error(__xT("OowSrOmKjpd-o-35tASj-pDQ7kynK2"));
                 }
-                const { performStitch } = await import("./stitch.js?v=1.1.15");
+                const { performStitch } = await import("./stitch.js?v=1.1.16");
                 if (await performStitch(rows.map(r => r.p), views[1].name, position, checks.map(el => el.checked), rows.map(r => r.from))) {
                     chosen.clear();
                     box.remove();
@@ -329,7 +348,7 @@ export function initMobile(panel) {
         }
         if (op === 'peek') {
             const row = v.rows[+el.closest('.zm-row').firstElementChild.dataset.r];
-            import("./editor.js?v=1.1.15").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.16").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
             return;
         }
         if (el.hasAttribute('data-r')) {
@@ -376,15 +395,28 @@ export function initMobile(panel) {
             position = null;
         }
         else if (op === 'fold' || op === 'expand') {
+            const input = panes[0].querySelector('input'), open = op === 'expand';
             expanded[0].clear();
-            panes[0].querySelector('input').value = '';
-            if (op === 'expand')
+            if (open)
                 for (const g of [...v.groups, { id: '' }])
                     expanded[0].add(String(g.id));
-            draw(0);
+            if (input.value) {
+                input.value = '';
+                draw(0);
+                return status();
+            }
+            for (const section of lists[0].querySelectorAll('.zm-folder')) {
+                if (open)
+                    ensureRows(section, 0);
+                section.lastElementChild.hidden = !open;
+                section.querySelector('[data-do=toggle]').setAttribute('aria-expanded', String(open));
+            }
+            return;
         }
         else if (op === 'toggle') {
             const restore = anchorRow(el.closest('.zm-head')), body = folder.lastElementChild;
+            if (body.hidden)
+                ensureRows(folder, i);
             body.hidden = !body.hidden;
             expanded[i][body.hidden ? 'delete' : 'add'](String(g.id));
             el.setAttribute('aria-expanded', String(!body.hidden));

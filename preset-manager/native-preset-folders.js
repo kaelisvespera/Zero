@@ -1,4 +1,4 @@
-import { bucketPresets, FOLDERS_CHANGED, getPresetFolders, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.15";
+import { bucketPresets, FOLDERS_CHANGED, getPresetFolders, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.16";
 const GROUP_MARKER = 'data-zero-preset-folder';
 export function installNativePresetFolders(ctx, doc = document) {
     let select;

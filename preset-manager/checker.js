@@ -1,8 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { touchChoices } from "./touch-picker.js?v=1.1.15";
-import { showCheckIssue } from "./pc-inspect.js?v=1.1.15";
-import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.15";
-import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { touchChoices } from "./touch-picker.js?v=1.1.16";
+import { resultGroups, groupIssues } from "./result-groups.js?v=1.1.16";
+import { showCheckIssue } from "./pc-inspect.js?v=1.1.16";
+import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.16";
+import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.16";
 export const Checker = {
     performCheck(prompts) {
         const globalNames = new Set();
@@ -367,6 +368,7 @@ export const Checker = {
                 row.find('.check-edit-btn').on('click', () => this.openEditor(presetName, issue.name, issue.identifier || issue.entry?.identifier));
                 $xmlList.append(row);
             });
+            groupIssues($xmlList[0], results.xml, presetName);
         }
         const $varBox = $('#vars-list-container');
         const renderVariables = (filter = 'problem') => {
@@ -440,8 +442,11 @@ export const Checker = {
                     </div>
                 `);
                 row.find('.entry-edit-btn').on('click', () => this.openEditor(presetName, name, p.identifier, idx));
+                row[0].dataset.promptIndex = String(idx);
                 $entryList.append(row);
             });
+            const rows = Array.from($entryList[0].children);
+            resultGroups($entryList[0], 'entries', [{ rows }], row => [results.prompts[row.dataset.promptIndex].identifier], [presetName]);
         };
         $('#check-entry-search').on('input', function () {
             renderEntries($(this).val());
@@ -736,6 +741,7 @@ export const Checker = {
                         row.find('.check-edit-btn').on('click', () => this.openEditor(targetPreset, issue.name, issue.identifier));
                         $xmlList.append(row);
                     });
+                    groupIssues($xmlList[0], results.xml, targetPreset);
                 }
             }
             const $varBox = $('#vars-list-container');

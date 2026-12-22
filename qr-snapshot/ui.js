@@ -1,11 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.15";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.15";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.15";
-import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.15";
-import { matchPrompt } from "./search-util.js?v=1.1.15";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.15";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.16";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.16";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.16";
+import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.16";
+import { matchPrompt } from "./search-util.js?v=1.1.16";
+import { buildGroupedLayout } from "./entry-layout.js?v=1.1.16";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.16";
 let overlay = null;
 let pendingToggles = new Map();
 let pendingPresetName = null;
@@ -558,14 +558,14 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.15").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.16").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
 export function restoreSnapshotUI() {
     lastSnapshotRestoreTime = Date.now();
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.15").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.16").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     openUI();
@@ -585,11 +585,11 @@ export async function openUI() {
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = null;
     }
-    import("../preset-manager/main.js?v=1.1.15").then(m => { presetManagerModule = m; }).catch(() => { });
-    import("../preset-manager/editor.js?v=1.1.15").then(m => { editorModule = m; }).catch(() => { });
-    import("../preset-manager/utils.js?v=1.1.15").catch(() => { });
+    import("../preset-manager/main.js?v=1.1.16").then(m => { presetManagerModule = m; }).catch(() => { });
+    import("../preset-manager/editor.js?v=1.1.16").then(m => { editorModule = m; }).catch(() => { });
+    import("../preset-manager/utils.js?v=1.1.16").catch(() => { });
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.15").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.16").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
@@ -924,7 +924,7 @@ function buildModal(modal, preset, listInfo) {
         }
     });
     const header = h('div', { class: 'zero-header' });
-    import("../preset-manager/window.js?v=1.1.15").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.16").then(({ WindowManager }) => {
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
         if (window.innerWidth >= 800 && winMode === 'floating') {
             WindowManager.makeOverlayDraggable(modal, header, () => {
@@ -1073,7 +1073,7 @@ function buildModal(modal, preset, listInfo) {
                     presetManagerModule.showPanel();
                 }
                 else {
-                    import("../preset-manager/main.js?v=1.1.15").then(m => {
+                    import("../preset-manager/main.js?v=1.1.16").then(m => {
                         presetManagerModule = m;
                         m.showPanel();
                     });
@@ -1498,7 +1498,7 @@ function renderEntries(panel, preset, modal) {
     const pinnedSet = panel._sharedGroups ? null : PinnedManager.getSet(pName);
     const matches = p => !hidden.has(p.identifier) && (!query || matchPrompt(p, searchQuery, searchScopeName, searchScopeContent));
     let html = "";
-    for (const { group, members: allMembers } of buildGroupedLayout(preset.prompts, groups, UiStateManager.get().ungroupedCol === true)) {
+    for (const { group, members: allMembers } of buildGroupedLayout(preset.prompts, groups, UiStateManager.get().ungroupedCol === true, panel._sharedGroups)) {
         const members = allMembers.filter(matches);
         if (!members.length && (query || group.virtual))
             continue;
@@ -1593,7 +1593,7 @@ function setupEntriesDelegation(panel) {
                 showContentPreview(_currentModal, prompt);
             }
             else if (action.dataset.action === 'inject-var') {
-                import("../preset-manager/utils.js?v=1.1.15").then(m => {
+                import("../preset-manager/utils.js?v=1.1.16").then(m => {
                     m.showInjectVariableModal(prompt, _currentPreset.name, (freshPreset) => {
                         if (freshPreset)
                             _currentPreset = freshPreset;
@@ -1614,7 +1614,7 @@ function setupEntriesDelegation(panel) {
                     editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                 }
                 else {
-                    import("../preset-manager/editor.js?v=1.1.15").then(m => {
+                    import("../preset-manager/editor.js?v=1.1.16").then(m => {
                         editorModule = m;
                         m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                     });
@@ -1674,7 +1674,7 @@ async function cloneEntryPrompt(prompt, panel) {
     if (!prompt || !_currentPreset)
         return;
     try {
-        const { performSingleClone } = await import("../preset-manager/stitch.js?v=1.1.15");
+        const { performSingleClone } = await import("../preset-manager/stitch.js?v=1.1.16");
         const clone = await performSingleClone(prompt, _currentPreset.name);
         if (clone) {
             toastr.success(`${__xT("3bx3yaozO8rtJEnO")}${clone.name || clone.identifier}`);
@@ -1753,7 +1753,7 @@ function showEntryContextMenu(panel, entry, prompt) {
             cloneEntryPrompt(prompt, panel);
         }
         else if (act === 'inject-var') {
-            import("../preset-manager/utils.js?v=1.1.15").then(m => {
+            import("../preset-manager/utils.js?v=1.1.16").then(m => {
                 m.showInjectVariableModal(prompt, _currentPreset.name, (freshPreset) => {
                     if (freshPreset)
                         _currentPreset = freshPreset;
@@ -1782,7 +1782,7 @@ function showEntryContextMenu(panel, entry, prompt) {
                 editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
             }
             else {
-                import("../preset-manager/editor.js?v=1.1.15").then(m => {
+                import("../preset-manager/editor.js?v=1.1.16").then(m => {
                     editorModule = m;
                     m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                 });
@@ -1913,7 +1913,7 @@ function showContentPreview(modal, prompt) {
                 editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
             }
             else {
-                import("../preset-manager/editor.js?v=1.1.15").then(m => {
+                import("../preset-manager/editor.js?v=1.1.16").then(m => {
                     editorModule = m;
                     m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                 });

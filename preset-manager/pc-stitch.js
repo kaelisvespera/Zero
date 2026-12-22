@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { GroupManager, UiStateManager } from "../qr-snapshot/state.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { GroupManager, UiStateManager } from "../qr-snapshot/state.js?v=1.1.16";
 const id = k => document.getElementById(k);
 export function setupStitch(panel) {
     const tab = id('zero-tab-stitch'), a = id('stitch-list'), b = id('stitch-peek-list');
@@ -11,7 +11,6 @@ export function setupStitch(panel) {
     execute.insertAdjacentHTML('beforebegin', button('pc-clear', __xT("OkjP-z")) + '<small class="z-desktop" id="pc-dest"></small>');
     id('stitch-preset-source-open').after(Object.assign(document.createElement('small'), { id: 'pc-total-a', className: 'z-desktop' }));
     id('stitch-preset-target-open').after(Object.assign(document.createElement('small'), { id: 'pc-total-b', className: 'z-desktop' }));
-    new ResizeObserver(() => tab.style.setProperty('--pc-st-foot', controls.offsetHeight + 'px')).observe(controls);
     const drawer = id('stitch-target-peek-drawer');
     let pin, pinnedRow;
     const set = (node, key, value) => { if (node[key] !== value)
@@ -101,15 +100,14 @@ export function setupStitch(panel) {
         const mark = document.createComment('return');
         only.before(mark);
         const mount = () => {
-            if (pc() && panel.clientWidth >= 850) {
+            if (panel.stitchWide) {
                 if (only.parentElement !== box)
                     box.append(only);
             }
             else if (only.parentElement !== mark.parentElement)
                 mark.after(only);
         };
-        new ResizeObserver(mount).observe(panel);
-        panel.addEventListener('zero-layout', mount);
+        panel.addEventListener('zero-stitch-width', mount);
         mount();
         box.insertAdjacentHTML('beforeend', button(pre + '-fold', __xT("kdK"), __xT("Xu-1olHZm0ycCpk69kiqSdwd")));
         const fold = id(pre + '-fold');
@@ -127,11 +125,7 @@ export function setupStitch(panel) {
                 else
                     groups.add(body.parentElement.dataset.gid);
             }
-            if (GroupManager.hasShared(name))
-                for (const gid of groups)
-                    GroupManager.setCollapse(name, gid, close);
-            else if (groups.size)
-                GroupManager._save(name, GroupManager.get(name).map(g => groups.has(String(g.id)) ? { ...g, col: close } : g));
+            GroupManager.setCollapses(name, groups, close);
         };
     }
     tab.pin = (target, pos, label) => {
@@ -155,8 +149,11 @@ export function setupStitch(panel) {
         return () => {
             if (!pc())
                 return;
-            for (const cb of a.querySelectorAll('.stitch-item-cb'))
-                cb.checked = keep.has(shown[cb.dataset.index].identifier);
+            if (keep.size)
+                for (const cb of a.querySelectorAll('.stitch-item-cb')) {
+                    if (keep.has(shown[cb.dataset.index].identifier))
+                        cb.checked = true;
+                }
             if (rest.length) {
                 window.zero_stitch_promptsA = shown.concat(rest);
                 a.insertAdjacentHTML('beforeend', '<div hidden class="pc-kept">' + rest.map((_, i) => '<input type="checkbox" class="stitch-item-cb" checked data-index="' + (shown.length + i) + '">').join('') + '</div>');

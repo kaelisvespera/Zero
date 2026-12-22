@@ -1,6 +1,6 @@
-import { T as __xT, R as __xR } from "../textTable.js?v=1.1.15";
-import { signature } from "./baseline.js?v=1.1.15";
-import { readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.15";
+import { T as __xT, R as __xR } from "../textTable.js?v=1.1.16";
+import { signature } from "./baseline.js?v=1.1.16";
+import { readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.16";
 const idOf = x => String(typeof x === 'object' ? x?.identifier : x);
 const gid = g => String(g?.id ?? '');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -65,7 +65,7 @@ function add(map, key, row) {
     map.get(key).push(row);
 }
 function* makeIndex(view) {
-    const idx = { byId: view.byId, names: new Map(), text: new Map(), groups: new Map(), prior: new Map() };
+    const idx = { byId: view.byId, names: new Map(), text: new Map(), groups: new Map(), prior: new Map(), following: new Map() };
     for (const row of view.rows) {
         add(idx.names, row.name, row);
         if (textOf(row).trim())
@@ -75,6 +75,10 @@ function* makeIndex(view) {
             idx.groups.set(key, new Map());
         const group = idx.groups.get(key);
         idx.prior.set(row, group.last);
+        if (group.last)
+            idx.following.set(group.last.id, row.id);
+        else
+            group.first = row.id;
         group.last = row;
         group.set(row, group.size);
         yield;
@@ -246,7 +250,10 @@ function* analyze(source, target, base, origins = {}, manual = new Set(), baseli
         const items = idx.groups.get(groupId);
         const li = items?.get(left) ?? -1, ri = items?.get(right) ?? -1;
         const anchor = li >= 0 ? left.id : ri > 0 ? idx.prior.get(right)?.id ?? null : null;
-        const inPlace = (!row.group || (dest && gid(dest) === gid(row.group) && dest.name === row.group.name &&
+        const saved = origin?.placement;
+        const after = anchor === null ? items?.first : idx.following.get(anchor);
+        const sameSlot = !saved || (saved.groupId === groupId && saved.anchor === anchor && saved.next === (after ?? null));
+        const inPlace = sameSlot && (!row.group || (dest && gid(dest) === gid(row.group) && dest.name === row.group.name &&
             source.groups.indexOf(row.group) === target.groups.indexOf(dest))) &&
             (prev || next) && (!prev || left?.id === prev.id && left.name === prev.name && li >= 0) &&
             (!next || right?.id === next.id && right.name === next.name && ri >= 0) &&
@@ -263,7 +270,8 @@ function* analyze(source, target, base, origins = {}, manual = new Set(), baseli
         const status = duplicate ? __xT("PArpMEOxnqZ") : collisions.length > 1 || problems.length || collision && !suspected ? __xT("ZFaR-z") :
             groupId === null ? __xT("HeSNn5s1") : inPlace ? __xT("2id2ziyB") : __xT("yNAiZB4NjVc");
         const skip = duplicate || suspected;
-        plans.push({ row, origin, kind, reason, status, prev, next, collision, collisions, rules, problems, groupId, anchor,
+        const note = saved ? (sameSlot ? __xT("5AJLbM7fMhhHLRGSCxaDKNypzyn0FazoGndenQUwFnK") : __xT("kLPwvDANKO5HlcDoUi0rvPHGV-uuYEP00nfPBaFHKxGEDYe8LWmNxnWQPpqNqz")) : '';
+        plans.push({ row, origin, kind, reason: reason + note, status, prev, next, collision, collisions, rules, problems, groupId, anchor,
             mode: skip ? 'skip' : 'keep', ready: skip || status === __xT("2id2ziyB") });
     }
     const rank = [__xT("ZFaR-z"), __xT("HeSNn5s1"), __xT("yNAiZB4NjVc"), __xT("2id2ziyB"), __xT("PArpMEOxnqZ")];
@@ -323,6 +331,15 @@ export function buildCopy(source, target, plans, shared) {
     const { target: preset, order } = structuredClone(target.draft);
     const groups = structuredClone(target.groups), payload = shared && readGroupPayload(preset);
     const tail = new Map(), replaced = new Set(), records = {}, ruleMap = new Map();
+    const first = new Map(), following = new Map(), last = new Map();
+    for (const r of target.rows) {
+        const g = gid(r.group);
+        if (last.has(g))
+            following.set(last.get(g), r.id);
+        else
+            first.set(g, r.id);
+        last.set(g, r.id);
+    }
     const selected = plans.filter(p => p.mode !== 'skip').sort((a, b) => a.row.index - b.row.index);
     if (!selected.length)
         throw Error(__xT("08mWz7jY2MtS-DXiwfc"));
@@ -379,6 +396,10 @@ export function buildCopy(source, target, plans, shared) {
             }
         }
         records[id] = { ...(plan.origin || { from: source.name, source: row.id, group: row.group?.name || '' }), via: source.name };
+        if (replace)
+            delete records[id].placement;
+        else
+            records[id].placement = { groupId, anchor, next: (anchor === null ? first.get(groupId) : following.get(anchor)) ?? null };
     }
     return { preset, groups, records };
 }

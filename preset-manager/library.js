@@ -1,10 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { GroupManager, SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.15";
-import { readView } from "./migration.js?v=1.1.15";
-import { commitView } from "./pc-work.js?v=1.1.15";
-import { rowBlocks } from "./row-blocks.js?v=1.1.15";
-import { escapeHtml as h } from "./utils.js?v=1.1.15";
-import { overlayParent } from "./layers.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { GroupManager, SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.16";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.16";
+import { readView } from "./migration.js?v=1.1.16";
+import { commitView } from "./pc-work.js?v=1.1.16";
+import { rowBlocks } from "./row-blocks.js?v=1.1.16";
+import { escapeHtml as h } from "./utils.js?v=1.1.16";
+import { overlayParent } from "./layers.js?v=1.1.16";
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const key = s => String(s?.identifier ?? s);
 const id = s => document.getElementById(s);
@@ -126,7 +127,7 @@ async function restoreSnapshot(name, snap) {
         toastr.success(__xT("tcFjCQJQ4B4_yK"));
 }
 export function showTree(preview, view, assign, migrate, redraw, history = false) {
-    const { name, rows, groups } = view;
+    const { name, rows } = view, groups = viewGroups(view);
     const origins = StitchOrigins.get(name);
     const sections = new Map(groups.map(g => [g, []]));
     sections.set(undefined, []);
@@ -214,7 +215,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
             if (op === 'return')
                 return preview.classList.remove('pc-open');
             if (op === 'rename')
-                return (await import("./manage.js?v=1.1.15")).handleRename(name);
+                return (await import("./manage.js?v=1.1.16")).handleRename(name);
             if (op === 'migrate')
                 return migrate(name);
             if (b.dataset.dest)
@@ -247,7 +248,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
             }
             const r = rows[Number(b.dataset.index)];
             if (r)
-                await (await import("./editor.js?v=1.1.15")).openQuickEditor(name, r.name, r.id, r.index);
+                await (await import("./editor.js?v=1.1.16")).openQuickEditor(name, r.name, r.id, r.index);
         }
         catch (err) {
             toastr.error(err.message);

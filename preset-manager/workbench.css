@@ -20,7 +20,7 @@
     .wb-bar button:is(#manage-manual-matches,#contrast-summary-btn,[data-version],#zr-new,[data-trim],#regex-migrate-selected-btn),.pc-buttons button[data-fix],.wb-middle button[data-sync]{color:inherit!important;border-color:var(--z-line)!important}
     .wb-pair{gap:8px;max-width:100%}
     .wb-pair b{font-size:12px;color:var(--z-accent);background:var(--z-tint);padding:4px 8px;border-radius:4px;white-space:nowrap}
-    .wb-pair b:last-of-type{color:var(--wb-muted);background:var(--z-quiet);box-shadow:inset 0 0 0 1px var(--z-line)}
+    .wb-pair b:last-of-type{color:var(--wb-muted);background:var(--z-quiet);outline:1px solid var(--z-line);outline-offset:-1px}
     .wb-bar :is(.wb-pair select,.wb-pair .zr-open,#check-preset-select-open){field-sizing:content;flex:0 1 auto!important;background:transparent!important;border:none!important;max-width:min(19cqw,310px)!important;width:auto!important;min-width:72px;min-height:34px;line-height:1.5!important;color:inherit!important;font-size:16px!important;font-weight:700;cursor:pointer;padding:3px 6px!important;text-overflow:ellipsis;overflow:hidden}
     .wb-bar #check-preset-select-open{max-width:27cqw!important}
     .wb-pair .zr-open span,#check-preset-select-open span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -32,6 +32,8 @@
     .wb-search label:focus-within{border-color:var(--z-accent)}
     .wb-search #contrast-search-clear{position:static!important}
     .wb-search select{font-size:13px!important;max-width:110px;height:35px}
+    .wb-bar .zero-sub-tabs button.zr-group-switch:not([hidden]){border-color:var(--z-line)!important}
+    .wb-bar .zero-sub-tabs button.zr-group-switch[aria-pressed=true]:not([hidden]){color:var(--z-accent)!important;background:var(--z-tint)!important}
     .zero-sub-tabs{position:static;gap:2px;padding:0;border:0;margin:0;flex-wrap:wrap}
     .zero-sub-tab{padding:5px 8px!important}
     .wb-search .zero-sub-tab small{font-size:11px!important;color:inherit;opacity:.84;margin-left:3px}
@@ -39,7 +41,7 @@
     .zero-sub-tab[data-sub=manual],.zero-sub-tab[data-sub=matched]{font-size:12px!important;padding:4px!important}
     :is(.wb-search,.wb-middle,.wb-foot) input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;cursor:pointer}
     #contrast-list{display:block!important;min-height:0;overflow-y:auto;scrollbar-gutter:stable;overflow-anchor:none;scroll-behavior:auto!important;overscroll-behavior:contain}
-    #contrast-list .wb-diff-row:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr) 142px minmax(0,1fr);gap:0;align-items:stretch;padding:0!important;min-height:106px;box-sizing:border-box;cursor:pointer}
+    #contrast-list .wb-diff-row:not([hidden],[data-z-folded]){display:grid!important;grid-template-columns:minmax(0,1fr) 142px minmax(0,1fr);gap:0;align-items:stretch;padding:0!important;min-height:106px;box-sizing:border-box;cursor:pointer}
     #contrast-list .wb-windowed{height:152px;contain:layout paint}
     #contrast-list .wb-windowed.wb-brief{height:106px}
     .wb-windowed .pc-side{display:flex;flex-direction:column;min-height:0}

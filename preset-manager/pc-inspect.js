@@ -1,8 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.15";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.15";
-import { escapeHtml, getPresetRegexScripts } from "./utils.js?v=1.1.15";
-import { commitView } from "./pc-work.js?v=1.1.15";
-import { readView } from "./migration.js?v=1.1.15";
+import { T as __xT } from "../textTable.js?v=1.1.16";
+import { groupIssues } from "./result-groups.js?v=1.1.16";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.16";
+import { escapeHtml, getPresetRegexScripts } from "./utils.js?v=1.1.16";
+import { commitView } from "./pc-work.js?v=1.1.16";
+import { readView } from "./migration.js?v=1.1.16";
 const h = x => escapeHtml(String(x ?? ''));
 const trim = s => s.replace(/[ \t]+$/gm, '');
 const labels = { remove: __xT("V604R-w5_qZ"), unbind: __xT("KVfHX6UJ9UbIftI_"), xml: __xT("O4Ifi4Nrs5LDcZPp"), space: __xT("wl_HXzwCe55RjW_R"), regroup: __xT("npZxlkgl1DW"), review: __xT("mACA_B4NsSA") };
@@ -221,6 +222,7 @@ export function showCheckIssue(list, results, name, checker) {
     footer.querySelector('[data-trim]').disabled = !tips.some(i => i.fix === 'space');
     footer.querySelector('[data-trim]').onclick = () => apply('trim');
     choose(0);
+    groupIssues(list, issues, name, urgent.length);
 }
 export function installCheckControls(panel) {
     const bar = document.getElementById('check-refresh-btn');

@@ -142,7 +142,8 @@
         .wb-middle button[data-sync],.wb-details,.pc-edit-side,.check-issue-row .check-edit-btn,
         .wb-rule .zero-regex-row-header button:not(.z-test-rule),#stitch-peek-toggle-icon,.pc-settings>nav>button,.pc-reset):not(:disabled):is(:hover,:focus-visible){
         color:var(--z-accent)!important;background:var(--z-tint)!important;border-radius:6px;
-        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--z-accent) 20%,transparent)!important;
+        box-shadow:none!important;
+        outline:1px solid color-mix(in srgb,var(--z-accent) 20%,transparent)!important;outline-offset:-1px!important;
     }
     :is(.pc-icon,.wb-icon){color:inherit;stroke:currentColor!important}
     .pc-settings>nav>button[aria-current=true]:hover {box-shadow:inset 3px 0 var(--z-accent)!important}
@@ -152,7 +153,8 @@
     #zero-tab-stitch :is(.stitch-edit-btn,.stitch-peek-insert-btn,.z-start-group,i.stitch-row-expand-trigger,i.stitch-peek-expand-trigger,
        .stitch-bound-regex-badge,.stitch-peek-bound-regex-badge):is(:hover,:focus-visible) {
         color:var(--z-accent)!important;background:var(--z-tint)!important;border-radius:6px;
-        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--z-accent) 22%,transparent)!important;
+        box-shadow:none!important;
+        outline:1px solid color-mix(in srgb,var(--z-accent) 22%,transparent)!important;outline-offset:-1px!important;
     }
     #zero-tab-stitch .pc-pinned .stitch-peek-insert-btn:hover {background:var(--z-accent)!important;color:var(--z-surface)!important}
 }
@@ -199,6 +201,11 @@
     .pc-disabled .pc-entry-name {opacity:.55}
     .z-snippet {min-width:0;opacity:.87;font:400 12.5px/1.4 'Segoe UI','Microsoft YaHei UI',sans-serif;color:var(--pc-secondary)}
     @container zero-panel (min-width:850px) { .z-snippet {display:block!important} }
+
+    @supports (color:color-mix(in srgb, black 50%, transparent)) {
+        .z-grip {color:color-mix(in srgb,var(--pc-secondary) 62%,transparent);opacity:1}
+        .z-snippet {color:color-mix(in srgb,var(--pc-secondary) 87%,transparent);opacity:1}
+    }
     .z-snippet::before {content:'·';padding-right:10px}
     .pc-row-tools {position:static!important;gap:10px!important;margin-left:0!important;flex:none}
     .stitch-edit-btn,.stitch-peek-insert-btn {
