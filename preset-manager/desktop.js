@@ -1,0 +1,350 @@
+import { T as __xT } from "../textTable.js?v=1.1.14";
+import { rememberPreset } from "./baseline.js?v=1.1.14";
+import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.14";
+import { form, showTree } from "./library.js?v=1.1.14";
+import { setupStitch } from "./pc-stitch.js?v=1.1.14";
+import { initWorkbench } from "./workbench.js?v=1.1.14";
+import { initMobile } from "./mobile.js?v=1.1.14";
+import { initLayout, applySize } from "./pc-layout.js?v=1.1.14";
+import { WindowManager } from "./window.js?v=1.1.14";
+import { escapeHtml as h } from "./utils.js?v=1.1.14";
+const byId = id => document.getElementById(id);
+const button = (id, label) => `<button type="button" class="z-desktop z-btn" id="${id}">${label}</button>`;
+function windowMenu(panel) {
+    const toggle = byId('zero-window-mode-btn');
+    const menu = document.createElement('section');
+    menu.id = 'zero-window-options';
+    menu.hidden = true;
+    panel.append(menu);
+    toggle.addEventListener('click', e => {
+        if (!panel.classList.contains('zero-pc'))
+            return;
+        e.stopPropagation();
+        const { mode, floating, dockedWidth } = WindowManager.getSettings();
+        const modes = { fullscreen: __xT("vNhBE2"), floating: __xT("a0xmc8qP"), docked_left: __xT("jTnCKRvj__Z"), docked_right: __xT("IaaCKRvj__Z") };
+        menu.innerHTML = Object.entries(modes).map(([k, v]) => `<button class="z-btn" data-mode="${k}" aria-pressed="${mode === k}">${v}</button>`).join('') + `${__xT("9TSvzeCkDRLOEFNQ5Yu_fDuRsmI26YaectibtPrULPPEkUlVyBI_hEWSwsE_Ek3xO5_ZbsTTXsMGRdnKP58hDVNKLH8CRvKxJKK5EF6TZhgZIvG-JxHY6DdNHPYFOaZv")}${parseInt(mode.startsWith('docked') ? dockedWidth : floating?.width) || 880}${__xT("tBvWtxfhB0sR2vViJidKtOmrMB5GmHjveMFmPI3kabQ0kPi0mAdPBM2o83zVI7hcueaCuzMK4gDvv6v6w3Qgu3xTeG3_eZ7ApYmyAmNOg_zTkNMZPrvc61SRzk0uUjQUAMu1QbzgJCmw4FH_ueBlPuFCNkW95CLHniQ78OqtVo3ppeyuhEI6m0")}${parseInt(floating?.height) || 680}" ${mode.startsWith('docked') ? 'disabled' : ''}></label>
+         <button class="z-btn" id="z-apply-size">${mode.startsWith('docked') ? __xT("BVPddafMOXdgzgHK") : __xT("MdD4VuZwJg9f-2dUV4c")}${__xT("85cKOlDIFImYGDiyI1rTCOyEKNjF0ezHP85fWfyT6cnNjH4PNvC1neRtw0Kub6BcEvNV6pzW9IFSpg-ZAgOXnKfPpijFjAWyG4NPEy3uw9lgJ8HPP4nm2VZssy5tKFZ2YfAVn8zG6SWEMcZePPo1nwd2HHFu5USEkjW")}`;
+        menu.hidden = false;
+        menu.style.top = toggle.getBoundingClientRect().top - panel.getBoundingClientRect().top > panel.clientHeight / 2 ? 'auto' : '52px';
+        menu.style.bottom = menu.style.top === 'auto' ? '52px' : 'auto';
+        menu.onclick = event => {
+            const btn = event.target.closest('button');
+            if (!btn)
+                return;
+            if (btn.id === 'pc-go-size') {
+                if (!panel.querySelector('.zero-tab-link[data-tab=settings].active'))
+                    panel.querySelector('[data-tab=settings]').click();
+                panel.dispatchEvent(new Event('zero-window-settings'));
+            }
+            else if (btn.dataset.mode)
+                $('#zero-setting-window-mode-select').val(btn.dataset.mode).trigger('change');
+            else {
+                const [w, h] = Array.from(menu.querySelectorAll('input'), el => el.valueAsNumber);
+                applySize(mode, w, h);
+            }
+            menu.hidden = true;
+        };
+    });
+}
+function library(panel) {
+    const list = byId('manage-preset-list');
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'z-desktop pc-library-search';
+    search.placeholder = __xT("FAwMZIvPyhr");
+    search.setAttribute('aria-label', __xT("FAwMZIvPyhr"));
+    byId('manage-import').parentElement.after(search);
+    const preview = document.createElement('aside');
+    preview.id = 'zero-preset-preview';
+    preview.className = 'z-desktop';
+    list.after(preview);
+    const label = byId('manage-select-all').parentElement.previousElementSibling;
+    const allLabel = byId('manage-select-all').nextElementSibling;
+    const pc = () => panel.classList.contains('zero-pc');
+    const wide = () => panel.clientWidth >= 850;
+    let selected, version = 0;
+    const create = document.createElement('button');
+    create.type = 'button';
+    create.className = 'z-desktop z-btn';
+    create.textContent = __xT("-HkPGUV2-VW");
+    create.title = __xT("PA563HvPyhr");
+    create.id = 'lib-new';
+    byId('manage-import').after(create);
+    const foot = document.createElement('footer');
+    foot.className = 'lib-foot';
+    foot.innerHTML = __xT("i-mQD47ZqrPwUWs4cxXaQb1Lim6MidmgpS7X1GZ6tCnB3dECaCAfiRRuCMssN6KlQ_ma2Tl9EWJAfffpUXwR1C-yNQvQWbj0t3PHaSsVQjcL_sUfNYP1anj_uJAq6jBQwGffSOxl_57XWIOGctjnXFbeF44bbekv3lwcR2zdMRnwo6dLf5W4wmwDu_ewQfINBGPV-eBKdzR0ovv2Ql2SdV-VeTcnF1t_JG-i_hThSR8Hig5ORZ4-42z0g1Yr29xr0kdadLZ--gZrWfx5P5WM0sHz0SxurJWmpEWsVe1WrrWIiFqS3sBCcYAQeZ9pMAckEZM1hS3PE7PVNjV3hOX3Hdip-YMRvMnXir0mCmVYsvmXKos70bgvXA-lir4ZVIW0Gt6bySB0kw4cOg5sopFTmmuaQ3SD8jGEeEiwcTfDkFpDaLICwck3KsjuJMsfI-W-N4kPpP_DLzMMuh22Wozm3cByhJqlX1Nc9mAcKidu8IgQzqWzLcmc65wVKES0lbvwKx_KM3SSu_CsCXUNom2");
+    const [count, clear, , copy, go] = foot.children;
+    new ResizeObserver(() => byId('zero-tab-manage').style.setProperty('--lib-foot', foot.offsetHeight + 'px')).observe(foot);
+    const moved = new Map();
+    function syncLibrary() {
+        if (pc() && !foot.isConnected) {
+            byId('zero-tab-manage').append(foot);
+            for (const node of [byId('manage-select-all').parentElement, byId('manage-folder-open-move'), byId('manage-delete')]) {
+                const marker = document.createComment('mobile');
+                node.before(marker);
+                moved.set(node, marker);
+                foot.insertBefore(node, node.tagName === 'LABEL' ? count : clear);
+            }
+        }
+        else if (!pc() && foot.isConnected) {
+            for (const [node, marker] of moved)
+                marker.replaceWith(node);
+            moved.clear();
+            foot.remove();
+        }
+    }
+    syncLibrary();
+    panel.addEventListener('zero-layout', syncLibrary);
+    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.14")).createBook(value, source));
+    create.onclick = () => make();
+    clear.onclick = async () => (await import("./manage.js?v=1.1.14")).clearBooks();
+    copy.onclick = () => selected && make(selected);
+    go.onclick = () => selected && assign(selected, 'target', true);
+    function markPairs() {
+        const source = byId('stitch-preset-source').value, target = byId('stitch-preset-target').value;
+        for (const row of list.querySelectorAll('.manage-preset-row')) {
+            const a = source === row.dataset.name, b = target === row.dataset.name;
+            const side = a && b ? 'A/B' : a ? 'A' : b ? 'B' : '';
+            if (row.dataset.side !== side)
+                row.dataset.side = side;
+        }
+    }
+    async function assign(name, side, open = false) {
+        const main = await import("./main.js?v=1.1.14");
+        await main.populatePresetSelects();
+        const field = $('#stitch-preset-' + side);
+        if (!Array.from(field[0].options).some(o => o.value === name))
+            return toastr.info(__xT("X4oP7Lg4vcj-oYoU"));
+        const other = side === 'source' ? 'target' : 'source';
+        const peer = $('#stitch-preset-' + other);
+        if (peer.val() === name && field.val() !== name) {
+            peer.val(field.val());
+            localStorage.setItem(other === 'source' ? 'zero_last_stitch_a' : 'zero_last_stitch_b', peer.val() || '');
+        }
+        field.val(name).trigger('change');
+        markPairs();
+        if (open)
+            $('.zero-tab-link[data-tab=stitch]').trigger('click');
+    }
+    const migrate = async (name) => (await import("./migration.js?v=1.1.14")).openMigration(name);
+    function choose(row, force = false) {
+        const name = row?.dataset.name;
+        const prior = list.querySelector('.z-current');
+        if (prior !== row) {
+            prior?.classList.remove('z-current');
+            prior?.removeAttribute('aria-current');
+            row?.classList.add('z-current');
+            row?.setAttribute('aria-current', 'true');
+        }
+        if (!force && selected === name && preview.childElementCount)
+            return;
+        if (name)
+            rememberPreset(name);
+        selected = name;
+        copy.disabled = go.disabled = !name;
+        inspect(name);
+    }
+    async function inspect(name, history = false, retain = false) {
+        const scroller = retain && preview.querySelector('.pc-preview-list');
+        const top = scroller?.scrollTop || 0;
+        const folded = new Set(scroller ? Array.from(scroller.querySelectorAll('details:not([open])'), x => x.dataset.group) : []);
+        const ticket = ++version;
+        preview.stopObserving?.();
+        preview.replaceChildren();
+        if (!pc() || !wide() && !preview.classList.contains('pc-open'))
+            return;
+        if (!name) {
+            preview.textContent = __xT("7siWHLjCGUJC0YNCBhc");
+            return;
+        }
+        try {
+            const { readView } = await import("./migration.js?v=1.1.14");
+            if (ticket !== version)
+                return;
+            const view = readView(SillyTavern.getContext().getPresetManager('openai'), name);
+            showTree(preview, view, assign, migrate, (next = history) => {
+                if (selected === name)
+                    inspect(name, next, next === history);
+            }, history);
+            for (const el of preview.querySelectorAll('details'))
+                if (folded.has(el.dataset.group))
+                    el.open = false;
+            if (top)
+                preview.querySelector('.pc-preview-list').scrollTop = top;
+        }
+        catch (err) {
+            preview.textContent = err.message;
+        }
+    }
+    function open(row) {
+        if (!wide())
+            preview.classList.add('pc-open');
+        choose(row);
+    }
+    list.addEventListener('click', e => {
+        const row = e.target.closest('.manage-preset-row');
+        if (!row || !pc() || e.target.closest('button,input,label'))
+            return;
+        e.stopImmediatePropagation();
+        open(row);
+    }, true);
+    list.addEventListener('contextmenu', e => {
+        const row = e.target.closest('.manage-preset-row');
+        if (!row || !pc())
+            return;
+        const name = row.dataset.name, checkbox = row.querySelector('input');
+        const items = [
+            { label: __xT("KJCpgGHyF9x"), icon: 'eye', run: () => open(row) },
+            { label: __xT("3xAXAlSQ0VyyJls8dxBThK"), icon: 'arrow-left', run: () => assign(name, 'source') },
+            { label: __xT("3xAXAlSQ0V2wn8yjdxBbhK"), icon: 'arrow-right', run: () => assign(name, 'target') },
+            { label: __xT("sO1XZ7mqnDOEy2"), icon: 'shuffle', run: () => migrate(name) },
+            { label: checkbox.checked ? __xT("ATapxqQlnkz") : __xT("OcJeR6L-o3ucZ0"), icon: 'check', run: () => checkbox.click() },
+            { label: __xT("LLZroly-"), icon: 'pen', run: () => row.querySelector('.manage-preset-rename').click() }
+        ];
+        items.push({ label: __xT("tlPJlHvPyhr"), icon: 'copy', run: () => make(name) }, { label: __xT("ShOH3bIEn4K"), icon: 'scissors', run: () => assign(name, 'target', true) });
+        if (row.dataset.name !== SillyTavern.getContext().getPresetManager('openai').getSelectedPresetName())
+            items.push({ label: __xT("2ASHXoqVjXXyhw15"), icon: 'trash-can', danger: true,
+                run: async () => (await import("./manage.js?v=1.1.14")).handleBatchDelete([name]) });
+        openContextMenu(e, items, row);
+    });
+    function refresh(force = true) {
+        const desktop = pc();
+        label.textContent = desktop ? __xT("ZiQRyRQ29oBGS2KhVy6QsNUufSy17F2WoIK") : __xT("SaA0lhSll32");
+        allLabel.textContent = desktop ? __xT("vNp5f2") : __xT("3r6eRGnmRBdCZz");
+        const text = desktop ? search.value.trim().toLowerCase() : '';
+        const rows = [];
+        let heading, any = false;
+        for (const item of list.children) {
+            if (item.classList.contains('zero-folder-heading')) {
+                if (heading)
+                    heading.hidden = !any;
+                heading = item;
+                any = false;
+            }
+            else if (item.classList.contains('manage-preset-row')) {
+                item.hidden = !!text && !item.dataset.name.toLowerCase().includes(text);
+                if (!item.hidden) {
+                    rows.push(item);
+                    any = true;
+                }
+                if (desktop && !item.querySelector('.lib-meta')) {
+                    const p = SillyTavern.getContext().getPresetManager('openai').getCompletionPresetByName(item.dataset.name);
+                    const info = document.createElement('span');
+                    info.className = 'lib-meta z-desktop';
+                    info.textContent = (p?.extensions?.baibaiToolkit?.presetPromptGroups ? __xT("71kQXesx8db7sz") : '') + item.dataset.folder + __xT("3FDRl_lT") + (p?.prompts?.length || 0) + __xT("Wi0uhK");
+                    item.querySelector('.manage-preset-name').append(info);
+                }
+            }
+        }
+        if (heading)
+            heading.hidden = !any;
+        if (list.childElementCount)
+            import("./manage.js?v=1.1.14").then(m => m.updateManageSelection());
+        if (!desktop || wide())
+            preview.classList.remove('pc-open');
+        if (list.dataset.focusName) {
+            selected = list.dataset.focusName;
+            delete list.dataset.focusName;
+        }
+        if (desktop)
+            markPairs();
+        const row = rows.find(el => el.dataset.name === selected) || rows.find(el => el.querySelector('small')) || rows[0];
+        choose(desktop ? row : null, force);
+    }
+    search.oninput = () => refresh(false);
+    panel.querySelector('.zero-tab-link[data-tab=manage]').addEventListener('click', markPairs);
+    window.addEventListener('zero-content-updated', e => {
+        if (pc() && selected && e.detail?.presetName === selected && !byId('zero-tab-manage').classList.contains('zero-tab-inactive'))
+            inspect(selected, false, true);
+    });
+    panel.addEventListener('zero-layout', () => refresh(false));
+    new MutationObserver(() => refresh()).observe(list, { childList: true });
+    window.addEventListener('zero-preset-saved', () => {
+        if (selected && !byId('zero-tab-manage').classList.contains('zero-tab-inactive'))
+            inspect(selected);
+    });
+    let wasWide = false;
+    new ResizeObserver(() => {
+        if (!panel.clientWidth)
+            return;
+        const next = wide();
+        if (wasWide !== next) {
+            wasWide = next;
+            refresh();
+        }
+    }).observe(panel);
+}
+let styles;
+export function prepareDesktopStyles() {
+    if (styles)
+        return styles;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('./desktop.css?v=1.1.14', import.meta.url).href;
+    styles = new Promise(resolve => {
+        link.onload = () => resolve(true);
+        link.onerror = () => {
+            link.remove();
+            styles = null;
+            resolve(false);
+        };
+    });
+    document.head.append(link);
+    return styles;
+}
+export function initDesktop(panel) {
+    const mq = matchMedia('(min-width: 800px)');
+    const desktop = () => {
+        const enabled = mq.matches && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+        panel.classList.toggle('zero-pc', enabled);
+        panel.dispatchEvent(new Event('zero-layout'));
+        for (const row of panel.querySelectorAll('.stitch-row'))
+            row.draggable = enabled;
+        if (!enabled && byId('zero-window-options'))
+            byId('zero-window-options').hidden = true;
+    };
+    desktop();
+    mq.addEventListener('change', desktop);
+    windowMenu(panel);
+    library(panel);
+    initContextMenus(panel);
+    const search = byId('stitch-peek-search-container');
+    const drawer = byId('stitch-target-peek-drawer');
+    const syncSearch = () => {
+        byId('zero-tab-stitch').classList.toggle('z-peek-expanded', drawer.classList.contains('expanded'));
+        const wide = panel.classList.contains('zero-pc') && panel.clientWidth >= 850 && drawer.classList.contains('expanded');
+        const parent = byId(wide ? 'stitch-peek-header' : 'stitch-peek-body');
+        if (parent !== search.parentElement)
+            parent.prepend(search);
+        byId('zero-tab-stitch').classList.toggle('pc-has-grid', wide);
+        const header = byId('stitch-peek-header'), setup = panel.querySelector('.stitch-setup');
+        if (wide && header.parentElement !== setup)
+            setup.append(header);
+        if (!wide && header.parentElement !== drawer)
+            drawer.prepend(header);
+    };
+    syncSearch();
+    panel.addEventListener('zero-layout', syncSearch);
+    new ResizeObserver(syncSearch).observe(panel);
+    new MutationObserver(syncSearch).observe(drawer, { attributes: true, attributeFilter: ['class'] });
+    byId('zero-history-undo').insertAdjacentHTML('beforebegin', button('zero-upgrade-btn', __xT("ekOXCwsq-Yb")));
+    byId('zero-window-mode-btn').insertAdjacentHTML('beforebegin', button('zero-theme-shortcut', ''));
+    initLayout(panel);
+    initMobile(panel);
+    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.14")).openMigration();
+    byId('contrast-start').insertAdjacentHTML('beforebegin', button('contrast-standalone-regex', __xT("nl3CMGp5Jfj")) + __xT("xuQ0IxqWCT-YU5F8smK69XOmw9xxqONWKYVGOmAK6yQCn6AlXYgomVGdpj15tRuxADSQgbGtLiHogayYLtp1gIh2U2GxRHg7ui8pvpgyMtx2ixmGUuF1bOpRGpyGffHqQB2yEeFKImiE6fgDRKZT-ceigOxg-_pE9Ohv1SQqRzKafREddSHmhT1a9GUxdH6knK4Jk6hnTiSCJXdNHQbd71eaMmIsAbdVRLRbW3Mmm4kt6tnCUerDf3kGD1ZvV1mrMpZU_0pYBNICi1wijsgZT874-d_WL83q8z-OpdzX3djy-2Ag-uj"));
+    byId('regex-migrate-selected-btn').insertAdjacentHTML('afterend', button('zero-regex-all', __xT("A-bY0KxJqvLsreX4FtsGbL5ZWjK")));
+    byId('stitch-peek-search-toggle').insertAdjacentHTML('beforebegin', button('zero-only-stitched', __xT("zNQ2ZS4Xik2")));
+    byId('zero-only-stitched').onclick = async function (e) {
+        e.stopPropagation();
+        this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true'));
+        await (await import("./stitch.js?v=1.1.14")).renderTargetBPeek();
+    };
+    byId('stitch-swap-btn').insertAdjacentHTML('beforebegin', button('zero-only-selected', __xT("dyyez6Oa")));
+    byId('zero-only-selected').onclick = function () {
+        const enabled = byId('stitch-list').classList.toggle('z-selected-only');
+        this.setAttribute('aria-pressed', String(enabled));
+    };
+    setupStitch(panel);
+    initWorkbench(panel);
+}

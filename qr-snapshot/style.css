@@ -1,7 +1,5 @@
-/* ===== Zero Preset Manager Styles ===== */
-/* Performance-optimized: no backdrop-filter, minimal transitions, contain hints */
 
-/* Override --SmartThemeBlurTintColor to be 100% opaque for the Zero extension elements */
+
 :root {
     --SmartThemeBlurTintColor-Original: var(--SmartThemeBlurTintColor);
 }
@@ -27,7 +25,6 @@
     --SmartThemeBlurTintColor: rgb(from var(--SmartThemeBlurTintColor-Original, rgba(20,20,30,0.95)) r g b / 1);
 }
 
-/* QR Bar Button */
 #zero-preset-btn {
     display: flex;
     align-items: center;
@@ -38,7 +35,6 @@
     font-size: 14px;
 }
 
-/* ===== Modal Overlay ===== */
 .zero-overlay {
     position: fixed;
     top: 0;
@@ -71,7 +67,6 @@
     pointer-events: none;
 }
 
-/* ===== Modal Container ===== */
 .zero-modal {
     width: 92%;
     max-width: 520px;
@@ -99,12 +94,10 @@
     pointer-events: auto;
 }
 
-/* ===== Mobile Swipe Handle (Removed visual indicator per user request) ===== */
 .zero-swipe-handle {
     display: none !important;
 }
 
-/* ===== Skeleton Loading ===== */
 .zero-skeleton {
     padding: 14px;
     display: flex;
@@ -143,7 +136,6 @@
     100% { background-position: -200% 0; }
 }
 
-/* ===== Header (preset selector integrated) ===== */
 .zero-header {
     display: flex;
     align-items: center;
@@ -178,7 +170,6 @@
     opacity: 1;
 }
 
-/* ===== Preset Selector ===== */
 .zero-preset-select {
     flex: 1;
     min-width: 0;
@@ -196,7 +187,6 @@
     cursor: wait;
 }
 
-/* Header Action Buttons (Save, Manage, OpLog, WindowMode, Minimize, Stream) */
 .zero-save-btn,
 .zero-manage-btn,
 .zero-op-log-btn,
@@ -262,7 +252,6 @@
     transform: scale(1.1);
 }
 
-/* ===== Search Bar ===== */
 .zero-search-btn {
     padding: 6px 10px;
     font-size: 18px;
@@ -381,7 +370,6 @@
     display: none !important;
 }
 
-/* ===== Tab Bar ===== */
 .zero-tabs {
     display: flex;
     border-bottom: 1px solid var(--SmartThemeBorderColor, #333);
@@ -408,9 +396,10 @@
     margin-right: 4px;
 }
 
-/* ===== Content Area ===== */
 .zero-content {
     flex: 1;
+    scroll-behavior:auto;
+    overflow-anchor:none;
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
@@ -426,7 +415,6 @@
     display: block;
 }
 
-/* ===== Toolbar ===== */
 .zero-toolbar {
     display: flex;
     gap: 6px;
@@ -472,7 +460,6 @@
     border-color: transparent !important;
 }
 
-/* ===== Toggle Switch ===== */
 .zero-switch {
     position: relative;
     display: inline-block;
@@ -514,7 +501,6 @@
     transform: translateX(16px);
 }
 
-/* ===== Entry Item ===== */
 .zero-entry {
     display: flex;
     align-items: center;
@@ -549,7 +535,6 @@
     white-space: nowrap;
 }
 
-/* Inline action buttons (after name, before toggle) */
 .zero-entry-inline {
     display: flex;
     gap: 0;
@@ -583,7 +568,6 @@
     transform: scale(0.9);
 }
 
-/* ===== Selection Indicator ===== */
 .zero-sel-check {
     display: none;
     flex-shrink: 0;
@@ -598,7 +582,6 @@
     color: var(--SmartThemeQuoteColor, #7b8cde);
 }
 
-/* ===== Multi-Select Mode ===== */
 .zero-multiselect .zero-sel-check {
     display: flex;
 }
@@ -618,7 +601,6 @@
     display: none !important;
 }
 
-/* ===== Multi-Select Floating Bar ===== */
 .zero-multiselect-bar {
     position: absolute;
     bottom: 0;
@@ -646,7 +628,6 @@
     to { transform: translateY(0); }
 }
 
-/* Content Preview */
 .zero-preview-box {
     max-width: 400px;
     max-height: 70vh;
@@ -687,7 +668,6 @@
     border: 1px solid rgba(255,255,255,0.06);
 }
 
-/* Hidden manager tabs */
 .zero-hidden-tabs {
     display: flex;
     gap: 6px;
@@ -695,7 +675,6 @@
     justify-content: center;
 }
 
-/* ===== Group ===== */
 .zero-group {
     margin-bottom: 6px;
     border: 1px solid var(--SmartThemeBorderColor, #3a3a3a);
@@ -756,7 +735,6 @@
     overflow: hidden;
 }
 
-/* ===== Icon Buttons ===== */
 .zero-icon-btn {
     background: none;
     border: none;
@@ -772,7 +750,6 @@
     color: var(--SmartThemeBodyColor, #fff);
 }
 
-/* ===== Snapshot Card ===== */
 .zero-snap {
     border: 1px solid var(--SmartThemeBorderColor, #3a3a3a);
     border-radius: 8px;
@@ -814,13 +791,11 @@
 .zero-snap-body {
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.25s ease;
 }
 .zero-snap-body.expanded {
-    max-height: 5000px;
+    max-height: none;
 }
 
-/* ===== Diff Items ===== */
 .zero-diff-item {
     display: flex;
     align-items: center;
@@ -855,7 +830,6 @@
 .zero-diff-status.off { background: rgba(244,67,54,0.15); color: #e57373; }
 .zero-diff-status.arrow { color: var(--SmartThemeEmColor, #999); }
 
-/* ===== Filter Bar ===== */
 .zero-filters {
     display: flex;
     gap: 6px;
@@ -881,7 +855,6 @@
     border-color: transparent;
 }
 
-/* ===== Inline Input ===== */
 .zero-inline-input {
     display: flex;
     gap: 6px;
@@ -902,7 +875,6 @@
     border-color: var(--SmartThemeQuoteColor, #7b8cde);
 }
 
-/* ===== Empty State ===== */
 .zero-empty {
     text-align: center;
     padding: 30px 16px;
@@ -910,7 +882,6 @@
     font-size: 13px;
 }
 
-/* ===== Loading ===== */
 .zero-loading {
     text-align: center;
     padding: 40px 16px;
@@ -925,7 +896,6 @@
     to { transform: rotate(360deg); }
 }
 
-/* ===== Confirm Dialog ===== */
 .zero-confirm {
     position: absolute;
     inset: 0;
@@ -958,7 +928,6 @@
     justify-content: center;
 }
 
-/* ===== Edit entry with pencil ===== */
 .zero-edit-row {
     display: flex;
     align-items: center;
@@ -984,7 +953,6 @@
     flex-shrink: 0;
 }
 
-/* ===== Menu Box (group assignment) ===== */
 .zero-menu-box {
     max-width: 280px;
 }
@@ -1013,7 +981,6 @@
     text-align: center;
 }
 
-/* ===== Hidden Manager ===== */
 .zero-hidden-box {
     max-width: 340px;
     max-height: 60vh;
@@ -1044,7 +1011,6 @@
     white-space: nowrap;
 }
 
-/* ===== Group Manager Box ===== */
 .zero-group-mgr-box {
     max-width: 360px;
     max-height: 70vh;
@@ -1100,7 +1066,6 @@
     gap: 4px;
 }
 
-/* ===== Scrollbar ===== */
 .zero-content::-webkit-scrollbar {
     width: 4px;
 }
@@ -1109,7 +1074,6 @@
     border-radius: 4px;
 }
 
-/* ===== Responsive Quick Editor for Mobile ===== */
 @media (max-width: 768px) {
     #zero-quick-editor {
         display: block !important;
@@ -1122,8 +1086,6 @@
         height: 280px !important;
     }
 
-    /* --- Mobile Input Focus & Jitter Bugfix --- */
-    /* 1. Prevent iOS Auto-Zoom (which causes viewport shifts & layout loops) */
     .zero-input,
     .zero-quick-textarea,
     #zero-quick-editor input,
@@ -1135,7 +1097,6 @@
         font-size: 16px !important;
     }
 
-    /* 2. Disable heavy/buggy backdrop-filter on mobile (major cause of typing flicker) */
     #zero-preset-manager-panel,
     #zero-quick-editor,
     #zero-collect-modal,
@@ -1147,7 +1108,6 @@
         backdrop-filter: none !important;
     }
 
-    /* 3. Avoid vh-resizing height conflicts during keyboard popups */
     #zero-preset-manager-panel,
     #zero-quick-editor,
     #zero-collect-modal,
@@ -1160,13 +1120,11 @@
         height: 100vh !important;
     }
 
-    /* 3.1. Ensure main panels override SillyTavern mobile drawers (z-index 10000+) */
     #zero-preset-manager-panel,
     .zero-overlay {
         z-index: 19990 !important;
     }
 
-    /* 4. Force hardware acceleration to stabilize rendering */
     .zero-overlay,
     #zero-quick-editor,
     #zero-collect-modal,
@@ -1177,7 +1135,6 @@
         backface-visibility: hidden;
     }
 
-    /* 5. Safe Area / Status Bar Avoidance */
     body.zero-avoid-statusbar #zero-preset-manager-panel,
     body.zero-avoid-statusbar #zero-quick-editor,
     body.zero-avoid-statusbar #comparison-overlay {
@@ -1186,13 +1143,11 @@
     }
 }
 
-/* ===== Jailbreak Group Type Toggle ===== */
 .zero-group-jailbreak-active {
     color: #e88c6e !important;
     opacity: 1 !important;
 }
 
-/* A quiet scope switch and one primary action; secondary actions read as links. */
 .zero-snapshot-toolbar {
     --zero-snapshot-accent: var(--zero-accent-color, var(--SmartThemeQuoteColor, #7b8cde));
     --zero-snapshot-muted: var(--zero-muted-color, var(--SmartThemeEmColor, currentColor));
@@ -1277,7 +1232,6 @@
     }
 }
 
-/* ===== Snapshot Action Animations ===== */
 @keyframes zeroApplySuccess {
     0% { transform: scale(1); color: inherit; }
     30% { transform: scale(1.4); color: var(--SmartThemeQuoteColor, #7b8cde); }
@@ -1301,7 +1255,6 @@
     animation: zeroOverwriteSpin 0.8s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* ===== Top-Level Modals: Snapshot Migration & Content Compare ===== */
 #zero-migration-modal,
 .zero-migration-overlay {
     position: fixed !important;
@@ -1335,7 +1288,6 @@
     overflow-y: auto !important;
 }
 
-/* ===== Snapshot Migration Modal ===== */
 .zero-migration-box {
     max-width: 620px;
     width: 94%;
@@ -1448,7 +1400,6 @@
     color: #dc3545;
 }
 
-/* ===== Recommendation Banner ===== */
 .zero-migration-banner {
     display: flex;
     align-items: center;
@@ -1467,7 +1418,6 @@
     flex: 1;
 }
 
-/* ===== Desktop Window Modes & Floating Panel ===== */
 #zero-preset-manager-panel.zero-window-floating {
     position: fixed !important;
     border: 1px solid var(--zero-border-color, var(--SmartThemeBorderColor, #555)) !important;
@@ -1499,12 +1449,10 @@
     resize: horizontal !important;
 }
 
-/* Header drag cursor when floating mode active */
 #zero-preset-manager-panel.zero-window-floating .zero-tabs-nav {
     cursor: move;
 }
 
-/* Remove dark overlay backdrop (取消暗色蒙版) so the rest of the screen is not dimmed */
 .zero-overlay,
 #move-modal,
 #links-manager-modal,
@@ -1515,7 +1463,6 @@
     pointer-events: none !important;
 }
 
-/* Ensure inner modal cards & floating panels accept clicks and interactions */
 .zero-modal-card,
 .zero-modal-content,
 #comparison-overlay,
@@ -1528,11 +1475,8 @@
     pointer-events: auto !important;
 }
 
-/* PC Desktop Adaptation & Responsive Window Layouts */
 @media (min-width: 800px) {
-    /* 1. Comparison Overlay - Desktop Dialog + Draggable + Resizable
-       NOTE: top/left/width/height are intentionally NOT set here - JS sets them at open time
-       so that CSS !important doesn't override JS drag/resize. */
+
     #comparison-overlay {
         border-radius: 14px;
         box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
@@ -1565,8 +1509,6 @@
         overflow-y: auto !important;
     }
 
-    /* 2. Quick Prompt Editor Overlay - Desktop Dialog + Draggable + Resizable
-       NOTE: same as above - JS sets initial position/size at open time */
     #zero-quick-editor {
         border-radius: 14px;
         box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
@@ -1576,7 +1518,6 @@
         min-height: 380px;
     }
 
-    /* 3. Snapshot Panel Dialog - Desktop Draggable + Resizable */
     .zero-modal {
         border-radius: 14px;
         box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
@@ -1591,7 +1532,6 @@
         cursor: move;
     }
 
-    /* 4. Sub-modals Solid Background - outer wrapper is transparent, inner card is opaque */
     .zero-modal-card,
     #comparison-overlay.zero-modal-card,
     #zero-quick-editor.zero-modal-card,
@@ -1609,9 +1549,6 @@
     }
 }
 
-/* ══════════════════════════════════════════════════════════════════
-   Zero Pure Icon Floating Action Ball (纯图标贴边隐藏悬浮球)
-   ══════════════════════════════════════════════════════════════════ */
 .zero-floating-ball {
     position: fixed;
     z-index: 10002;
@@ -1647,7 +1584,6 @@
     transition: none !important;
 }
 
-/* ── 核心图标 ── */
 .zero-ball-core {
     width: 100%;
     height: 100%;
@@ -1667,7 +1603,6 @@
     transform: scale(1.08);
 }
 
-/* ── 多任务徽标 (当两个面板都最小化时) ── */
 .zero-ball-badge {
     position: absolute;
     top: -3px;
@@ -1687,7 +1622,6 @@
     pointer-events: none;
 }
 
-/* ── 贴边半隐藏态 (Docked Edge Half-Hide) ── */
 .zero-floating-ball.docked-right,
 .zero-floating-ball.idle.dock-right {
     transform: translate3d(50%, 0, 0);
@@ -1718,7 +1652,6 @@
     opacity: 1;
 }
 
-/* ── 用户关闭贴边半隐开关时的样式 ── */
 .zero-floating-ball.no-autohide.docked-right,
 .zero-floating-ball.no-autohide.docked-left,
 .zero-floating-ball.no-autohide.idle.dock-right,
@@ -1727,7 +1660,6 @@
     opacity: 0.92 !important;
 }
 
-/* ── 多面板展开微菜单 ── */
 .zero-ball-menu {
     position: absolute;
     display: flex;
@@ -1793,9 +1725,6 @@
     }
 }
 
-
-
-/* Name dialogs can also be nested inside group managers. */
 #zero-modal .zero-name-dialog {
     box-sizing: border-box;
     min-width: 0;
@@ -1914,6 +1843,16 @@
     white-space: nowrap;
 }
 
+#zero-quick-editor .zero-editor-var {
+    display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 6px;
+    border:1px solid var(--SmartThemeBorderColor);border-radius:6px;font-size:12px;
+}
+#zero-quick-editor .zero-editor-var strong {overflow-wrap:anywhere}
+#zero-quick-editor .zero-editor-var button {
+    padding:3px 6px;font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;color:inherit;
+    background:var(--SmartThemeChatTintColor);border:0;border-radius:5px;
+}
+#zero-quick-editor .zero-editor-var button:hover {color:var(--SmartThemeQuoteColor);background:var(--z-tint)}
 #zero-quick-editor .zero-find-dock {
     display: flex;
     flex: 1 0 auto;

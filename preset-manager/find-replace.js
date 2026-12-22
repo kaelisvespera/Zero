@@ -1,10 +1,12 @@
+import { T as __xT } from "../textTable.js?v=1.1.14";
 export function literalMatches(text, needle) {
-    if (!needle) return [];
+    if (!needle)
+        return [];
     const positions = [];
-    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) positions.push(at);
+    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length))
+        positions.push(at);
     return positions;
 }
-
 function revealSelection(textarea, at) {
     const style = getComputedStyle(textarea);
     const mirror = document.createElement('div');
@@ -16,7 +18,7 @@ function revealSelection(textarea, at) {
         inset: '0 auto auto 0', boxSizing: 'border-box', width: textarea.clientWidth + 'px',
     });
     const mark = document.createElement('span');
-    mark.textContent = '\u200b';
+    mark.textContent = __xT("FI3");
     mirror.append(textarea.value.slice(0, at), mark, textarea.value.slice(at));
     document.body.append(mirror);
     try {
@@ -25,11 +27,11 @@ function revealSelection(textarea, at) {
         if (y < textarea.scrollTop || y + line > textarea.scrollTop + textarea.clientHeight) {
             textarea.scrollTop = Math.max(0, y - textarea.clientHeight / 2);
         }
-    } finally {
+    }
+    finally {
         mirror.remove();
     }
 }
-
 export function mountFindReplace(panel, textarea) {
     const query = panel.querySelector('[data-quick-find]');
     const replacement = panel.querySelector('[data-quick-replacement]');
@@ -40,22 +42,25 @@ export function mountFindReplace(panel, textarea) {
     let lastDraft, lastNeedle, matches = [], current = -1, timer;
     const refresh = () => {
         const draft = textarea.value, needle = query.value;
-        if (draft === lastDraft && needle === lastNeedle) return;
+        if (draft === lastDraft && needle === lastNeedle)
+            return;
         lastDraft = draft;
         lastNeedle = needle;
         matches = literalMatches(draft, needle);
         current = -1;
     };
     const show = (message = '') => {
-        status.textContent = !query.value ? '—' : !matches.length ? '0 处' : current < 0 ? matches.length + ' 处匹配' : (current + 1) + ' / ' + matches.length;
+        status.textContent = !query.value ? __xT("OH3") : !matches.length ? __xT("KF4Ollus") : current < 0 ? matches.length + __xT("VoVV_uPNUkA") : (current + 1) + ' / ' + matches.length;
         note.textContent = message || defaultNote;
         buttons.forEach(button => { button.disabled = !matches.length; });
     };
     const schedule = () => {
-        if (!panel.open) return;
+        if (!panel.open)
+            return;
         clearTimeout(timer);
         timer = setTimeout(() => {
-            if (!panel.isConnected || !panel.open) return;
+            if (!panel.isConnected || !panel.open)
+                return;
             refresh();
             show();
         }, 80);
@@ -70,12 +75,14 @@ export function mountFindReplace(panel, textarea) {
     };
     const navigate = backwards => {
         refresh();
-        if (!matches.length) return show();
+        if (!matches.length)
+            return show();
         if (current < 0) {
             if (backwards) {
                 const index = matches.findLastIndex(at => at < textarea.selectionStart);
                 select(index < 0 ? matches.length - 1 : index);
-            } else {
+            }
+            else {
                 const index = matches.findIndex(at => at >= textarea.selectionStart);
                 select(index < 0 ? 0 : index);
             }
@@ -83,26 +90,37 @@ export function mountFindReplace(panel, textarea) {
         }
         select((current + (backwards ? -1 : 1) + matches.length) % matches.length);
     };
-    panel.addEventListener('toggle', () => { if (panel.open) { refresh(); show(); } else clearTimeout(timer); });
+    panel.addEventListener('toggle', () => { if (panel.open) {
+        refresh();
+        show();
+    }
+    else
+        clearTimeout(timer); });
     query.addEventListener('input', schedule);
     textarea.addEventListener('input', schedule);
-    textarea.addEventListener('click', () => { current = -1; if (panel.open) show(); });
+    textarea.addEventListener('click', () => { current = -1; if (panel.open)
+        show(); });
     query.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' || event.isComposing) return;
+        if (event.key !== 'Enter' || event.isComposing)
+            return;
         event.preventDefault();
         navigate(event.shiftKey);
     });
     panel.addEventListener('click', event => {
         const action = event.target.closest('[data-quick-find-action]')?.dataset.quickFindAction;
-        if (!action) return;
-        if (action === 'previous' || action === 'next') return navigate(action === 'previous');
+        if (!action)
+            return;
+        if (action === 'previous' || action === 'next')
+            return navigate(action === 'previous');
         refresh();
-        if (!matches.length) return show();
+        if (!matches.length)
+            return show();
         const count = matches.length;
         const text = replacement.value;
         if (action === 'all') {
             textarea.value = textarea.value.split(query.value).join(text);
-        } else {
+        }
+        else {
             const cursorMatch = current >= 0 ? current : matches.findIndex(at => at >= textarea.selectionStart);
             const at = matches[cursorMatch < 0 ? 0 : cursorMatch];
             textarea.setRangeText(text, at, at + query.value.length, 'end');
@@ -110,6 +128,6 @@ export function mountFindReplace(panel, textarea) {
         refresh();
         textarea.dispatchEvent(new Event('input', { bubbles: true }));
         clearTimeout(timer);
-        show(action === 'all' ? '已替换 ' + count + ' 处，未保存' : '已替换 1 处，未保存');
+        show(action === 'all' ? __xT("IT8oC-ORkZz") + count + __xT("2QrPyhBdesrQk5k_") : __xT("3Ozq5Wm5F0g3NQTX8V5fBZ-GTjZsU0"));
     });
 }

@@ -1,133 +1,149 @@
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from './shared-groups.js';
-
-/**
- * Zero Preset Manager - Data Layer
- * Handles preset loading, toggling, switching, snapshots, and groups.
- * Performance: openai module is cached after first import.
- */
-
+import { T as __xT } from "../textTable.js?v=1.1.14";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.14";
 const MODULE_NAME = 'zero';
-
-// ─── Settings helpers ───
 function getSettings() {
     const ctx = SillyTavern.getContext();
     if (!ctx.extensionSettings[MODULE_NAME]) {
         ctx.extensionSettings[MODULE_NAME] = { groups: {}, snapshots: [], hidden: {}, linkages: {}, uiState: { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {}, enablePresetOpLog: true } };
     }
     const s = ctx.extensionSettings[MODULE_NAME];
-    if (!s.hidden) s.hidden = {};
-    if (!s.linkages) s.linkages = {};
-    if (!s.uiState) s.uiState = { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {}, enablePresetOpLog: true };
-    if (s.uiState.enablePresetOpLog === undefined) s.uiState.enablePresetOpLog = true;
-    if (!s.uiState.scrollPositions) s.uiState.scrollPositions = {};
+    if (!s.hidden)
+        s.hidden = {};
+    if (!s.linkages)
+        s.linkages = {};
+    if (!s.uiState)
+        s.uiState = { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {}, enablePresetOpLog: true };
+    if (s.uiState.enablePresetOpLog === undefined)
+        s.uiState.enablePresetOpLog = true;
+    if (!s.uiState.scrollPositions)
+        s.uiState.scrollPositions = {};
     return s;
 }
 function saveSettings() {
     SillyTavern.getContext().saveSettingsDebounced();
 }
-
-// ─── Cached openai module ───
+export const StitchOrigins = {
+    get(name) {
+        const data = getSettings().stitchOrigins;
+        return data && Object.hasOwn(data, name) ? data[name] : {};
+    },
+    write(name, records) {
+        const data = getSettings().stitchOrigins ??= {};
+        if (records)
+            Object.defineProperty(data, name, { value: records, configurable: true, enumerable: true, writable: true });
+        else
+            delete data[name];
+        saveSettings();
+    },
+    copyGroups(name, groups) {
+        const map = getSettings().groups ??= {};
+        if (groups)
+            map[name] = structuredClone(groups);
+        else
+            delete map[name];
+        saveSettings();
+    },
+    rename(from, to) {
+        const rows = this.get(from);
+        if (Object.keys(rows).length) {
+            this.write(to, rows);
+            this.write(from, null);
+        }
+    }
+};
 let _openaiModule = null;
 let _openaiPending = null;
 export async function getOpenai() {
-    if (_openaiModule) return _openaiModule;
-    return _openaiPending ??= import('../../../../openai.js')
+    if (_openaiModule)
+        return _openaiModule;
+    return _openaiPending ??= import("../../../../openai.js")
         .then(module => (_openaiModule = module))
         .catch(error => { console.warn('[Zero] OpenAI module unavailable:', error); return null; })
         .finally(() => { _openaiPending = null; });
 }
-/** Pre-warm openai import (fire-and-forget) */
 export function preloadOpenai() {
-    getOpenai().catch(() => {});
+    getOpenai().catch(() => { });
 }
-
-// ─── UI State Manager ───
 export const UiStateManager = {
     get() {
         return getSettings().uiState;
     },
     save(changes) {
         const s = getSettings();
-        if (!s.uiState) s.uiState = { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {} };
+        if (!s.uiState)
+            s.uiState = { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {} };
         Object.assign(s.uiState, changes);
         saveSettings();
     },
-    /** Save scroll position for a tab (debounced externally) */
     saveScrollPos(tabId, scrollTop) {
         const state = this.get();
-        if (!state.scrollPositions) state.scrollPositions = {};
+        if (!state.scrollPositions)
+            state.scrollPositions = {};
         state.scrollPositions[tabId] = scrollTop;
-        // Don't call saveSettings() here — caller uses debounce
     },
-    /** Get saved scroll position for a tab */
     getScrollPos(tabId) {
         const state = this.get();
         return (state.scrollPositions && state.scrollPositions[tabId]) || 0;
     }
 };
-
-// ─── Preset Cache ───
 let presetSwitches = 0;
 let _preset = null;
 let _presetNames = null;
-
-// ═══════════════════════════════════════
-//  Preset Manager
-// ═══════════════════════════════════════
 export const PresetManager = {
-    /** Returns cached preset (sync), or null if not yet loaded */
     cached() { return _preset; },
-
     getPromptManager() {
-        if (_openaiModule?.promptManager) return _openaiModule.promptManager;
-        if (window.promptManager) return window.promptManager;
-        if (window.openai?.promptManager) return window.openai.promptManager;
+        if (_openaiModule?.promptManager)
+            return _openaiModule.promptManager;
+        if (window.promptManager)
+            return window.promptManager;
+        if (window.openai?.promptManager)
+            return window.openai.promptManager;
         const ctx = window.SillyTavern?.getContext?.();
-        if (ctx?.promptManager) return ctx.promptManager;
-        if (ctx?.getOpenaiModule?.()?.promptManager) return ctx.getOpenaiModule().promptManager;
+        if (ctx?.promptManager)
+            return ctx.promptManager;
+        if (ctx?.getOpenaiModule?.()?.promptManager)
+            return ctx.getOpenaiModule().promptManager;
         return null;
     },
-
     loadSync({ updateCache = true } = {}) {
         try {
             const promptManager = this.getPromptManager();
             const ctx = window.SillyTavern?.getContext?.();
             const pm = ctx?.getPresetManager?.('openai');
-            if (!pm) return updateCache ? _preset : null;
-
+            if (!pm)
+                return updateCache ? _preset : null;
             const presetName = pm.getSelectedPresetName() || 'Default';
             const presetObj = pm.getCompletionPresetByName?.(presetName);
             const liveOrder = promptManager?.getPromptOrderForCharacter?.(promptManager.activeCharacter);
             const promptOrder = liveOrder?.length ? liveOrder : (presetOrderIds(presetObj) ?? []);
-
             const presetMapById = new Map();
             const presetMapByName = new Map();
             if (presetObj && Array.isArray(presetObj.prompts)) {
                 for (const x of presetObj.prompts) {
-                    if (x.identifier) presetMapById.set(x.identifier, x);
-                    if (x.name) presetMapByName.set(x.name, x);
+                    if (x.identifier)
+                        presetMapById.set(x.identifier, x);
+                    if (x.name)
+                        presetMapByName.set(x.name, x);
                 }
             }
-
-            const liveById = !updateCache && Array.isArray(promptManager?.serviceSettings?.prompts)
+            const liveById = Array.isArray(promptManager?.serviceSettings?.prompts)
                 ? new Map(promptManager.serviceSettings.prompts.filter(p => p?.identifier).map(p => [p.identifier, p])) : null;
             let prompts = [];
             if (Array.isArray(promptOrder) && promptOrder.length > 0) {
                 prompts = promptOrder.map(row => {
                     const orderItem = typeof row === 'string' ? { identifier: row } : row;
-                    if (!orderItem?.identifier) return null;
+                    if (!orderItem?.identifier)
+                        return null;
                     const p = liveById ? liveById.get(orderItem.identifier) : promptManager?.getPromptById?.(orderItem.identifier);
                     const presetP = presetMapById.get(orderItem.identifier) ||
                         (p ? (presetMapByName.get(p.name) || presetMapById.get(p.name)) : null) ||
                         presetMapByName.get(orderItem.identifier);
-
-                    if (!p && !presetP) return null;
+                    if (!p && !presetP)
+                        return null;
                     const base = presetP || p;
-
                     if (updateCache && p && presetP && presetP.content !== undefined) {
                         p.content = presetP.content;
                     }
-
                     return {
                         ...(p || {}),
                         ...(presetP || {}),
@@ -137,7 +153,6 @@ export const PresetManager = {
                     };
                 }).filter(Boolean);
             }
-
             if (prompts.length === 0 && presetObj && Array.isArray(presetObj.prompts)) {
                 prompts = presetObj.prompts.map(p => ({
                     ...p,
@@ -146,55 +161,51 @@ export const PresetManager = {
                     enabled: p.enabled !== false
                 }));
             }
-
-            if (!prompts.length && (!updateCache || !_preset)) return null;
-
+            if (!prompts.length && (!updateCache || !_preset))
+                return null;
             const loaded = {
                 name: presetName,
                 prompts: prompts
             };
-
-            if (updateCache) _preset = loaded;
+            if (updateCache)
+                _preset = loaded;
             return loaded;
-        } catch (e) {
+        }
+        catch (e) {
             return updateCache ? _preset : null;
         }
     },
-
     async load() {
         const syncPreset = this.loadSync();
-        if (syncPreset) return syncPreset;
-
+        if (syncPreset)
+            return syncPreset;
         const openai = await getOpenai();
         const promptManager = openai.promptManager;
         const pm = window.SillyTavern?.getContext?.()?.getPresetManager?.('openai');
-        
         const presetName = pm?.getSelectedPresetName() || 'Default';
         const presetObj = pm?.getCompletionPresetByName?.(presetName);
         const promptOrder = promptManager?.getPromptOrderForCharacter?.(promptManager.activeCharacter) || [];
-        
         const presetMapById = new Map();
         const presetMapByName = new Map();
         if (presetObj && Array.isArray(presetObj.prompts)) {
             for (const x of presetObj.prompts) {
-                if (x.identifier) presetMapById.set(x.identifier, x);
-                if (x.name) presetMapByName.set(x.name, x);
+                if (x.identifier)
+                    presetMapById.set(x.identifier, x);
+                if (x.name)
+                    presetMapByName.set(x.name, x);
             }
         }
-
         const prompts = promptOrder.map(orderItem => {
             const p = promptManager ? promptManager.getPromptById(orderItem.identifier) : null;
             const presetP = presetMapById.get(orderItem.identifier) ||
                 (p ? (presetMapByName.get(p.name) || presetMapById.get(p.name)) : null) ||
                 presetMapByName.get(orderItem.identifier);
-            
-            if (!p && !presetP) return null;
+            if (!p && !presetP)
+                return null;
             const base = presetP || p;
-
             if (p && presetP && presetP.content !== undefined) {
                 p.content = presetP.content;
             }
-            
             return {
                 ...(p || {}),
                 ...(presetP || {}),
@@ -203,18 +214,13 @@ export const PresetManager = {
                 enabled: orderItem.enabled
             };
         }).filter(Boolean);
-
         _preset = {
             name: presetName,
             prompts: prompts
         };
-        
-        // Clean up garbage quietly in the background
         setTimeout(() => this.cleanupGarbage(), 2000);
-        
         return _preset;
     },
-
     listNamesSync() {
         try {
             const ctx = SillyTavern.getContext();
@@ -227,9 +233,8 @@ export const PresetManager = {
                     return { names, active };
                 }
             }
-        } catch (e) {}
-
-        // Fallback to DOM if context is unavailable or returns empty
+        }
+        catch (e) { }
         let names = [];
         let active = 'Default';
         const selectEl = document.getElementById('settings_preset_openai');
@@ -241,9 +246,7 @@ export const PresetManager = {
         }
         return { names, active };
     },
-
     async listNames() {
-        // Try to get names from SillyTavern context first (more reliable)
         try {
             const ctx = SillyTavern.getContext();
             const pm = ctx.getPresetManager?.('openai');
@@ -255,11 +258,10 @@ export const PresetManager = {
                     return { names, active };
                 }
             }
-        } catch (e) {
+        }
+        catch (e) {
             console.warn('[Zero] Failed to get preset list from context:', e);
         }
-
-        // Fallback to DOM if context is unavailable or returns empty
         let names = [];
         let active = '';
         const selectEl = document.getElementById('settings_preset_openai');
@@ -271,24 +273,26 @@ export const PresetManager = {
         }
         return { names, active };
     },
-
     isSwitchingPreset() { return presetSwitches > 0; },
-
     async switchPreset(name, options = {}) {
         presetSwitches++;
-        try { return await this._applyPreset(name, options); }
-        finally { presetSwitches--; }
+        try {
+            return await this._applyPreset(name, options);
+        }
+        finally {
+            presetSwitches--;
+        }
     },
-
     async _applyPreset(name, options) {
         const select = document.getElementById('settings_preset_openai');
         const option = Array.from(select?.options || []).find(o => o.textContent.trim() === name)
             ?? Array.from(select?.options || []).find(o => o.value === name);
-        if (!option) return false;
-
+        if (!option)
+            return false;
         const target = option.textContent.trim();
         const openai = await getOpenai();
-        if (!select.isConnected || !Array.from(select.options).includes(option)) return false;
+        if (!select.isConnected || !Array.from(select.options).includes(option))
+            return false;
         const { eventSource, event_types } = SillyTavern.getContext();
         const activeName = () => openai?.oai_settings?.preset_settings_openai;
         const matches = () => select.value === option.value && (!activeName() || activeName() === target);
@@ -296,101 +300,112 @@ export const PresetManager = {
         if (select.value !== option.value) {
             const after = event_types?.OAI_PRESET_CHANGED_AFTER;
             const detach = eventSource?.removeListener ?? eventSource?.off;
-            if (!awaited && !(after && typeof eventSource?.on === 'function' && typeof detach === 'function')) return false;
+            if (!awaited && !(after && typeof eventSource?.on === 'function' && typeof detach === 'function'))
+                return false;
             let finish, timer;
             const fallback = awaited ? null : new Promise(resolve => {
-                finish = () => { if (matches()) resolve(true); };
+                finish = () => { if (matches())
+                    resolve(true); };
                 eventSource.on(after, finish);
                 timer = setTimeout(() => resolve(false), 5000);
             });
             try {
                 select.value = option.value;
                 select.dispatchEvent(new Event('change', { bubbles: true }));
-                if (awaited) await openai.getPresetApplicationPromise();
-                else if (!await fallback) return false;
-            } catch (error) {
+                if (awaited)
+                    await openai.getPresetApplicationPromise();
+                else if (!await fallback)
+                    return false;
+            }
+            catch (error) {
                 console.warn('[Zero] Preset did not finish applying:', error);
                 return false;
-            } finally {
-                clearTimeout(timer);
-                if (finish) detach.call(eventSource, after, finish);
             }
-        } else if (awaited) {
-            try { await openai.getPresetApplicationPromise(); }
-            catch { return false; }
+            finally {
+                clearTimeout(timer);
+                if (finish)
+                    detach.call(eventSource, after, finish);
+            }
         }
-        if (!matches()) return false;
+        else if (awaited) {
+            try {
+                await openai.getPresetApplicationPromise();
+            }
+            catch {
+                return false;
+            }
+        }
+        if (!matches())
+            return false;
         this.invalidate();
-        if (!options.skipLinkage) window.triggerZeroApiLinkage?.(target);
+        if (!options.skipLinkage)
+            window.triggerZeroApiLinkage?.(target);
         return true;
     },
-
-    // ─── Native render batch gate ────────────────────────────────────────────
-    // Instead of calling promptManager.saveServiceSettings() + renderDebounced()
-    // on EVERY individual toggle, we accumulate all in-memory mutations and flush
-    // them to the native PromptManager in a single batch 300ms after the last
-    // operation. flushNativeRender() is also called as a gate before closeUI()
-    // to guarantee the native list is always eventually consistent.
     _nativeFlushTimer: null,
     _nativeFlushPm: null,
-
     _scheduleNativeFlush(promptManager) {
-        if (promptManager) this._nativeFlushPm = promptManager;
+        if (promptManager)
+            this._nativeFlushPm = promptManager;
         clearTimeout(this._nativeFlushTimer);
         this._nativeFlushTimer = setTimeout(() => this.flushNativeRender(), 120);
     },
-
     flushNativeRender() {
         clearTimeout(this._nativeFlushTimer);
         this._nativeFlushTimer = null;
         const pm = this._nativeFlushPm;
         this._nativeFlushPm = null;
-        if (!pm) return;
-        if (typeof pm.saveServiceSettings === 'function') {
-            Promise.resolve(pm.saveServiceSettings()).catch(error => console.error('[Zero] Native save failed:', error));
+        if (!pm)
+            return;
+        try {
+            Promise.resolve(pm.saveServiceSettings?.()).catch(error => console.error('[Zero] Native save failed:', error));
+        }
+        catch (error) {
+            console.error('[Zero] Native save failed:', error);
+        }
+        try {
+            if (typeof pm.render === 'function') {
+                Promise.resolve(pm.render(false)).catch(error => console.error('[Zero] Native render failed:', error));
+            }
+            else
+                pm.renderDebounced?.();
+        }
+        catch (error) {
+            console.error('[Zero] Native render failed:', error);
         }
         const ctx = window.SillyTavern?.getContext?.();
         if (typeof ctx?.saveSettingsDebounced === 'function') {
             ctx.saveSettingsDebounced();
         }
     },
-    // ─────────────────────────────────────────────────────────────────────────
-
     async togglePrompt(identifier, enabled) {
-        HistoryManager.record();
         const ctx = window.SillyTavern?.getContext?.();
         const pm = ctx?.getPresetManager?.('openai');
         const activePresetName = _preset?.name || pm?.getSelectedPresetName?.();
-        
         const resolvedMap = resolvePromptConstraints(activePresetName, new Map([[identifier, enabled]]), _preset?.prompts);
         if (resolvedMap.size > 0) {
             await this.batchToggleMap(resolvedMap, false, activePresetName);
         }
     },
-
-    /** Batch update from a Map<identifier, enabled> */
     async batchToggleMap(toggleMap, skipOpLog = false, explicitPresetName = null) {
-        HistoryManager.record();
-        if (!_preset) await this.load();
-
+        if (!_preset)
+            await this.load();
         const ctx = window.SillyTavern?.getContext?.();
         const pm = ctx?.getPresetManager?.('openai');
         const activePresetName = pm?.getSelectedPresetName?.();
         const targetPresetName = explicitPresetName || _preset?.name || activePresetName || 'Default';
         const isActivePreset = Boolean(activePresetName && activePresetName === targetPresetName);
-
-        // 1. Mutate local _preset cache in memory (instant UI consistency)
+        HistoryManager.record({ name: targetPresetName });
         if (_preset?.name === targetPresetName && Array.isArray(_preset.prompts)) {
             _preset.prompts.forEach(p => {
                 if (toggleMap.has(p.identifier)) {
                     p.enabled = toggleMap.get(p.identifier);
-                } else if (p.name && toggleMap.has(p.name)) {
+                }
+                else if (p.name && toggleMap.has(p.name)) {
                     p.enabled = toggleMap.get(p.name);
                 }
             });
         }
-
-        // 2. Sync to promptManager (for active preset)
         const promptManager = this.getPromptManager();
         if (isActivePreset && promptManager) {
             const promptOrder = promptManager.getPromptOrderForCharacter(promptManager.activeCharacter) || [];
@@ -402,7 +417,8 @@ export const PresetManager = {
                     const en = toggleMap.has(o.identifier) ? toggleMap.get(o.identifier) : toggleMap.get(o.name);
                     o.enabled = en;
                     changed = true;
-                    if (tokenCounts) tokenCounts[o.identifier] = null;
+                    if (tokenCounts)
+                        tokenCounts[o.identifier] = null;
                 }
             });
             if (Array.isArray(promptManager.prompts)) {
@@ -416,8 +432,6 @@ export const PresetManager = {
                 this._scheduleNativeFlush(promptManager);
             }
         }
-
-        // 3. Sync to target preset object in SillyTavern's PresetManager (both active & non-active presets)
         if (pm) {
             const presetObj = pm.getCompletionPresetByName?.(targetPresetName);
             if (presetObj) {
@@ -425,7 +439,8 @@ export const PresetManager = {
                     presetObj.prompts.forEach(p => {
                         if (toggleMap.has(p.identifier)) {
                             p.enabled = toggleMap.get(p.identifier);
-                        } else if (p.name && toggleMap.has(p.name)) {
+                        }
+                        else if (p.name && toggleMap.has(p.name)) {
                             p.enabled = toggleMap.get(p.name);
                         }
                     });
@@ -438,59 +453,58 @@ export const PresetManager = {
                                     o.enabled = toggleMap.has(o.identifier) ? toggleMap.get(o.identifier) : toggleMap.get(o.name);
                                 }
                             });
-                        } else if (item && (toggleMap.has(item.identifier) || (item.name && toggleMap.has(item.name)))) {
+                        }
+                        else if (item && (toggleMap.has(item.identifier) || (item.name && toggleMap.has(item.name)))) {
                             item.enabled = toggleMap.has(item.identifier) ? toggleMap.get(item.identifier) : toggleMap.get(item.name);
                         }
                     });
                 }
             }
         }
-
-        // 4. Trigger lightweight debounced settings save
         if (typeof ctx?.saveSettingsDebounced === 'function') {
             ctx.saveSettingsDebounced();
         }
-
         if (!skipOpLog && toggleMap && toggleMap.size > 0) {
             const currentPresetName = targetPresetName;
             const promptItems = new Map();
             const allPrompts = _preset?.prompts || [];
+            const lookup = new Map();
+            for (const p of allPrompts) {
+                const key = String(p.identifier);
+                if (!lookup.has(key))
+                    lookup.set(key, p);
+                if (p.name && !lookup.has(p.name))
+                    lookup.set(p.name, p);
+            }
             for (const [id, en] of toggleMap.entries()) {
-                const p = allPrompts.find(x => String(x.identifier) === String(id) || x.name === id);
+                const p = lookup.get(String(id));
                 const uniqueKey = p ? (p.identifier !== undefined && p.identifier !== null ? String(p.identifier) : (p.name || id)) : id;
                 const name = p ? (p.name || p.identifier) : id;
                 promptItems.set(uniqueKey, { name, enabled: Boolean(en) });
             }
-
             if (promptItems.size === 1) {
                 const item = Array.from(promptItems.values())[0];
-                OpLogManager.add(currentPresetName, 'toggle', '开关', item.name, item.enabled ? '切换为 [开启]' : '切换为 [关闭]');
-            } else if (promptItems.size > 1) {
+                OpLogManager.add(currentPresetName, 'toggle', __xT("0Nc3V0"), item.name, item.enabled ? __xT("EkgfnkV0E1tZ75sm5dW9hK") : __xT("EkgfnkV0E1tZ7wtOUQ19hK"));
+            }
+            else if (promptItems.size > 1) {
                 const onNames = [];
                 const offNames = [];
                 for (const item of promptItems.values()) {
-                    if (item.enabled) onNames.push(item.name); else offNames.push(item.name);
+                    if (item.enabled)
+                        onNames.push(item.name);
+                    else
+                        offNames.push(item.name);
                 }
-                OpLogManager.add(
-                    currentPresetName,
-                    'batch_toggle',
-                    '批量开关',
-                    `批量修改 ${promptItems.size} 个条目`,
-                    `开启 ${onNames.length} 个，关闭 ${offNames.length} 个`,
-                    { on: onNames, off: offNames }
-                );
+                OpLogManager.add(currentPresetName, 'batch_toggle', __xT("L3ttTkVCXwA"), `${__xT("KmjSRM6ldJ07sz")}${promptItems.size}${__xT("VoVlK-HyF9x")}`, `${__xT("Z-Sso_lT")}${onNames.length}${__xT("2Qr-TABdpdhO-fb8")}${offNames.length}${__xT("WiOIsz")}`, { on: onNames, off: offNames });
             }
         }
-
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import('../preset-manager/utils.js').then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.14").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
     },
-
     invalidate() { _preset = null; _presetNames = null; },
-
     renameSettings(oldName, newName) {
         const s = getSettings();
         if (s.groups && s.groups[oldName]) {
@@ -512,182 +526,160 @@ export const PresetManager = {
                 }
             });
         }
+        StitchOrigins.rename(oldName, newName);
         SnapshotGroupManager.renameSettings(oldName, newName);
         OpLogManager.renameSettings(oldName, newName);
         saveSettings();
     },
-
     async save() {
         this.flushNativeRender();
-        // Find SillyTavern's native "Update Preset" button
-        // Chat Completion (OpenAI/Claude/etc) is usually #update_oai_preset
         let btn = document.getElementById('update_oai_preset');
-        
-        // Fallback: look for other active preset manager buttons
         if (!btn || btn.offsetParent === null) {
             const btns = Array.from(document.querySelectorAll('[data-preset-manager-update]'))
                 .filter(b => b.offsetParent !== null);
-            if (btns.length > 0) btn = btns[0];
+            if (btns.length > 0)
+                btn = btns[0];
         }
-        
         if (btn) {
             btn.click();
             return true;
         }
         return false;
     },
-
     async cleanupGarbage() {
-        // Disabled to prevent race conditions that wipe valid prompt/group mappings on page reload/lag.
     }
 };
-
 export async function detectPresetRenames() {
     try {
         const ctx = SillyTavern.getContext();
         const pm = ctx.getPresetManager?.('openai');
-        if (!pm) return;
-
-        // 1. Get all available preset names from SillyTavern
+        if (!pm)
+            return;
         const activePresets = pm.getCompletionPresetNames?.() || [];
-        if (activePresets.length === 0) return;
-
-        // 2. Identify preset names currently stored in our settings
+        if (activePresets.length === 0)
+            return;
         const s = getSettings();
         const storedPresets = new Set();
         if (s.snapshots && Array.isArray(s.snapshots)) {
             s.snapshots.forEach(snap => {
-                if (snap.presetName) storedPresets.add(snap.presetName);
+                if (snap.presetName)
+                    storedPresets.add(snap.presetName);
             });
         }
-        if (s.groups) Object.keys(s.groups).forEach(name => storedPresets.add(name));
-        if (s.hidden) Object.keys(s.hidden).forEach(name => storedPresets.add(name));
-        if (s.linkages) Object.keys(s.linkages).forEach(name => storedPresets.add(name));
-
-        // 3. Find orphaned presets (in our settings but not active in SillyTavern)
+        if (s.groups)
+            Object.keys(s.groups).forEach(name => storedPresets.add(name));
+        if (s.hidden)
+            Object.keys(s.hidden).forEach(name => storedPresets.add(name));
+        if (s.linkages)
+            Object.keys(s.linkages).forEach(name => storedPresets.add(name));
         const orphaned = Array.from(storedPresets).filter(name => !activePresets.includes(name));
-        if (orphaned.length === 0) return;
-
-        // 4. Find new presets (active in SillyTavern but not in our settings)
+        if (orphaned.length === 0)
+            return;
         const brandNew = activePresets.filter(name => !storedPresets.has(name));
-        if (brandNew.length === 0) return;
-
-        // 5. For each brand new preset, see if it matches an orphaned preset
+        if (brandNew.length === 0)
+            return;
         for (const newName of brandNew) {
             const newPrompts = await getPresetPromptsWithEnabled(newName);
-            if (newPrompts.length === 0) continue;
-
+            if (newPrompts.length === 0)
+                continue;
             const newIds = new Set(newPrompts.map(p => p.identifier));
-
             for (const oldName of orphaned) {
-                // Get prompt identifiers from old preset snapshots
                 const oldSnaps = s.snapshots.filter(snap => snap.presetName === oldName);
-                
-                // Let's also check if we have groups or other structures for this old preset
                 const hasOldData = oldSnaps.length > 0 || (s.groups && s.groups[oldName]);
-                if (!hasOldData) continue;
-
-                // Collect all unique prompt IDs from the old snapshots/groups to compare
+                if (!hasOldData)
+                    continue;
                 const oldIds = new Set();
                 oldSnaps.forEach(snap => {
-                    if (snap.entries) snap.entries.forEach(e => oldIds.add(e.id));
+                    if (snap.entries)
+                        snap.entries.forEach(e => oldIds.add(e.id));
                 });
-                
-                // Fallback to prompt groups if no snapshots exist yet
                 if (oldIds.size === 0 && s.groups && s.groups[oldName]) {
                     s.groups[oldName].forEach(g => {
-                        if (g.pids) g.pids.forEach(id => oldIds.add(id));
+                        if (g.pids)
+                            g.pids.forEach(id => oldIds.add(id));
                     });
                 }
-
-                if (oldIds.size === 0) continue;
-
-                // Compare the ID sets: if they are identical or highly similar, it's a rename!
+                if (oldIds.size === 0)
+                    continue;
                 let matches = 0;
                 oldIds.forEach(id => {
-                    if (newIds.has(id)) matches++;
+                    if (newIds.has(id))
+                        matches++;
                 });
-
                 const similarity = matches / Math.max(oldIds.size, newIds.size);
-                if (similarity >= 0.95) { // 95% or higher ID match
+                if (similarity >= 0.95) {
                     console.log(`[Zero] Detected preset rename from "${oldName}" to "${newName}". Auto-migrating snapshots and settings.`);
                     PresetManager.renameSettings(oldName, newName);
-                    // Remove oldName from orphaned list so it doesn't match multiple times
                     const idx = orphaned.indexOf(oldName);
-                    if (idx !== -1) orphaned.splice(idx, 1);
+                    if (idx !== -1)
+                        orphaned.splice(idx, 1);
                     break;
                 }
             }
         }
-    } catch (e) {
+    }
+    catch (e) {
         console.error('[Zero] Failed to auto-detect preset renames:', e);
     }
 }
-
-/** Read prompts and their current toggle (enabled) states from a preset name */
 export async function getPresetPromptsWithEnabled(presetName) {
     try {
         const ctx = SillyTavern.getContext();
         const pm = ctx.getPresetManager?.('openai');
-        if (!pm) return [];
+        if (!pm)
+            return [];
         const presetData = pm.getCompletionPresetByName(presetName);
-        if (!presetData || !presetData.prompts) return [];
-
+        if (!presetData || !presetData.prompts)
+            return [];
         let orderList = [];
         if (Array.isArray(presetData.prompt_order) && presetData.prompt_order.length > 0) {
             const globalOrder = presetData.prompt_order.find(item => item && String(item.character_id) === '100001');
             if (globalOrder && Array.isArray(globalOrder.order)) {
                 orderList = globalOrder.order;
-            } else {
+            }
+            else {
                 const first = presetData.prompt_order[0];
                 if (first && Array.isArray(first.order)) {
                     orderList = first.order;
-                } else {
+                }
+                else {
                     orderList = presetData.prompt_order.filter(item => item && item.identifier);
                 }
             }
         }
-
         const enabledMap = new Map();
         orderList.forEach(po => {
             if (po && po.identifier) {
                 enabledMap.set(po.identifier, po.enabled === true);
             }
         });
-
         return presetData.prompts
             .filter(p => enabledMap.has(p.identifier))
             .map(p => ({
-                identifier: p.identifier,
-                name: p.name || p.identifier,
-                enabled: enabledMap.get(p.identifier),
-                content: p.content || ''
-            }));
-    } catch (e) {
+            identifier: p.identifier,
+            name: p.name || p.identifier,
+            enabled: enabledMap.get(p.identifier),
+            content: p.content || ''
+        }));
+    }
+    catch (e) {
         console.error('[Zero] Failed to read prompts for preset:', presetName, e);
         return [];
     }
 }
-
-// ═══════════════════════════════════════
-//  Snapshot Manager
-// ═══════════════════════════════════════
 export const SnapshotManager = {
-    /** Return snapshots for a specific preset (or all if no name given) */
     list(presetName) {
         const all = getSettings().snapshots || [];
-        if (!presetName) return all;
+        if (!presetName)
+            return all;
         return all.filter(s => s.presetName === presetName);
     },
-
     async create(name, preset, overrideParams = null) {
         HistoryManager.record();
         const decouple = UiStateManager.get().decoupleJailbreak === true;
-
         let snapEntries;
         let samplingParams = null;
         let additionalParams = null;
-
         if (decouple) {
             const jbGroups = GroupManager.getJailbreakGroups(preset.name);
             const jbPromptIds = new Set();
@@ -695,24 +687,26 @@ export const SnapshotManager = {
             snapEntries = preset.prompts
                 .filter(p => !jbPromptIds.has(p.identifier))
                 .map(p => ({ id: p.identifier, n: p.name, e: p.enabled }));
-        } else {
+        }
+        else {
             snapEntries = preset.prompts.map(p => ({ id: p.identifier, n: p.name, e: p.enabled }));
             if (overrideParams) {
                 samplingParams = overrideParams.samplingParams;
                 additionalParams = overrideParams.additionalParams;
-            } else {
+            }
+            else {
                 try {
                     const params = await SamplingParamsHelper.read();
                     if (params) {
                         samplingParams = params.sampling;
                         additionalParams = params.additional;
                     }
-                } catch (e) {
+                }
+                catch (e) {
                     console.warn('[Zero] Failed to read sampling params for snapshot:', e);
                 }
             }
         }
-
         const snap = {
             id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
             name,
@@ -723,25 +717,26 @@ export const SnapshotManager = {
             additionalParams
         };
         const s = getSettings();
-        if (!s.snapshots) s.snapshots = [];
+        if (!s.snapshots)
+            s.snapshots = [];
         s.snapshots.unshift(snap);
         saveSettings();
         return snap;
     },
-
     delete(id) {
         HistoryManager.record();
         const s = getSettings();
         s.snapshots = (s.snapshots || []).filter(x => x.id !== id);
         saveSettings();
     },
-
     rename(id, newName) {
         HistoryManager.record();
         const snap = (getSettings().snapshots || []).find(x => x.id === id);
-        if (snap) { snap.name = newName; saveSettings(); }
+        if (snap) {
+            snap.name = newName;
+            saveSettings();
+        }
     },
-
     async overwrite(id, preset) {
         HistoryManager.record();
         const snap = (getSettings().snapshots || []).find(x => x.id === id);
@@ -750,7 +745,6 @@ export const SnapshotManager = {
             let snapEntries;
             let samplingParams = null;
             let additionalParams = null;
-
             if (decouple) {
                 const jbGroups = GroupManager.getJailbreakGroups(preset.name);
                 const jbPromptIds = new Set();
@@ -758,7 +752,8 @@ export const SnapshotManager = {
                 snapEntries = preset.prompts
                     .filter(p => !jbPromptIds.has(p.identifier))
                     .map(p => ({ id: p.identifier, n: p.name, e: p.enabled }));
-            } else {
+            }
+            else {
                 snapEntries = preset.prompts.map(p => ({ id: p.identifier, n: p.name, e: p.enabled }));
                 try {
                     const params = await SamplingParamsHelper.read();
@@ -766,43 +761,45 @@ export const SnapshotManager = {
                         samplingParams = params.sampling;
                         additionalParams = params.additional;
                     }
-                } catch (e) {
+                }
+                catch (e) {
                     console.warn('[Zero] Failed to read sampling params for snapshot:', e);
                 }
             }
-
             snap.presetName = preset.name;
             snap.ts = Date.now();
+            delete snap.library;
             snap.entries = snapEntries;
             snap.samplingParams = samplingParams;
             snap.additionalParams = additionalParams;
             saveSettings();
         }
     },
-
-    /** Returns diff array: [{id, name, snapEnabled, curEnabled, type}] */
     diff(snapshot, preset) {
         const decouple = UiStateManager.get().decoupleJailbreak === true;
-
         let jbPromptIds = new Set();
         if (decouple) {
             const jbGroups = GroupManager.getJailbreakGroups(preset.name);
             jbGroups.forEach(g => g.ids.forEach(id => jbPromptIds.add(id)));
         }
-
         const curMap = new Map();
         preset.prompts.forEach(p => {
             if (!decouple || !jbPromptIds.has(p.identifier)) {
                 curMap.set(p.identifier, p);
             }
         });
-
         const result = [];
         for (const e of snapshot.entries) {
             const c = curMap.get(e.id);
-            if (!c) { result.push({ id: e.id, name: e.n, snapEnabled: e.e, curEnabled: null, type: 'missing' }); }
-            else if (c.enabled !== e.e) { result.push({ id: e.id, name: e.n, snapEnabled: e.e, curEnabled: c.enabled, type: 'changed' }); }
-            else { result.push({ id: e.id, name: e.n, snapEnabled: e.e, curEnabled: c.enabled, type: 'same' }); }
+            if (!c) {
+                result.push({ id: e.id, name: e.n, snapEnabled: e.e, curEnabled: null, type: 'missing' });
+            }
+            else if (c.enabled !== e.e) {
+                result.push({ id: e.id, name: e.n, snapEnabled: e.e, curEnabled: c.enabled, type: 'changed' });
+            }
+            else {
+                result.push({ id: e.id, name: e.n, snapEnabled: e.e, curEnabled: c.enabled, type: 'same' });
+            }
         }
         preset.prompts.forEach(p => {
             if ((!decouple || !jbPromptIds.has(p.identifier)) && !snapshot.entries.find(e => e.id === p.identifier)) {
@@ -811,23 +808,19 @@ export const SnapshotManager = {
         });
         return result;
     },
-
     async apply(snapshot, preset) {
         if (!preset || snapshot.presetName !== preset.name || PresetManager.listNamesSync().active !== preset.name) {
             throw new Error('Snapshot target preset is not active');
         }
         const map = new Map();
         snapshot.entries.forEach(e => map.set(e.id, e.e));
-
         const decouple = UiStateManager.get().decoupleJailbreak === true;
-
         if (preset && Array.isArray(preset.prompts)) {
             let jbPromptIds = new Set();
             if (decouple) {
                 const jbGroups = GroupManager.getJailbreakGroups(preset.name);
                 jbGroups.forEach(g => g.ids.forEach(id => jbPromptIds.add(id)));
             }
-
             const snapIds = new Set(snapshot.entries.map(e => e.id));
             preset.prompts.forEach(p => {
                 if (!snapIds.has(p.identifier) && (!decouple || !jbPromptIds.has(p.identifier))) {
@@ -835,40 +828,32 @@ export const SnapshotManager = {
                 }
             });
         }
-
         await PresetManager.batchToggleMap(map, true, preset.name);
-        OpLogManager.add(preset?.name || snapshot.presetName, 'snapshot_apply', '应用快照', snapshot.name, `恢复至快照「${snapshot.name}」状态`);
-
+        PresetManager.flushNativeRender();
+        window.dispatchEvent(new CustomEvent('zero-snapshot-applied', { detail: { presetName: preset.name } }));
+        OpLogManager.add(preset?.name || snapshot.presetName, 'snapshot_apply', __xT("36Q_UJ_C3YA"), snapshot.name, `${__xT("0Tr3y9_iid89qJ3s")}${snapshot.name}${__xT("MSDTJa76")}`);
         if (!decouple && snapshot.samplingParams) {
             await SamplingParamsHelper.apply(snapshot.samplingParams, snapshot.additionalParams);
         }
     },
-
-    /** Categorizes snapshot entries for mapping to a preset */
     async computeMapping(snapshot, preset, sourcePrompts = [], similarityThreshold = 0.8) {
         const snapEntries = snapshot.entries || [];
         const currentPrompts = preset.prompts || [];
-
-        // Read manual linkages from local storage
         let manualLinks = {};
         try {
             const links = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
             const keyPair = `${snapshot.presetName}::${preset.name}`;
             manualLinks = links[keyPair] || {};
-        } catch (e) {
+        }
+        catch (e) {
             console.error('[Zero] Failed to read zero_manual_links:', e);
         }
-
         const matched = [];
         const missing = [];
         const unmatchedTargetPrompts = new Set(currentPrompts);
         const matchedSourceIds = new Set();
-
-        // Build lookup maps for performance
         const currentPromptsMap = new Map(currentPrompts.map(p => [p.identifier, p]));
         const sourcePromptsMap = new Map(sourcePrompts.map(p => [p.identifier, p]));
-
-        // 1. Match by exact ID
         snapEntries.forEach(se => {
             const tgt = currentPromptsMap.get(se.id);
             if (tgt) {
@@ -877,10 +862,9 @@ export const SnapshotManager = {
                 unmatchedTargetPrompts.delete(tgt);
             }
         });
-
-        // 2. Match by manual linkages
         snapEntries.forEach(se => {
-            if (matchedSourceIds.has(se.id)) return;
+            if (matchedSourceIds.has(se.id))
+                return;
             const targetId = manualLinks[se.id];
             if (targetId) {
                 const tgt = currentPromptsMap.get(targetId);
@@ -891,8 +875,6 @@ export const SnapshotManager = {
                 }
             }
         });
-
-        // 3. Match by Name (case-insensitive, trimmed)
         const unmatchedTargetByName = new Map();
         unmatchedTargetPrompts.forEach(p => {
             const cleanName = (p.name || '').trim().toLowerCase();
@@ -900,12 +882,12 @@ export const SnapshotManager = {
                 unmatchedTargetByName.set(cleanName, p);
             }
         });
-
         snapEntries.forEach(se => {
-            if (matchedSourceIds.has(se.id)) return;
+            if (matchedSourceIds.has(se.id))
+                return;
             const cleanName = (se.n || '').trim().toLowerCase();
-            if (!cleanName) return;
-
+            if (!cleanName)
+                return;
             const tgt = unmatchedTargetByName.get(cleanName);
             if (tgt && unmatchedTargetPrompts.has(tgt)) {
                 matched.push({ snapEntry: se, targetPrompt: tgt, type: 'name' });
@@ -914,62 +896,53 @@ export const SnapshotManager = {
                 unmatchedTargetByName.delete(cleanName);
             }
         });
-
-        // 4. Match by content similarity (if sourcePrompts are available and threshold > 0, and setting is enabled)
         const compareEnabled = UiStateManager.get().migrateContentCompare !== false;
         if (compareEnabled && Array.isArray(sourcePrompts) && sourcePrompts.length > 0 && similarityThreshold > 0) {
-            // Pre-calculate bigrams for unmatched source and target prompts once
             const sourceInfos = new Map();
             for (const se of snapEntries) {
-                if (matchedSourceIds.has(se.id)) continue;
+                if (matchedSourceIds.has(se.id))
+                    continue;
                 const sourceP = sourcePromptsMap.get(se.id);
                 if (sourceP && typeof sourceP.content === 'string' && sourceP.content.trim()) {
                     sourceInfos.set(se.id, getBigrams(sourceP.content));
                 }
             }
-
             const targetInfos = new Map();
             for (const p of unmatchedTargetPrompts) {
                 if (typeof p.content === 'string' && p.content.trim()) {
                     targetInfos.set(p.identifier, getBigrams(p.content));
                 }
             }
-
             let comparisonsCount = 0;
             for (const se of snapEntries) {
-                if (matchedSourceIds.has(se.id)) continue;
+                if (matchedSourceIds.has(se.id))
+                    continue;
                 const info1 = sourceInfos.get(se.id);
-                if (!info1) continue;
-
+                if (!info1)
+                    continue;
                 let bestMatch = null;
                 let highestScore = -1;
-
                 for (const p of unmatchedTargetPrompts) {
                     const info2 = targetInfos.get(p.identifier);
-                    if (!info2) continue;
-
+                    if (!info2)
+                        continue;
                     const b1 = info1.cleanStr.length - 1;
                     const b2 = info2.cleanStr.length - 1;
-                    if (b1 <= 0 || b2 <= 0) continue;
-
-                    // Length-based maximum possible score check
+                    if (b1 <= 0 || b2 <= 0)
+                        continue;
                     const maxPossible = (2.0 * Math.min(b1, b2)) / (b1 + b2);
-                    if (maxPossible < similarityThreshold || maxPossible <= highestScore) continue;
-
+                    if (maxPossible < similarityThreshold || maxPossible <= highestScore)
+                        continue;
                     const score = getStringSimilarityFromInfos(info1, info2);
                     comparisonsCount++;
-
-                    // Yield to the event loop every 300 comparisons to prevent UI thread blocking
                     if (comparisonsCount % 300 === 0) {
                         await new Promise(resolve => setTimeout(resolve, 0));
                     }
-
                     if (score >= similarityThreshold && score > highestScore) {
                         highestScore = score;
                         bestMatch = p;
                     }
                 }
-
                 if (bestMatch) {
                     matched.push({
                         snapEntry: se,
@@ -982,33 +955,23 @@ export const SnapshotManager = {
                 }
             }
         }
-
-        // 5. Anything left in snapEntries is missing
         snapEntries.forEach(se => {
             if (!matchedSourceIds.has(se.id)) {
                 missing.push(se);
             }
         });
-
-        // Anything left in unmatchedTargetPrompts is new
         const newEntries = Array.from(unmatchedTargetPrompts);
-
         return { matched, missing, newEntries };
     },
-
     async applySmart(snapshot, preset, resolvedToggles, saveAsCopyName = null, keepHistoricalParams = true) {
         HistoryManager.record();
-
-        // 1. Batch toggle the prompt states
-        await PresetManager.batchToggleMap(resolvedToggles);
-
-        // 2. Apply sampling params if available, decoupleJailbreak is false, and keepHistoricalParams is true
+        await PresetManager.batchToggleMap(resolvedToggles, false, preset.name);
+        PresetManager.flushNativeRender();
+        window.dispatchEvent(new CustomEvent('zero-snapshot-applied', { detail: { presetName: preset.name } }));
         const decouple = UiStateManager.get().decoupleJailbreak === true;
         if (!decouple && keepHistoricalParams && snapshot.samplingParams) {
             await SamplingParamsHelper.apply(snapshot.samplingParams, snapshot.additionalParams);
         }
-
-        // 3. Save as copy in the current preset if requested
         if (saveAsCopyName && preset) {
             const nextPreset = await PresetManager.load();
             return await this.create(saveAsCopyName, nextPreset, keepHistoricalParams ? {
@@ -1019,79 +982,86 @@ export const SnapshotManager = {
         return null;
     }
 };
-
-// ═══════════════════════════════════════
-//  Group Manager
-// ═══════════════════════════════════════
 const sharedCollapse = new Map();
-
 export const GroupManager = {
     _isBaibaiMode() {
         return UiStateManager.get().compatBaibaiGroups === true;
     },
-
     _getOpenaiSettings() {
-        if (_openaiModule?.oai_settings) return _openaiModule.oai_settings;
+        if (_openaiModule?.oai_settings)
+            return _openaiModule.oai_settings;
         if (typeof window !== 'undefined') {
-            if (window.oai_settings) return window.oai_settings;
-            if (window.openai?.oai_settings) return window.openai.oai_settings;
+            if (window.oai_settings)
+                return window.oai_settings;
+            if (window.openai?.oai_settings)
+                return window.openai.oai_settings;
             const ctx = window.SillyTavern?.getContext?.();
-            if (ctx?.oai_settings) return ctx.oai_settings;
-            if (ctx?.getOpenaiModule?.()?.oai_settings) return ctx.getOpenaiModule().oai_settings;
+            if (ctx?.oai_settings)
+                return ctx.oai_settings;
+            if (ctx?.getOpenaiModule?.()?.oai_settings)
+                return ctx.getOpenaiModule().oai_settings;
         }
         return null;
     },
-
     _readSharedPreset(presetName, metadataOnly = false) {
-        if (!presetName) return null;
+        if (!presetName)
+            return null;
         try {
             const ctx = SillyTavern.getContext();
             const presetManager = ctx.getPresetManager?.('openai');
             const saved = presetManager?.getCompletionPresetByName?.(presetName);
             const live = this._getOpenaiSettings();
             const isActive = live?.preset_settings_openai === presetName;
-            const livePayload = isActive ? readGroupPayload(live) : null;
-            const payload = livePayload ?? readGroupPayload(saved);
-            if (!payload) return null;
-            if (metadataOnly) return { payload };
             const selected = isActive || (!live?.preset_settings_openai && presetManager?.getSelectedPresetName?.() === presetName);
             const manager = selected ? PresetManager.getPromptManager() : null;
+            const service = manager?.serviceSettings;
+            const livePayload = (isActive ? readGroupPayload(live) : null)
+                ?? (service && (!service.preset_settings_openai || service.preset_settings_openai === presetName)
+                    ? readGroupPayload(service) : null);
+            const payload = livePayload ?? readGroupPayload(saved);
+            if (!payload)
+                return null;
+            if (!payload.groups.length && !Object.keys(payload.prompts ?? {}).length && !this.sharedEditor(presetName)
+                && (getSettings().groups?.[presetName]?.length || (this._isBaibaiMode() && saved?.extensions?.entryGrouping)))
+                return null;
+            if (metadataOnly)
+                return { payload };
             const currentOrder = manager?.getPromptOrderForCharacter?.(manager.activeCharacter);
             const order = currentOrder?.length ? currentOrder : presetOrderIds(saved);
-            const prompts = currentOrder?.length ? manager?.serviceSettings?.prompts : null;
-            return { payload, order, prompts: prompts ?? (livePayload ? live.prompts : null) ?? saved?.prompts };
-        } catch (error) {
+            const prompts = currentOrder?.length ? service?.prompts : livePayload ? live?.prompts : null;
+            const definitions = Array.isArray(prompts) && Array.isArray(saved?.prompts)
+                ? prompts.concat(saved.prompts) : prompts ?? saved?.prompts;
+            return { payload, order, prompts: definitions };
+        }
+        catch (error) {
             console.warn('[Zero] Could not read shared groups:', error);
             return null;
         }
     },
-
     hasShared(presetName) {
         return Boolean(this._readSharedPreset(presetName, true));
     },
-
     sharedEditor(presetName) {
         const bridge = globalThis[groupBridgeKey];
         return bridge?.canEdit(presetName) ? bridge : null;
     },
-
     isReadOnly(presetName) {
         return this.hasShared(presetName) && !this.sharedEditor(presetName);
     },
-
     _getBaibaiGroups(presetName) {
-        if (!presetName) return [];
+        if (!presetName)
+            return [];
         try {
             const ctx = SillyTavern.getContext();
             const pm = ctx.getPresetManager ? ctx.getPresetManager('openai') : null;
             const preset = pm && typeof pm.getCompletionPresetByName === 'function' ? pm.getCompletionPresetByName(presetName) : null;
-            // Fallback: entryGrouping format
             const entryGrouping = preset?.extensions?.entryGrouping;
             if (entryGrouping) {
                 let rawEntries = [];
                 if (Array.isArray(entryGrouping)) {
                     rawEntries = entryGrouping;
-                } else if (typeof entryGrouping === 'object') {
+                }
+                else if (typeof entryGrouping === 'object') {
                     rawEntries = entryGrouping.groups || entryGrouping.entries || entryGrouping.entryGroups || entryGrouping.items || [];
                 }
                 if (Array.isArray(rawEntries) && rawEntries.length > 0) {
@@ -1102,18 +1072,21 @@ export const GroupManager = {
                     const zeroGroupMap = new Map();
                     const zeroGroupByName = new Map();
                     zeroGroups.forEach(zg => {
-                        if (zg.id) zeroGroupMap.set(zg.id, zg);
-                        if (zg.name) zeroGroupByName.set(zg.name, zg);
+                        if (zg.id)
+                            zeroGroupMap.set(zg.id, zg);
+                        if (zg.name)
+                            zeroGroupByName.set(zg.name, zg);
                     });
-
                     rawEntries.forEach((entry, idx) => {
-                        if (!entry || typeof entry !== 'object') return;
+                        if (!entry || typeof entry !== 'object')
+                            return;
                         const gid = String(entry.id || ('eg_' + idx));
-                        const name = String(entry.name || '未命名分组');
+                        const name = String(entry.name || __xT("AnUllQJcyWLFg2"));
                         let memberIds = [];
                         if (Array.isArray(entry.memberIdentifiers)) {
                             memberIds = entry.memberIdentifiers.filter(id => allPromptIds.includes(id));
-                        } else if (entry.startIdentifier && entry.endIdentifier) {
+                        }
+                        else if (entry.startIdentifier && entry.endIdentifier) {
                             const sIdx = allPromptIds.indexOf(entry.startIdentifier);
                             const eIdx = allPromptIds.indexOf(entry.endIdentifier);
                             if (sIdx >= 0 && eIdx >= 0) {
@@ -1122,11 +1095,9 @@ export const GroupManager = {
                                 memberIds = allPromptIds.slice(from, to + 1);
                             }
                         }
-
                         const zeroMeta = zeroGroupMap.get(gid) || zeroGroupByName.get(name);
                         const isSingle = entry.single !== undefined ? Boolean(entry.single) : Boolean(zeroMeta?.single);
                         const gType = entry.type || zeroMeta?.type || 'normal';
-
                         groups.push({
                             id: gid,
                             name,
@@ -1141,142 +1112,163 @@ export const GroupManager = {
                     return groups;
                 }
             }
-        } catch (e) {
+        }
+        catch (e) {
             console.error('[Zero] Error reading BaiBai preset groups:', e);
         }
         return [];
     },
-
     get(presetName) {
         const shared = this._readSharedPreset(presetName);
-        if (shared) return projectGroups(shared.payload, shared.order, shared.prompts, sharedCollapse.get(presetName));
+        if (shared)
+            return projectGroups(shared.payload, shared.order, shared.prompts, sharedCollapse.get(presetName));
         const groups = getSettings().groups ?? {};
-        if (Object.hasOwn(groups, presetName)) return groups[presetName];
+        if (Object.hasOwn(groups, presetName))
+            return groups[presetName];
         return this._isBaibaiMode() ? this._getBaibaiGroups(presetName) : [];
     },
-
     _save(presetName, groups) {
         const bridge = this.sharedEditor(presetName);
-        if (bridge) return bridge.write(presetName, serializeGroups(groups, this._readSharedPreset(presetName, true)?.payload));
-        if (this.hasShared(presetName)) return false;
+        if (bridge)
+            return bridge.write(presetName, serializeGroups(groups, this._readSharedPreset(presetName, true)?.payload));
+        if (this.hasShared(presetName))
+            return false;
         const s = getSettings();
-        if (!s.groups) s.groups = {};
+        if (!s.groups)
+            s.groups = {};
         Object.defineProperty(s.groups, presetName, { value: groups, enumerable: true, configurable: true, writable: true });
         saveSettings();
+        window.dispatchEvent(new Event('zero-local-groups-changed'));
         return true;
     },
-
     create(presetName, name, prompts = [], identifiers = []) {
-        if (this.isReadOnly(presetName)) return;
+        if (this.isReadOnly(presetName))
+            return;
         const wanted = new Set(identifiers.map(String));
         const ids = [];
         for (const prompt of prompts) {
             const id = String(prompt.identifier);
-            if (wanted.delete(id)) ids.push(id);
+            if (wanted.delete(id))
+                ids.push(id);
         }
-        if (identifiers.length && !ids.length) return;
-        if (!this.sharedEditor(presetName)) HistoryManager.record();
+        if (identifiers.length && !ids.length)
+            return;
+        if (!this.sharedEditor(presetName))
+            HistoryManager.record();
         const members = new Set(ids);
         const groups = this.get(presetName).map(g => members.size ? { ...g, ids: g.ids.filter(id => !members.has(String(id))) } : g);
         const g = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, ids, col: false };
         groups.push(g);
         return this._save(presetName, groups) ? g : undefined;
     },
-
     remove(presetName, gid) {
-        if (this.isReadOnly(presetName)) return;
-        if (!this.sharedEditor(presetName)) HistoryManager.record();
+        if (this.isReadOnly(presetName))
+            return;
+        if (!this.sharedEditor(presetName))
+            HistoryManager.record();
         this._save(presetName, this.get(presetName).filter(g => g.id !== gid));
     },
-
     rename(presetName, gid, n) {
-        if (this.isReadOnly(presetName)) return;
-        if (!this.sharedEditor(presetName)) HistoryManager.record();
+        if (this.isReadOnly(presetName))
+            return;
+        if (!this.sharedEditor(presetName))
+            HistoryManager.record();
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
-        if (g) { g.name = n; this._save(presetName, groups); }
+        if (g) {
+            g.name = n;
+            this._save(presetName, groups);
+        }
     },
-
     assign(presetName, gid, identifiers) {
-        if (this.isReadOnly(presetName)) return;
-        if (!this.sharedEditor(presetName)) HistoryManager.record();
+        if (this.isReadOnly(presetName))
+            return;
+        if (!this.sharedEditor(presetName))
+            HistoryManager.record();
         const groups = this.get(presetName);
         const tgt = groups.find(x => x.id === gid);
-        if (!tgt) return;
-        for (const g of groups) g.ids = g.ids.filter(id => !identifiers.includes(id));
+        if (!tgt)
+            return;
+        for (const g of groups)
+            g.ids = g.ids.filter(id => !identifiers.includes(id));
         tgt.ids.push(...new Set(identifiers));
         this._save(presetName, groups);
     },
-
     unassign(presetName, identifier) {
-        if (this.isReadOnly(presetName)) return;
-        if (!this.sharedEditor(presetName)) HistoryManager.record();
+        if (this.isReadOnly(presetName))
+            return;
+        if (!this.sharedEditor(presetName))
+            HistoryManager.record();
         const groups = this.get(presetName);
         const idsToRemove = Array.isArray(identifier) ? identifier : [identifier];
-        for (const g of groups) g.ids = g.ids.filter(id => !idsToRemove.includes(id));
+        for (const g of groups)
+            g.ids = g.ids.filter(id => !idsToRemove.includes(id));
         this._save(presetName, groups);
     },
-
     setCollapse(presetName, gid, collapsed) {
         if (this.hasShared(presetName)) {
-            if (!sharedCollapse.has(presetName)) sharedCollapse.set(presetName, new Map());
+            if (!sharedCollapse.has(presetName))
+                sharedCollapse.set(presetName, new Map());
             sharedCollapse.get(presetName).set(gid, Boolean(collapsed));
             return;
         }
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
-        if (g && g.col !== collapsed) { g.col = collapsed; this._save(presetName, groups); }
+        if (g && g.col !== collapsed) {
+            g.col = collapsed;
+            this._save(presetName, groups);
+        }
     },
-
     setSingle(presetName, gid, isSingle) {
-        if (this.hasShared(presetName) || this.sharedEditor(presetName)) return;
+        if (this.hasShared(presetName) || this.sharedEditor(presetName))
+            return;
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
-        if (g) { g.single = isSingle; this._save(presetName, groups); }
+        if (g) {
+            g.single = isSingle;
+            this._save(presetName, groups);
+        }
     },
-
-    /** Set group type: 'normal' | 'jailbreak' */
     setType(presetName, gid, type) {
-        if (this.hasShared(presetName) || this.sharedEditor(presetName)) return;
+        if (this.hasShared(presetName) || this.sharedEditor(presetName))
+            return;
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
-        if (g) { g.type = type; this._save(presetName, groups); }
+        if (g) {
+            g.type = type;
+            this._save(presetName, groups);
+        }
     },
-
-    /** Returns all jailbreak-type groups for a preset */
     getJailbreakGroups(presetName) {
         return this.get(presetName).filter(g => g.type === 'jailbreak');
     },
-
-    /** Reorder groups by array of group ids */
     reorder(presetName, orderedIds) {
-        if (this.isReadOnly(presetName)) return;
-        if (!this.sharedEditor(presetName)) HistoryManager.record();
+        if (this.isReadOnly(presetName))
+            return;
+        if (!this.sharedEditor(presetName))
+            HistoryManager.record();
         const groups = this.get(presetName);
         const map = new Map(groups.map(g => [g.id, g]));
         const reordered = orderedIds.map(id => map.get(id)).filter(Boolean);
-        groups.forEach(g => { if (!orderedIds.includes(g.id)) reordered.push(g); });
+        groups.forEach(g => { if (!orderedIds.includes(g.id))
+            reordered.push(g); });
         reordered.forEach((g, idx) => { g.order = idx; });
         this._save(presetName, reordered);
     },
-
     migrate(sourcePresetName, targetPresetName, promptIdMap) {
-        if (this.hasShared(targetPresetName) || this.sharedEditor(targetPresetName)) return new Map();
+        if (this.hasShared(targetPresetName) || this.sharedEditor(targetPresetName))
+            return new Map();
         HistoryManager.record();
         const sourceGroups = this.get(sourcePresetName);
         const targetGroups = this.get(targetPresetName);
         const groupIdMap = new Map();
-
         sourceGroups.forEach(srcG => {
-            // Find or create group in target
             let tgtG = targetGroups.find(g => g.name === srcG.name);
             if (!tgtG) {
                 tgtG = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: srcG.name, ids: [], col: srcG.col || false, type: srcG.type || 'normal', single: srcG.single || false };
                 targetGroups.push(tgtG);
             }
             groupIdMap.set(srcG.id, tgtG.id);
-
-            // Map identifiers inside the group
             srcG.ids.forEach(srcId => {
                 const tgtId = promptIdMap.get(srcId);
                 if (tgtId && !tgtG.ids.includes(tgtId)) {
@@ -1284,100 +1276,103 @@ export const GroupManager = {
                 }
             });
         });
-
         this._save(targetPresetName, targetGroups);
         return groupIdMap;
     }
 };
-
-// ═══════════════════════════════════════
-//  Pinned Manager (In-Group Pinning)
-// ═══════════════════════════════════════
 export const PinnedManager = {
     get(presetName) {
-        if (!presetName) return new Set();
+        if (!presetName)
+            return new Set();
         const s = getSettings();
-        if (!s.pinned) s.pinned = {};
+        if (!s.pinned)
+            s.pinned = {};
         return new Set(s.pinned[presetName] || []);
     },
-
-    // Alias for get() — used in renderEntries to pre-compute once and pass down
     getSet(presetName) { return this.get(presetName); },
-
     isPinned(presetName, target) {
-        if (!presetName || !target) return false;
+        if (!presetName || !target)
+            return false;
         const set = this.get(presetName);
         if (typeof target === 'string') {
             return set.has(target);
         }
         const id = target.identifier || target.name;
-        if (!id) return false;
-        if (set.has(id)) return true;
-        if (target.identifier && set.has(target.identifier)) return true;
-        if (target.name && set.has(target.name)) return true;
+        if (!id)
+            return false;
+        if (set.has(id))
+            return true;
+        if (target.identifier && set.has(target.identifier))
+            return true;
+        if (target.name && set.has(target.name))
+            return true;
         return false;
     },
-
     isPinnedInSet(pinnedSet, target) {
-        if (!pinnedSet || !target) return false;
-        if (typeof target === 'string') return pinnedSet.has(target);
+        if (!pinnedSet || !target)
+            return false;
+        if (typeof target === 'string')
+            return pinnedSet.has(target);
         const id = target.identifier || target.name;
-        if (!id) return false;
-        if (pinnedSet.has(id)) return true;
-        if (target.identifier && pinnedSet.has(target.identifier)) return true;
-        if (target.name && pinnedSet.has(target.name)) return true;
+        if (!id)
+            return false;
+        if (pinnedSet.has(id))
+            return true;
+        if (target.identifier && pinnedSet.has(target.identifier))
+            return true;
+        if (target.name && pinnedSet.has(target.name))
+            return true;
         return false;
     },
-
     togglePin(presetName, target) {
-        if (!presetName || !target) return;
+        if (!presetName || !target)
+            return;
         HistoryManager.record();
         const s = getSettings();
-        if (!s.pinned) s.pinned = {};
+        if (!s.pinned)
+            s.pinned = {};
         const list = s.pinned[presetName] || [];
         const set = new Set(list);
-        
         const id = typeof target === 'string' ? target : (target.identifier || target.name);
-        if (!id) return;
-
+        if (!id)
+            return;
         let found = false;
         if (set.has(id)) {
             set.delete(id);
             found = true;
         }
         if (typeof target === 'object') {
-            if (target.identifier && set.has(target.identifier)) { set.delete(target.identifier); found = true; }
-            if (target.name && set.has(target.name)) { set.delete(target.name); found = true; }
+            if (target.identifier && set.has(target.identifier)) {
+                set.delete(target.identifier);
+                found = true;
+            }
+            if (target.name && set.has(target.name)) {
+                set.delete(target.name);
+                found = true;
+            }
         }
         if (!found) {
             set.add(id);
         }
-
         s.pinned[presetName] = Array.from(set);
         saveSettings();
     }
 };
-
-// ═══════════════════════════════════════
-//  Hidden Manager
-// ═══════════════════════════════════════
 export const HiddenManager = {
-    /** Returns a Set of hidden identifiers for a preset */
     get(presetName) {
         const s = getSettings();
         return new Set(s.hidden[presetName] || []);
     },
-
     hide(presetName, identifier) {
         HistoryManager.record();
         const s = getSettings();
-        if (!s.hidden[presetName]) s.hidden[presetName] = [];
+        if (!s.hidden[presetName])
+            s.hidden[presetName] = [];
         if (!s.hidden[presetName].includes(identifier)) {
             s.hidden[presetName].push(identifier);
             saveSettings();
         }
     },
-
     show(presetName, identifier) {
         HistoryManager.record();
         const s = getSettings();
@@ -1386,21 +1381,19 @@ export const HiddenManager = {
             saveSettings();
         }
     },
-
     showAll(presetName) {
         HistoryManager.record();
         const s = getSettings();
         s.hidden[presetName] = [];
         saveSettings();
     },
-
     migrate(sourcePresetName, targetPresetName, promptIdMap) {
         HistoryManager.record();
         const s = getSettings();
-        if (!s.hidden) s.hidden = {};
+        if (!s.hidden)
+            s.hidden = {};
         const sourceHidden = s.hidden[sourcePresetName] || [];
         const targetHidden = s.hidden[targetPresetName] || [];
-
         sourceHidden.forEach(srcId => {
             const tgtId = promptIdMap.get(srcId);
             if (tgtId && !targetHidden.includes(tgtId)) {
@@ -1411,19 +1404,17 @@ export const HiddenManager = {
         saveSettings();
     }
 };
-
-// ═══════════════════════════════════════
-//  Linkage Manager
-// ═══════════════════════════════════════
 export const LinkageManager = {
     get(presetName) {
         const s = getSettings();
-        if (!s.linkages) s.linkages = {};
+        if (!s.linkages)
+            s.linkages = {};
         return s.linkages[presetName] || [];
     },
     _save(presetName, list) {
         const s = getSettings();
-        if (!s.linkages) s.linkages = {};
+        if (!s.linkages)
+            s.linkages = {};
         s.linkages[presetName] = list;
         saveSettings();
     },
@@ -1440,12 +1431,10 @@ export const LinkageManager = {
         const list = this.get(presetName).filter(l => !(l.source === source && l.target === target));
         this._save(presetName, list);
     },
-
     migrate(sourcePresetName, targetPresetName, promptIdMap) {
         HistoryManager.record();
         const sourceLinks = this.get(sourcePresetName);
         const targetLinks = this.get(targetPresetName);
-
         sourceLinks.forEach(link => {
             const tgtSource = promptIdMap.get(link.source);
             const tgtTarget = promptIdMap.get(link.target);
@@ -1458,27 +1447,17 @@ export const LinkageManager = {
         this._save(targetPresetName, targetLinks);
     }
 };
-
-/**
- * Resolves single-select group constraints and linkage propagation recursively.
- * @param {string} presetName
- * @param {Map<string, boolean>|Array<{identifier: string, enabled: boolean}>|object} toggledItems
- * @param {Array<object>|Map<string, object>|null} [promptList]
- * @returns {Map<string, boolean>} Fully resolved Map of identifier/name -> enabled state
- */
 export function resolvePromptConstraints(presetName, toggledItems, promptList = null) {
     const resolvedMap = new Map();
-    if (!presetName) return resolvedMap;
-
+    if (!presetName)
+        return resolvedMap;
     const groups = GroupManager.get(presetName) || [];
     const linkages = LinkageManager.get(presetName) || [];
-
-    // Build prompt lookup tables
     const promptById = new Map();
     const promptByName = new Map();
-
     const addPromptToLookup = (p) => {
-        if (!p) return;
+        if (!p)
+            return;
         if (p.identifier !== undefined && p.identifier !== null) {
             promptById.set(String(p.identifier), p);
         }
@@ -1486,14 +1465,16 @@ export function resolvePromptConstraints(presetName, toggledItems, promptList = 
             promptByName.set(String(p.name), p);
         }
     };
-
     if (promptList instanceof Map) {
         promptList.forEach(p => addPromptToLookup(p));
-    } else if (Array.isArray(promptList)) {
+    }
+    else if (Array.isArray(promptList)) {
         promptList.forEach(p => addPromptToLookup(p));
-    } else if (_preset && Array.isArray(_preset.prompts) && _preset.name === presetName) {
+    }
+    else if (_preset && Array.isArray(_preset.prompts) && _preset.name === presetName) {
         _preset.prompts.forEach(p => addPromptToLookup(p));
-    } else {
+    }
+    else {
         try {
             const ctx = SillyTavern?.getContext?.();
             const pm = ctx?.getPresetManager?.('openai');
@@ -1501,9 +1482,9 @@ export function resolvePromptConstraints(presetName, toggledItems, promptList = 
             if (presetObj && Array.isArray(presetObj.prompts)) {
                 presetObj.prompts.forEach(p => addPromptToLookup(p));
             }
-        } catch (e) {}
+        }
+        catch (e) { }
     }
-
     const queue = [];
     if (toggledItems instanceof Map) {
         toggledItems.forEach((enabled, id) => {
@@ -1511,39 +1492,37 @@ export function resolvePromptConstraints(presetName, toggledItems, promptList = 
                 queue.push({ id: String(id), enabled: Boolean(enabled) });
             }
         });
-    } else if (Array.isArray(toggledItems)) {
+    }
+    else if (Array.isArray(toggledItems)) {
         toggledItems.forEach(item => {
             if (item && item.identifier !== undefined) {
                 queue.push({ id: String(item.identifier), enabled: Boolean(item.enabled) });
-            } else if (item && item.name !== undefined) {
+            }
+            else if (item && item.name !== undefined) {
                 queue.push({ id: String(item.name), enabled: Boolean(item.enabled) });
             }
         });
-    } else if (toggledItems && typeof toggledItems === 'object') {
+    }
+    else if (toggledItems && typeof toggledItems === 'object') {
         Object.entries(toggledItems).forEach(([id, enabled]) => {
             queue.push({ id: String(id), enabled: Boolean(enabled) });
         });
     }
-
     const visited = new Set();
-
-    while (queue.length > 0) {
-        const item = queue.shift();
+    for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
         const idStr = String(item.id).trim();
-        if (!idStr) continue;
-
+        if (!idStr)
+            continue;
         const targetEnabled = Boolean(item.enabled);
         const p = promptById.get(idStr) || promptByName.get(idStr);
         const pId = p && p.identifier !== undefined && p.identifier !== null ? String(p.identifier) : idStr;
         const pName = p && p.name ? String(p.name) : '';
-
         const visitKey = pId + ':' + targetEnabled;
-        if (visited.has(visitKey)) continue;
+        if (visited.has(visitKey))
+            continue;
         visited.add(visitKey);
-
         resolvedMap.set(pId, targetEnabled);
-
-        // A. Single-Select Group Constraint (when an entry is enabled)
         if (targetEnabled === true) {
             groups.forEach(g => {
                 if (g.single === true && Array.isArray(g.ids)) {
@@ -1566,10 +1545,9 @@ export function resolvePromptConstraints(presetName, toggledItems, promptList = 
                 }
             });
         }
-
-        // B. Linkage Propagation (when an entry is enabled or disabled)
         linkages.forEach(l => {
-            if (!l) return;
+            if (!l)
+                return;
             const srcStr = String(l.source);
             if (srcStr === pId || (pName && srcStr === pName)) {
                 const tgtStr = String(l.target);
@@ -1584,39 +1562,30 @@ export function resolvePromptConstraints(presetName, toggledItems, promptList = 
             }
         });
     }
-
     return resolvedMap;
 }
-
-// ═══════════════════════════════════════
-//  Sampling Params Helper
-// ═══════════════════════════════════════
 const SAMPLING_KEYS = [
     'temp_openai', 'top_p_openai', 'top_k_openai', 'min_p_openai', 'top_a_openai',
     'repetition_penalty_openai', 'freq_pen_openai', 'pres_pen_openai'
 ];
 const ADDITIONAL_KEYS = ['custom_include_body', 'custom_exclude_body', 'custom_include_headers'];
-
 export const SamplingParamsHelper = {
-    /** Read current values from oai_settings via the openai module */
     async read() {
         const openai = await getOpenai();
         const s = openai.oai_settings;
-        if (!s) return null;
+        if (!s)
+            return null;
         const sampling = {};
         SAMPLING_KEYS.forEach(k => { sampling[k] = s[k]; });
         const additional = {};
         ADDITIONAL_KEYS.forEach(k => { additional[k] = s[k] ?? ''; });
         return { sampling, additional };
     },
-
-    /** Write values back: update DOM inputs and dispatch change events */
     async apply(sampling, additional) {
         const openai = await getOpenai();
         const s = openai.oai_settings;
-        if (!s) return;
-
-        // Mapping from oai_settings key to DOM element id
+        if (!s)
+            return;
         const domMap = {
             temp_openai: 'temp_openai',
             top_p_openai: 'top_p_openai',
@@ -1630,12 +1599,11 @@ export const SamplingParamsHelper = {
             custom_exclude_body: 'custom_exclude_body',
             custom_include_headers: 'custom_include_headers',
         };
-
         const allParams = Object.assign({}, sampling || {}, additional || {});
         for (const [key, val] of Object.entries(allParams)) {
-            if (val === undefined || val === null) continue;
+            if (val === undefined || val === null)
+                continue;
             s[key] = val;
-            // Try to update DOM element
             const elId = domMap[key];
             if (elId) {
                 const el = document.getElementById(elId);
@@ -1649,24 +1617,20 @@ export const SamplingParamsHelper = {
         SillyTavern.getContext().saveSettingsDebounced();
     }
 };
-
-// ═══════════════════════════════════════
-//  Snapshot Group Manager
-// ═══════════════════════════════════════
 export const SnapshotGroupManager = {
     get(presetName) {
         const s = getSettings();
-        if (!s.snapshotGroups) s.snapshotGroups = {};
+        if (!s.snapshotGroups)
+            s.snapshotGroups = {};
         return s.snapshotGroups[presetName] || [];
     },
-
     _save(presetName, groups) {
         const s = getSettings();
-        if (!s.snapshotGroups) s.snapshotGroups = {};
+        if (!s.snapshotGroups)
+            s.snapshotGroups = {};
         s.snapshotGroups[presetName] = groups;
         saveSettings();
     },
-
     create(presetName, name) {
         HistoryManager.record();
         const groups = this.get(presetName);
@@ -1675,23 +1639,22 @@ export const SnapshotGroupManager = {
         this._save(presetName, groups);
         return g;
     },
-
     remove(presetName, gid) {
         HistoryManager.record();
         this._save(presetName, this.get(presetName).filter(g => g.id !== gid));
     },
-
     rename(presetName, gid, n) {
         HistoryManager.record();
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
-        if (g) { g.name = n; this._save(presetName, groups); }
+        if (g) {
+            g.name = n;
+            this._save(presetName, groups);
+        }
     },
-
     assign(presetName, gid, snapshotIds) {
         HistoryManager.record();
         const groups = this.get(presetName);
-        // Remove from all other groups first
         for (const g of groups) {
             g.sids = g.sids.filter(id => !snapshotIds.includes(id));
         }
@@ -1701,7 +1664,6 @@ export const SnapshotGroupManager = {
         }
         this._save(presetName, groups);
     },
-
     unassign(presetName, snapshotId) {
         HistoryManager.record();
         const groups = this.get(presetName);
@@ -1710,37 +1672,37 @@ export const SnapshotGroupManager = {
         }
         this._save(presetName, groups);
     },
-
     setCollapse(presetName, gid, collapsed) {
         const groups = this.get(presetName);
         const g = groups.find(x => x.id === gid);
-        if (g && g.col !== collapsed) { g.col = collapsed; this._save(presetName, groups); }
+        if (g && g.col !== collapsed) {
+            g.col = collapsed;
+            this._save(presetName, groups);
+        }
     },
-
     reorder(presetName, orderedIds) {
         HistoryManager.record();
         const groups = this.get(presetName);
         const map = new Map(groups.map(g => [g.id, g]));
         const reordered = orderedIds.map(id => map.get(id)).filter(Boolean);
-        groups.forEach(g => { if (!orderedIds.includes(g.id)) reordered.push(g); });
+        groups.forEach(g => { if (!orderedIds.includes(g.id))
+            reordered.push(g); });
         this._save(presetName, reordered);
     },
-
     renameSettings(oldName, newName) {
         const s = getSettings();
-        if (!s.snapshotGroups) return;
+        if (!s.snapshotGroups)
+            return;
         if (s.snapshotGroups[oldName]) {
             s.snapshotGroups[newName] = s.snapshotGroups[oldName];
             delete s.snapshotGroups[oldName];
         }
         saveSettings();
     },
-
     migrate(sourcePresetName, targetPresetName, snapshotIdMap) {
         HistoryManager.record();
         const sourceGroups = this.get(sourcePresetName);
         const targetGroups = this.get(targetPresetName);
-
         const finalMap = new Map(snapshotIdMap || []);
         if (finalMap.size === 0) {
             const sourceSnaps = SnapshotManager.list(sourcePresetName) || [];
@@ -1752,16 +1714,12 @@ export const SnapshotGroupManager = {
                 }
             });
         }
-
         sourceGroups.forEach(srcG => {
-            // Find or create group in target
             let tgtG = targetGroups.find(g => g.name === srcG.name);
             if (!tgtG) {
                 tgtG = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: srcG.name, sids: [], col: srcG.col || false };
                 targetGroups.push(tgtG);
             }
-
-            // Map snapshot IDs inside the group
             srcG.sids.forEach(srcSid => {
                 const tgtSid = finalMap.get(srcSid);
                 if (tgtSid && !tgtG.sids.includes(tgtSid)) {
@@ -1769,52 +1727,41 @@ export const SnapshotGroupManager = {
                 }
             });
         });
-
         this._save(targetPresetName, targetGroups);
     }
 };
-
-// ═══════════════════════════════════════
-//  Mixed Language Translation Helper
-// ═══════════════════════════════════════
 export async function zeroTranslate(text) {
-    if (typeof window.translate !== 'function') return text;
-    if (!text || text.trim() === '') return '';
-
+    if (typeof window.translate !== 'function')
+        return text;
+    if (!text || text.trim() === '')
+        return '';
     const targetLang = (window.SillyTavern?.getContext?.()?.extensionSettings?.translate?.target_language || 'zh-cn').toLowerCase();
-
     const parts = text.split(/(\n\n+)/);
     const translateIndices = [];
     const translateTexts = [];
-
     for (let i = 0; i < parts.length; i += 2) {
         const part = parts[i];
-        if (part.trim() === '') continue;
-
+        if (part.trim() === '')
+            continue;
         let needTranslate = true;
         if (targetLang.startsWith('zh')) {
-            // Target is Chinese: translate if it contains any Latin letters, Japanese Kana, or Korean Hangul
             if (!/[a-zA-Z\u3040-\u30ff\uac00-\ud7af]/.test(part)) {
                 needTranslate = false;
             }
-        } else if (targetLang.startsWith('en')) {
-            // Target is English: translate if it contains any CJK characters (Chinese, Japanese, Korean)
+        }
+        else if (targetLang.startsWith('en')) {
             if (!/[\u4e00-\u9fa5\u3040-\u30ff\uac00-\ud7af]/.test(part)) {
                 needTranslate = false;
             }
         }
-
         if (needTranslate) {
             translateIndices.push(i);
             translateTexts.push(part);
         }
     }
-
     if (translateTexts.length === 0) {
         return text;
     }
-
-    // Try batch translation to prevent rate limiting
     try {
         const combinedText = translateTexts.join('\n\n=====\n\n');
         const translatedCombined = await window.translate(combinedText);
@@ -1825,15 +1772,15 @@ export async function zeroTranslate(text) {
                     parts[translateIndices[k]] = translatedParts[k].trim();
                 }
                 return parts.join('');
-            } else {
+            }
+            else {
                 console.warn('[Zero] Batch translation parts length mismatch. Expected:', translateTexts.length, 'Got:', translatedParts.length, 'Falling back to individual translation.');
             }
         }
-    } catch (e) {
+    }
+    catch (e) {
         console.error('[Zero] Batch translation failed, falling back to individual translation:', e);
     }
-
-    // Fallback: translate paragraph-by-paragraph
     for (let k = 0; k < translateIndices.length; k++) {
         const idx = translateIndices[k];
         try {
@@ -1841,30 +1788,28 @@ export async function zeroTranslate(text) {
             if (singleTranslated) {
                 parts[idx] = singleTranslated;
             }
-        } catch (err) {
+        }
+        catch (err) {
             console.error('[Zero] Paragraph translation fallback failed for index:', idx, err);
         }
     }
-
     return parts.join('');
 }
-
-// ─── Undo / Redo History Manager ───
 let undoStack = [];
 let redoStack = [];
 let alreadyRecorded = false;
 let isRestoring = false;
-
 function safeClone(obj) {
-    if (obj === null || typeof obj !== 'object') return obj;
+    if (obj === null || typeof obj !== 'object')
+        return obj;
     if (typeof structuredClone === 'function') {
         try {
             return structuredClone(obj);
-        } catch (e) {}
+        }
+        catch (e) { }
     }
     return JSON.parse(JSON.stringify(obj));
 }
-
 export const HistoryManager = {
     clear() {
         undoStack = [];
@@ -1873,110 +1818,121 @@ export const HistoryManager = {
         isRestoring = false;
         this.updateButtonsState();
     },
-
-    captureState() {
+    captureState(scope, preparedPreset) {
         try {
             const pm = SillyTavern.getContext().getPresetManager('openai');
-            if (!pm) return null;
+            if (!pm)
+                return null;
             const { presets, preset_names } = pm.getPresetList();
             const activePresetName = pm.getSelectedPresetName();
-            
-            // Fast clone presets & names
-            const clonedPresets = safeClone(presets);
-            const clonedNames = safeClone(preset_names);
-            
-            // Fast clone Zero extension settings
+            const target = scope?.name && pm.getCompletionPresetByName(scope.name);
+            const clonedPresets = target && preparedPreset ? [preparedPreset] : safeClone(target ? [target] : presets);
+            const clonedNames = target ? [scope.name] : safeClone(preset_names);
             const zeroSettings = safeClone(getSettings());
-
-            // Clone manual links from localStorage
             let manualLinks = {};
             try {
                 manualLinks = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
-            } catch (e) {}
-
+            }
+            catch (e) { }
             return {
+                scope: target ? scope : null,
                 presets: clonedPresets,
                 preset_names: clonedNames,
                 activePresetName: activePresetName,
                 zeroSettings: zeroSettings,
                 manualLinks
             };
-        } catch (e) {
+        }
+        catch (e) {
             console.error('[Zero] Failed to capture state for undo:', e);
             return null;
         }
     },
-
-    record() {
-        if (isRestoring || alreadyRecorded) return;
-        
-        const state = this.captureState();
-        if (!state) return;
-
+    record(scope, preparedPreset) {
+        if (isRestoring || alreadyRecorded)
+            return;
+        const state = this.captureState(scope, preparedPreset);
+        if (!state)
+            return;
         alreadyRecorded = true;
         Promise.resolve().then(() => {
             alreadyRecorded = false;
         });
-        
-        // Push to undo stack
         undoStack.push(state);
-        // Limit to 5 steps
         if (undoStack.length > 5) {
             undoStack.shift();
         }
-        // Clear redo stack on new action
         redoStack = [];
-        
         this.updateButtonsState();
     },
-
+    recordCopy(toggleCopy) {
+        undoStack.push({ toggleCopy });
+        if (undoStack.length > 5)
+            undoStack.shift();
+        redoStack = [];
+        this.updateButtonsState();
+    },
+    async toggleCopy(from, to, redo) {
+        if (isRestoring)
+            return;
+        const entry = from.at(-1);
+        isRestoring = true;
+        try {
+            await entry.toggleCopy(redo);
+            if (from.at(-1) === entry)
+                to.push(from.pop());
+            window.dispatchEvent(new Event('zero-history-changed'));
+        }
+        catch (err) {
+            toastr.warning(err.message);
+        }
+        finally {
+            isRestoring = false;
+            this.updateButtonsState();
+        }
+    },
     async undo() {
-        if (undoStack.length === 0) return;
-        
-        // Capture current state to push to redo stack
-        const currentState = this.captureState();
+        if (undoStack.length === 0 || isRestoring)
+            return;
+        if (undoStack.at(-1).toggleCopy)
+            return this.toggleCopy(undoStack, redoStack, false);
+        const currentState = this.captureState(undoStack.at(-1).scope);
         if (currentState) {
             redoStack.push(currentState);
             if (redoStack.length > 5) {
                 redoStack.shift();
             }
         }
-        
         const prevState = undoStack.pop();
         await this.restoreState(prevState);
-        
         this.updateButtonsState();
         window.dispatchEvent(new Event('zero-history-changed'));
     },
-
     async redo() {
-        if (redoStack.length === 0) return;
-        
-        // Capture current state to push to undo stack
-        const currentState = this.captureState();
+        if (redoStack.length === 0 || isRestoring)
+            return;
+        if (redoStack.at(-1).toggleCopy)
+            return this.toggleCopy(redoStack, undoStack, true);
+        const currentState = this.captureState(redoStack.at(-1).scope);
         if (currentState) {
             undoStack.push(currentState);
             if (undoStack.length > 5) {
                 undoStack.shift();
             }
         }
-        
         const nextState = redoStack.pop();
         await this.restoreState(nextState);
-        
         this.updateButtonsState();
         window.dispatchEvent(new Event('zero-history-changed'));
     },
-
     async restoreState(snapshot) {
         try {
             isRestoring = true;
             const pm = SillyTavern.getContext().getPresetManager('openai');
-            if (!pm) return;
+            if (!pm)
+                return;
             const list = pm.getPresetList();
             const isKeyed = pm.isKeyedApi();
-            
-            // Build current presets map (name -> presetData)
             const currentPresetsMap = new Map();
             if (isKeyed) {
                 if (Array.isArray(list.preset_names)) {
@@ -1987,7 +1943,8 @@ export const HistoryManager = {
                         }
                     });
                 }
-            } else {
+            }
+            else {
                 if (list.preset_names && typeof list.preset_names === 'object') {
                     for (const name in list.preset_names) {
                         const idx = list.preset_names[name];
@@ -1998,10 +1955,16 @@ export const HistoryManager = {
                     }
                 }
             }
-
-            // Build snapshot presets map (name -> presetData)
             const snapshotPresetsMap = new Map();
-            if (isKeyed) {
+            if (snapshot.scope) {
+                const { name } = snapshot.scope;
+                if (!currentPresetsMap.has(name)) {
+                    toastr.warning(__xT("k2OLY80A-mfOHPRFVt9kUDKVSALPHYXigvpLcWnL"));
+                    return;
+                }
+                snapshotPresetsMap.set(name, snapshot.presets[0]);
+            }
+            else if (isKeyed) {
                 if (Array.isArray(snapshot.preset_names)) {
                     snapshot.preset_names.forEach((name, idx) => {
                         const presetData = snapshot.presets[idx];
@@ -2010,7 +1973,8 @@ export const HistoryManager = {
                         }
                     });
                 }
-            } else {
+            }
+            else {
                 if (snapshot.preset_names && typeof snapshot.preset_names === 'object') {
                     for (const name in snapshot.preset_names) {
                         const idx = snapshot.preset_names[name];
@@ -2021,136 +1985,155 @@ export const HistoryManager = {
                     }
                 }
             }
-
-            // Undo belongs to Zero, not to shared grouping edited by another extension.
             for (const name of currentPresetsMap.keys()) {
-                if (!snapshotPresetsMap.has(name)) continue;
+                if (!snapshotPresetsMap.has(name))
+                    continue;
                 const past = snapshotPresetsMap.get(name);
                 const live = GroupManager._readSharedPreset(name, true)?.payload;
-                if (!live && !readGroupPayload(past)) continue;
+                if (!live && !readGroupPayload(past))
+                    continue;
                 const updated = { ...past, extensions: { ...past.extensions } };
                 const box = { ...updated.extensions.baibaiToolkit };
-                if (live) box.presetPromptGroups = structuredClone(live);
-                else delete box.presetPromptGroups;
+                if (live) {
+                    const payload = structuredClone(live);
+                    const versions = snapshot.scope?.groupChange;
+                    if (versions?.includes(JSON.stringify(live.groups))) {
+                        const previous = readGroupPayload(past)?.groups;
+                        if (previous && !payload.groups.some(g => !previous.some(p => p.id === g.id)
+                            && Object.entries(payload.prompts || {}).some(([k, v]) => v?.groupId === g.id && !snapshot.scope.inserted.includes(k)))) {
+                            payload.groups = structuredClone(previous);
+                        }
+                    }
+                    if (snapshot.scope?.inserted?.length) {
+                        const validGroups = new Set(payload.groups.map(g => g.id));
+                        const prior = readGroupPayload(past)?.prompts;
+                        for (const id of snapshot.scope.inserted) {
+                            const assignment = prior?.[id];
+                            if (assignment && validGroups.has(assignment.groupId)) {
+                                payload.prompts ??= {};
+                                payload.prompts[id] = structuredClone(assignment);
+                            }
+                            else if (assignment && assignment.groupId == null) {
+                                payload.prompts ??= {};
+                                payload.prompts[id] = structuredClone(assignment);
+                            }
+                            else if (payload.prompts)
+                                delete payload.prompts[id];
+                        }
+                    }
+                    box.presetPromptGroups = payload;
+                }
+                else
+                    delete box.presetPromptGroups;
                 updated.extensions.baibaiToolkit = box;
                 snapshotPresetsMap.set(name, updated);
             }
-
-            // Parallel sync backend
             const syncTasks = [];
-
-            // 1. Delete presets from backend that are in current but not in snapshot
             for (const name of currentPresetsMap.keys()) {
-                if (!snapshotPresetsMap.has(name)) {
+                if (!snapshot.scope && !snapshotPresetsMap.has(name)) {
                     syncTasks.push((async () => {
                         try {
                             await pm.deletePreset(name);
-                        } catch (e) {
+                        }
+                        catch (e) {
                             console.error('[Zero] Failed to delete preset on undo/redo:', name, e);
                         }
                     })());
                 }
             }
-
-            // 2. Save/Restore presets to backend that are in snapshot and changed
             for (const [name, presetData] of snapshotPresetsMap.entries()) {
                 const currentData = currentPresetsMap.get(name);
-                if (!currentData || JSON.stringify(currentData) !== JSON.stringify(presetData)) {
+                if (snapshot.scope || !currentData || JSON.stringify(currentData) !== JSON.stringify(presetData)) {
                     syncTasks.push((async () => {
                         try {
                             await pm.savePreset(name, presetData, { skipUpdate: true });
-                        } catch (e) {
+                        }
+                        catch (e) {
                             console.error('[Zero] Failed to save preset on undo/redo:', name, e);
                         }
                     })());
                 }
             }
-
             if (syncTasks.length > 0) {
                 await Promise.all(syncTasks);
             }
-            
-            // Restore presets in SillyTavern in-memory lists
-            list.presets.length = 0;
-            const nameByIndex = Array.isArray(snapshot.preset_names) ? snapshot.preset_names : new Map(
-                Object.entries(snapshot.preset_names ?? {}).map(([name, index]) => [Number(index), name]),
-            );
-            snapshot.presets.forEach((preset, index) => {
-                const name = Array.isArray(nameByIndex) ? nameByIndex[index] : nameByIndex.get(index);
-                list.presets.push(snapshotPresetsMap.get(name) ?? preset);
-            });
-            
-            // Restore preset names
-            if (Array.isArray(list.preset_names)) {
-                list.preset_names.length = 0;
-                snapshot.preset_names.forEach(n => list.preset_names.push(n));
-            } else if (list.preset_names && typeof list.preset_names === 'object') {
-                for (const key in list.preset_names) {
-                    delete list.preset_names[key];
-                }
-                Object.assign(list.preset_names, snapshot.preset_names);
+            if (snapshot.scope) {
+                const { name } = snapshot.scope;
+                const index = Array.isArray(list.preset_names) ? list.preset_names.indexOf(name) : list.preset_names[name];
+                list.presets[index] = snapshotPresetsMap.get(name);
             }
-            
-            // Restore Zero extension settings
+            else {
+                list.presets.length = 0;
+                const nameByIndex = Array.isArray(snapshot.preset_names) ? snapshot.preset_names : new Map(Object.entries(snapshot.preset_names ?? {}).map(([name, index]) => [Number(index), name]));
+                snapshot.presets.forEach((preset, index) => {
+                    const name = Array.isArray(nameByIndex) ? nameByIndex[index] : nameByIndex.get(index);
+                    list.presets.push(snapshotPresetsMap.get(name) ?? preset);
+                });
+                if (Array.isArray(list.preset_names)) {
+                    list.preset_names.length = 0;
+                    snapshot.preset_names.forEach(n => list.preset_names.push(n));
+                }
+                else if (list.preset_names && typeof list.preset_names === 'object') {
+                    for (const key in list.preset_names)
+                        delete list.preset_names[key];
+                    Object.assign(list.preset_names, snapshot.preset_names);
+                }
+            }
             const s = getSettings();
             for (const key in s) {
                 delete s[key];
             }
             Object.assign(s, JSON.parse(JSON.stringify(snapshot.zeroSettings)));
             saveSettings();
-
-            // Restore manual links in localStorage
             if (snapshot.manualLinks) {
                 localStorage.setItem('zero_manual_links', JSON.stringify(snapshot.manualLinks));
-            } else {
+            }
+            else {
                 localStorage.removeItem('zero_manual_links');
             }
-
-            // Invalidate Zero caches
             PresetManager.invalidate();
-
-            // Restore active preset selection and ALWAYS reload preset into promptManager
-            // so SillyTavern native promptManager, BaiBai Toolkit Vue state, and Zero state reload fresh prompts!
             const currentActiveName = pm.getSelectedPresetName();
-            const targetActiveName = snapshot.activePresetName || currentActiveName;
+            if (snapshot.scope && currentActiveName !== snapshot.scope.name)
+                return;
+            const targetActiveName = snapshot.scope ? currentActiveName : snapshot.activePresetName || currentActiveName;
             if (targetActiveName) {
                 if (typeof pm.loadPreset === 'function') {
                     await pm.loadPreset(targetActiveName);
-                } else {
+                }
+                else {
                     const activeVal = pm.findPreset(targetActiveName);
                     if (activeVal !== undefined && activeVal !== null) {
                         await pm.selectPreset(activeVal);
                     }
                 }
             }
-
             const openai = await getOpenai();
-            const freshPm = openai?.promptManager || promptManager;
+            const freshPm = openai?.promptManager ?? PresetManager.getPromptManager();
             if (freshPm && typeof freshPm.render === 'function') {
                 if (typeof freshPm.renderDebounced === 'function') {
                     freshPm.renderDebounced();
-                } else {
+                }
+                else {
                     freshPm.render();
                 }
             }
-
-            // Force refresh native preset manager
-            if (typeof pm.render === 'function') pm.render();
-            else if (typeof pm.populate === 'function') pm.populate();
-        } catch (e) {
+            if (typeof pm.render === 'function')
+                pm.render();
+            else if (typeof pm.populate === 'function')
+                pm.populate();
+        }
+        catch (e) {
             console.error('[Zero] Failed to restore state:', e);
-        } finally {
+        }
+        finally {
             isRestoring = false;
         }
     },
-
     updateButtonsState() {
         const hasUndo = undoStack.length > 0;
         const hasRedo = redoStack.length > 0;
-        
         const $undoBtn = $('#zero-history-undo');
         const $redoBtn = $('#zero-history-redo');
-        
         if ($undoBtn.length) {
             $undoBtn.prop('disabled', !hasUndo).css('opacity', hasUndo ? '1' : '0.4').css('cursor', hasUndo ? 'pointer' : 'default');
         }
@@ -2159,12 +2142,11 @@ export const HistoryManager = {
         }
     }
 };
-
 const bigramCache = new Map();
 export function getBigrams(str) {
     let cached = bigramCache.get(str);
-    if (cached) return cached;
-    
+    if (cached)
+        return cached;
     const cleanStr = str.replace(/\s+/g, '');
     const bigrams = new Map();
     for (let i = 0; i < cleanStr.length - 1; i++) {
@@ -2179,15 +2161,14 @@ export function getBigrams(str) {
     }
     return result;
 }
-
 export function getStringSimilarityFromInfos(info1, info2) {
-    if (info1.cleanStr === info2.cleanStr) return 1.0;
-    if (info1.cleanStr.length < 2 || info2.cleanStr.length < 2) return 0;
-
+    if (info1.cleanStr === info2.cleanStr)
+        return 1.0;
+    if (info1.cleanStr.length < 2 || info2.cleanStr.length < 2)
+        return 0;
     let intersection = 0;
     const map1 = info1.bigrams;
     const map2 = info2.bigrams;
-
     if (map1.size < map2.size) {
         for (const [bigram, count1] of map1.entries()) {
             const count2 = map2.get(bigram);
@@ -2195,7 +2176,8 @@ export function getStringSimilarityFromInfos(info1, info2) {
                 intersection += count1 < count2 ? count1 : count2;
             }
         }
-    } else {
+    }
+    else {
         for (const [bigram, count2] of map2.entries()) {
             const count1 = map1.get(bigram);
             if (count1 > 0) {
@@ -2203,65 +2185,59 @@ export function getStringSimilarityFromInfos(info1, info2) {
             }
         }
     }
-
     return (2.0 * intersection) / (info1.cleanStr.length + info2.cleanStr.length - 2);
 }
-
 export function getStringSimilarity(str1, str2) {
-    if (!str1 || !str2) return 0;
-    if (str1 === str2) return 1.0;
-
+    if (!str1 || !str2)
+        return 0;
+    if (str1 === str2)
+        return 1.0;
     const info1 = getBigrams(str1);
     const info2 = getBigrams(str2);
-
     return getStringSimilarityFromInfos(info1, info2);
 }
-
-// ═══════════════════════════════════════
-//  Preset Operation Log Manager
-// ═══════════════════════════════════════
 export const OpLogManager = {
     get(presetName) {
         const s = getSettings();
-        if (!s.opLogs) s.opLogs = {};
-        if (!presetName) return [];
+        if (!s.opLogs)
+            s.opLogs = {};
+        if (!presetName)
+            return [];
         return s.opLogs[presetName] || [];
     },
-
     add(presetName, type, typeText, itemName, detail, itemsDetail = null) {
         if (!presetName) {
             presetName = _preset?.name || PresetManager.cached()?.name || 'Default';
         }
         const s = getSettings();
-        if (!s.opLogs) s.opLogs = {};
-        if (!s.opLogs[presetName]) s.opLogs[presetName] = [];
+        if (!s.opLogs)
+            s.opLogs = {};
+        if (!s.opLogs[presetName])
+            s.opLogs[presetName] = [];
         const list = s.opLogs[presetName];
-
         const entry = {
             id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
             ts: Date.now(),
-            type: type || 'toggle',       // 'toggle' | 'add' | 'delete' | 'rename' | 'batch_toggle' | 'snapshot_apply' | 'stitch'
-            typeText: typeText || '操作', // '开关' | '新增' | '删除' | '重命名' | '批量开关' | '应用快照' | '缝合'
+            type: type || 'toggle',
+            typeText: typeText || __xT("Gk29sK"),
             itemName: itemName || '',
             detail: detail || '',
             itemsDetail: itemsDetail || null
         };
-
         list.unshift(entry);
         if (list.length > 20) {
-            list.length = 20; // Keep up to 20 latest records
+            list.length = 20;
         }
         saveSettings();
         return entry;
     },
-
     clear(presetName) {
         const s = getSettings();
-        if (!s.opLogs) s.opLogs = {};
+        if (!s.opLogs)
+            s.opLogs = {};
         s.opLogs[presetName] = [];
         saveSettings();
     },
-
     renameSettings(oldName, newName) {
         const s = getSettings();
         if (s.opLogs && s.opLogs[oldName]) {
@@ -2271,43 +2247,32 @@ export const OpLogManager = {
         }
     }
 };
-
-// ─── Stream Manager ───
 export const StreamManager = {
-    /**
-     * 检测当前是否开启了流式输出
-     */
     isStreamEnabled() {
         const toggle = document.getElementById('stream_toggle');
         if (toggle) {
             return !!toggle.checked;
         }
         const textgen = document.getElementById('streaming_textgenerationwebui');
-        if (textgen && textgen.offsetParent !== null) return !!textgen.checked;
+        if (textgen && textgen.offsetParent !== null)
+            return !!textgen.checked;
         const kobold = document.getElementById('streaming_kobold');
-        if (kobold && kobold.offsetParent !== null) return !!kobold.checked;
+        if (kobold && kobold.offsetParent !== null)
+            return !!kobold.checked;
         const novel = document.getElementById('streaming_novel');
-        if (novel && novel.offsetParent !== null) return !!novel.checked;
-
+        if (novel && novel.offsetParent !== null)
+            return !!novel.checked;
         try {
             const ctx = SillyTavern.getContext();
             if (ctx.oai_settings && typeof ctx.oai_settings.stream_openai === 'boolean') {
                 return ctx.oai_settings.stream_openai;
             }
-        } catch (e) {}
-
+        }
+        catch (e) { }
         return false;
     },
-
-    /**
-     * 切换或设置流式输出状态
-     * @param {boolean} [enable] 指定目标状态，若未传则取反
-     * @param {boolean} [showToast=true] 是否弹出 Toast 提示
-     */
     async setStreamEnabled(enable, showToast = true) {
         const targetState = (typeof enable === 'boolean') ? enable : !this.isStreamEnabled();
-
-        // 1. 同步 OpenAI / Claude / ChatCompletion
         const toggle = document.getElementById('stream_toggle');
         if (toggle) {
             toggle.checked = targetState;
@@ -2316,16 +2281,16 @@ export const StreamManager = {
             if (typeof $ !== 'undefined') {
                 $(toggle).trigger('change');
             }
-        } else {
+        }
+        else {
             try {
                 const openai = await getOpenai();
                 if (openai && openai.oai_settings) {
                     openai.oai_settings.stream_openai = targetState;
                 }
-            } catch (e) {}
+            }
+            catch (e) { }
         }
-
-        // 2. 同步 TextGen / Kobold / NovelAI 等流式开关
         ['#streaming_textgenerationwebui', '#streaming_kobold', '#streaming_novel'].forEach(sel => {
             const el = document.querySelector(sel);
             if (el) {
@@ -2337,26 +2302,21 @@ export const StreamManager = {
                 }
             }
         });
-
-        // 3. 触发持久化保存
         try {
             const ctx = SillyTavern.getContext();
             if (typeof ctx.saveSettingsDebounced === 'function') {
                 ctx.saveSettingsDebounced();
             }
-        } catch (e) {}
-
+        }
+        catch (e) { }
         if (showToast && typeof toastr !== 'undefined') {
             if (targetState) {
-                toastr.success('已开启流式输出 (Streaming On)');
-            } else {
-                toastr.info('已关闭流式输出 (Streaming Off)');
+                toastr.success(__xT("pVACBNVMrDV68IFkZlqVQBSyhp8mkr2d1B8KoGQ5UJxfG5pIcv-t4XaEnQr"));
+            }
+            else {
+                toastr.info(__xT("OqBKdTaB0mTl3dA9gimjpsAgiAPfn9Kl7Wi8mre5nd8xb7gkwsP28H_8MtFHuz"));
             }
         }
-
         return targetState;
     }
 };
-
-
-

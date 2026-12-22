@@ -1,21 +1,14 @@
-/**
- * Zero Extension Theme & Styling Manager
- * Manages color schemes (Follow ST, Morandi Beige, Morandi Ink, Custom),
- * background transparency, custom background image URL, font family & font size.
- */
-
-import { UiStateManager } from '../qr-snapshot/state.js';
-
+import { T as __xT } from "../textTable.js?v=1.1.14";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.14";
 export const BUILTIN_THEMES = {
     follow: {
         id: 'follow',
-        name: '跟随酒馆 (默认)',
+        name: __xT("-Yp-0G5LWMIc8QANakwBi-Zi"),
         isBuiltin: true,
-        // Will fallback directly to SillyTavern native CSS variables
     },
     morandi_beige: {
         id: 'morandi_beige',
-        name: '莫兰迪米色',
+        name: __xT("bX8CNM3lmv_zU2"),
         isBuiltin: true,
         colors: {
             accent: '#967259',
@@ -33,7 +26,7 @@ export const BUILTIN_THEMES = {
     },
     morandi_ink: {
         id: 'morandi_ink',
-        name: '莫兰迪墨色',
+        name: __xT("bX8CNM3lfxkzU2"),
         isBuiltin: true,
         colors: {
             accent: '#6A8E85',
@@ -50,15 +43,13 @@ export const BUILTIN_THEMES = {
         }
     }
 };
-
 const DEFAULT_THEME_STATE = {
-    activeTheme: 'follow',        // 'follow', 'morandi_beige', 'morandi_ink', or custom ID
-    customThemes: {},             // { themeId: { id, name, colors: {...} } }
-    bgOpacity: 1.0,               // 0.1 ~ 1.0 (default 100% opaque)
-    bgImageUrl: '',               // image URL string
-    fontFamily: 'inherit',        // 'inherit', 'Microsoft YaHei', 'PingFang SC', 'Roboto', 'monospace', or custom string / @import CSS
-    fontSize: '14px',             // '12px' ~ '18px'
-    // Custom active palette buffer if editing custom theme
+    activeTheme: 'follow',
+    customThemes: {},
+    bgOpacity: 1.0,
+    bgImageUrl: '',
+    fontFamily: 'inherit',
+    fontSize: '14px',
     customPalette: {
         accent: '#4a90e2',
         bg: '#181824',
@@ -73,7 +64,6 @@ const DEFAULT_THEME_STATE = {
         info: '#2196F3'
     }
 };
-
 export const ThemeManager = {
     getSettings() {
         const state = UiStateManager.get();
@@ -82,18 +72,16 @@ export const ThemeManager = {
         }
         return state.themeState;
     },
-
     saveSettings(changes) {
         const current = this.getSettings();
         Object.assign(current, changes);
         UiStateManager.save({ themeState: current });
         this.applyTheme();
     },
-
     getThemeConfig(themeId) {
         const settings = this.getSettings();
-        if (!themeId) themeId = settings.activeTheme || 'follow';
-
+        if (!themeId)
+            themeId = settings.activeTheme || 'follow';
         if (BUILTIN_THEMES[themeId]) {
             return BUILTIN_THEMES[themeId];
         }
@@ -102,14 +90,14 @@ export const ThemeManager = {
         }
         return BUILTIN_THEMES.follow;
     },
-
     saveCustomTheme(name, colors) {
         const settings = this.getSettings();
-        if (!settings.customThemes) settings.customThemes = {};
+        if (!settings.customThemes)
+            settings.customThemes = {};
         const id = 'custom_' + Date.now();
         const newTheme = {
             id,
-            name: name || '自定义配色',
+            name: name || __xT("hQk03pDN0AgzU2"),
             isBuiltin: false,
             colors: { ...colors }
         };
@@ -118,7 +106,6 @@ export const ThemeManager = {
         this.saveSettings({ customThemes: settings.customThemes, activeTheme: id });
         return newTheme;
     },
-
     deleteCustomTheme(themeId) {
         const settings = this.getSettings();
         if (settings.customThemes && settings.customThemes[themeId]) {
@@ -131,27 +118,21 @@ export const ThemeManager = {
         }
         return false;
     },
-
-    /**
-     * Convert Hex color to RGBA with specific alpha
-     */
     hexToRgba(hex, alpha = 1) {
-        if (!hex) return `rgba(20,20,30,${alpha})`;
+        if (!hex)
+            return `rgba(20,20,30,${alpha})`;
         let c = hex.replace('#', '');
         if (c.length === 3) {
             c = c.split('').map(x => x + x).join('');
         }
-        if (c.length !== 6) return hex;
+        if (c.length !== 6)
+            return hex;
         const num = parseInt(c, 16);
         const r = (num >> 16) & 255;
         const g = (num >> 8) & 255;
         const b = num & 255;
         return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     },
-
-    /**
-     * Smart parser for custom font input (supports @import url(...), stylesheet URLs, font-family declarations & raw font names)
-     */
     parseCustomFont(fontInput) {
         if (!fontInput || typeof fontInput !== 'string') {
             return { imports: [], fontFamily: '', fontWeight: '' };
@@ -160,83 +141,63 @@ export const ThemeManager = {
         const imports = [];
         let fontFamily = '';
         let fontWeight = '';
-
-        // 1. Extract @import statements
         const importMatches = raw.match(/@import\s+(?:url\(['"]?([^'"]+)['"]?\)|['"]([^'"]+)['"])[^;]*;/gi);
         if (importMatches) {
             importMatches.forEach(m => imports.push(m.trim()));
-        } else {
-            // Check if raw text contains direct https:// URL
+        }
+        else {
             const urlMatch = raw.match(/https?:\/\/[^\s"'\)]+\.css[^\s"'\)]*/i);
             if (urlMatch) {
                 imports.push(`@import url("${urlMatch[0]}");`);
             }
         }
-
-        // 2. Extract font-family
         const familyMatch = raw.match(/font-family\s*:\s*['"]?([^;'"]+)['"]?/i);
         if (familyMatch) {
             fontFamily = familyMatch[1].trim();
-        } else {
-            // Clean up @import and CSS syntax to deduce font family name
+        }
+        else {
             let clean = raw.replace(/@import\s+[^;]+;/gi, '').replace(/https?:\/\/[^\s"'\)]+/gi, '').replace(/[\{\}\(\)]/g, '').trim();
             const bodyFontMatch = clean.match(/body\s*\{[^}]*font-family\s*:\s*['"]?([^;'"]+)['"]?/i);
             if (bodyFontMatch) {
                 fontFamily = bodyFontMatch[1].trim();
-            } else {
+            }
+            else {
                 clean = clean.replace(/body|font-weight\s*:[^;]+|normal|bold|;/gi, '').trim();
-                if (clean) fontFamily = clean;
+                if (clean)
+                    fontFamily = clean;
             }
         }
-
-        // 3. Extract font-weight
         const weightMatch = raw.match(/font-weight\s*:\s*([^;\}]+)/i);
         if (weightMatch) {
             fontWeight = weightMatch[1].trim();
         }
-
         return { imports, fontFamily, fontWeight };
     },
-
-    /**
-     * Apply active theme styles by injecting/updating <style id="zero-custom-theme-styles">
-     */
     applyTheme() {
         const settings = this.getSettings();
         const activeId = settings.activeTheme || 'follow';
         const themeConfig = this.getThemeConfig(activeId);
-
         let styleEl = document.getElementById('zero-custom-theme-styles');
         if (!styleEl) {
             styleEl = document.createElement('style');
             styleEl.id = 'zero-custom-theme-styles';
             document.head.appendChild(styleEl);
         }
-
         const opacity = settings.bgOpacity !== undefined ? settings.bgOpacity : 1.0;
         const bgUrl = (settings.bgImageUrl || '').trim();
         const fontInput = settings.fontFamily || 'inherit';
         const fontSize = settings.fontSize || '14px';
-
-        // Base Selector for Zero extension elements (targeted without heavy attribute wildcards)
         const scope = `.zero-overlay, .zero-modal, .zero-modal-card, .zero-modal-content, .zero-confirm, .zero-preview-box, .zero-multiselect-bar, #zero-preset-manager-panel, #zero-quick-editor, #comparison-overlay, #move-modal, #links-manager-modal, #standalone-regex-manager-modal, #zero-contrast-summary-modal, #zero-op-log-modal, #zero-var-rename-modal, #zero-batch-var-modal, #zero-batch-entry-var-modal, #zero-replace-confirm-modal`;
         const modalTargets = `.zero-modal, .zero-modal-card, .zero-modal-content, #zero-preset-manager-panel, #comparison-overlay, #zero-quick-editor, #links-manager-modal, #standalone-regex-manager-modal, #zero-contrast-summary-modal, #move-modal, #zero-op-log-modal`;
-
         let css = '';
-
-        // 1. Parse & Inject Custom Web Fonts (@import url(...), font-family & font-weight)
         const { imports, fontFamily, fontWeight } = this.parseCustomFont(fontInput);
-
-        // Put @import statements at the very top of <style>
         if (imports.length > 0) {
             css += imports.join('\n') + '\n';
         }
-
         if (fontInput !== 'inherit' && fontFamily) {
             const fontRule = fontFamily.includes(',') || fontFamily.includes('"') || fontFamily.includes("'")
                 ? fontFamily
                 : `'${fontFamily.replace(/'/g, "\\'")}', system-ui, -apple-system, sans-serif`;
-
             css += `
             ${scope} {
                 font-family: ${fontRule} !important;
@@ -247,8 +208,6 @@ export const ThemeManager = {
             }
             `;
         }
-
-        // Apply font-size to text containers cleanly
         css += `
         ${scope} {
             font-size: ${fontSize};
@@ -262,10 +221,7 @@ export const ThemeManager = {
             box-sizing: border-box !important;
         }
         `;
-
-        // 2. Color & Opacity Rules
         if (activeId === 'follow') {
-            // FOLLOW SILLY TAVERN (Default)
             const followBgRgba = `rgb(from var(--SmartThemeBlurTintColor-Original, var(--SmartThemeBlurTintColor, rgba(20,20,30,0.95))) r g b / ${opacity})`;
             const followSolidBg = `rgb(from var(--SmartThemeBlurTintColor-Original, var(--SmartThemeBlurTintColor, rgba(20,20,30,0.95))) r g b / 1)`;
             css += `
@@ -283,18 +239,17 @@ export const ThemeManager = {
                 --zero-warning-color: #ff8822;
                 --zero-info-color: #2196F3;
                 --zero-overlay-bg: rgba(0, 0, 0, 0.55);
-                --SmartThemeBlurTintColor: ${followBgRgba} !important;
+                /* Keep the inherited TT tint. Reassigning it to its own fallback creates a CSS cycle. */
             }
             ${modalTargets} {
                 background-color: ${followBgRgba} !important;
             }
             `;
-        } else {
-            // CUSTOM / MORANDI THEMES
+        }
+        else {
             const colors = themeConfig.colors || settings.customPalette || DEFAULT_THEME_STATE.customPalette;
             const bgRgba = this.hexToRgba(colors.bg, opacity);
             const bgSolid = this.hexToRgba(colors.bg, 1.0);
-
             css += `
             ${scope} {
                 --zero-bg-color: ${bgRgba};
@@ -328,8 +283,6 @@ export const ThemeManager = {
             }
             `;
         }
-
-        // 3. Custom Background Image handling
         if (bgUrl) {
             css += `
             ${modalTargets} {
@@ -340,20 +293,12 @@ export const ThemeManager = {
             }
             `;
         }
-
         if (styleEl.textContent !== css) {
             styleEl.textContent = css;
         }
-
-        // Synchronize scrollbar visibility
         applyScrollbarVisibility(UiStateManager.get().showScrollbar !== false);
     }
 };
-
-/**
- * 动态控制 Zero 扩展所有界面滚动条的视觉显示/隐藏
- * @param {boolean} visible 是否显示滚动条（默认 true 为显示）
- */
 export function applyScrollbarVisibility(visible = true) {
     let styleEl = document.getElementById('zero-scrollbar-styles');
     if (!styleEl) {
@@ -361,9 +306,10 @@ export function applyScrollbarVisibility(visible = true) {
         styleEl.id = 'zero-scrollbar-styles';
         document.head.appendChild(styleEl);
     }
-
+    if (styleEl.dataset.visible === String(visible))
+        return;
+    styleEl.dataset.visible = String(visible);
     if (visible) {
-        // 显示滚动条：提供统一且美观的细滚动条，不遮挡内容
         styleEl.textContent = `
             #zero-preset-manager-panel *::-webkit-scrollbar,
             .zero-modal *::-webkit-scrollbar,
@@ -433,8 +379,8 @@ export function applyScrollbarVisibility(visible = true) {
                 -ms-overflow-style: auto !important;
             }
         `;
-    } else {
-        // 隐藏滚动条：纯视觉隐藏，保留一切滚动手势和 overflow 行为
+    }
+    else {
         styleEl.textContent = `
             #zero-preset-manager-panel *::-webkit-scrollbar,
             #zero-preset-manager-panel::-webkit-scrollbar,
