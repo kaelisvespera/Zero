@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.14";
-import { escapeHtml, getPresetRegexScripts } from "./utils.js?v=1.1.14";
-import { commitView } from "./pc-work.js?v=1.1.14";
-import { readView } from "./migration.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.15";
+import { escapeHtml, getPresetRegexScripts } from "./utils.js?v=1.1.15";
+import { commitView } from "./pc-work.js?v=1.1.15";
+import { readView } from "./migration.js?v=1.1.15";
 const h = x => escapeHtml(String(x ?? ''));
 const trim = s => s.replace(/[ \t]+$/gm, '');
 const labels = { remove: __xT("V604R-w5_qZ"), unbind: __xT("KVfHX6UJ9UbIftI_"), xml: __xT("O4Ifi4Nrs5LDcZPp"), space: __xT("wl_HXzwCe55RjW_R"), regroup: __xT("npZxlkgl1DW"), review: __xT("mACA_B4NsSA") };

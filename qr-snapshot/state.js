@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.15";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -499,7 +499,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.14").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.15").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }

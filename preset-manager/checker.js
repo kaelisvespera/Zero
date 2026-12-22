@@ -1,7 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
-import { showCheckIssue } from "./pc-inspect.js?v=1.1.14";
-import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.14";
-import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
+import { touchChoices } from "./touch-picker.js?v=1.1.15";
+import { showCheckIssue } from "./pc-inspect.js?v=1.1.15";
+import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.15";
+import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.15";
 export const Checker = {
     performCheck(prompts) {
         const globalNames = new Set();
@@ -1144,6 +1145,7 @@ export const Checker = {
         row.find('.var-inject-search').on('input', function () {
             renderInjectList($(this).val());
         });
+        touchChoices(row[0].querySelectorAll('.var-init-prompt-select'));
         return row;
     },
     getRecommendedInitPrompt(prompts) {

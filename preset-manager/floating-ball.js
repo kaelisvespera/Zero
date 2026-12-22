@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.15";
 const BALL_ID = 'zero-floating-ball';
 const POS_KEY = 'zero_floating_ball_pos';
 class FloatingBallManager {
@@ -325,10 +325,10 @@ class FloatingBallManager {
         }
         else {
             if (targetId === 'snapshot') {
-                import("../qr-snapshot/ui.js?v=1.1.14").then(m => m.restoreSnapshotUI()).catch(() => { });
+                import("../qr-snapshot/ui.js?v=1.1.15").then(m => m.restoreSnapshotUI()).catch(() => { });
             }
             else {
-                import("./window.js?v=1.1.14").then(m => m.WindowManager.restore()).catch(() => { });
+                import("./window.js?v=1.1.15").then(m => m.WindowManager.restore()).catch(() => { });
             }
         }
         this.hide(targetId);

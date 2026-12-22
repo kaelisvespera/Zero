@@ -1,14 +1,15 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
-import { popupChoices } from "./migration-picker.js?v=1.1.14";
-import { rememberPreset } from "./baseline.js?v=1.1.14";
-import { WindowManager } from "./window.js?v=1.1.14";
-import { overlayParent } from "./layers.js?v=1.1.14";
-import { mountFindReplace } from "./find-replace.js?v=1.1.14";
-import { getPresetRegexScripts, escapeHtml, syncBoundRegexOnPromptToggle, showVariableRenameModal, showCollectModal, showBindRegexModal } from "./utils.js?v=1.1.14";
-import { Checker } from "./checker.js?v=1.1.14";
-import { readView } from "./migration.js?v=1.1.14";
-import { commitView } from "./pc-work.js?v=1.1.14";
-import { GroupManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
+import { touchLayout } from "./touch-picker.js?v=1.1.15";
+import { popupChoices } from "./migration-picker.js?v=1.1.15";
+import { rememberPreset } from "./baseline.js?v=1.1.15";
+import { WindowManager } from "./window.js?v=1.1.15";
+import { overlayParent } from "./layers.js?v=1.1.15";
+import { mountFindReplace } from "./find-replace.js?v=1.1.15";
+import { getPresetRegexScripts, escapeHtml, syncBoundRegexOnPromptToggle, showVariableRenameModal, showCollectModal, showBindRegexModal } from "./utils.js?v=1.1.15";
+import { Checker } from "./checker.js?v=1.1.15";
+import { readView } from "./migration.js?v=1.1.15";
+import { commitView } from "./pc-work.js?v=1.1.15";
+import { GroupManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.15";
 function compactEditor(editor, preset, prompt, presetName) {
     const get = id => editor.querySelector('#' + id);
     const el = (tag, cls, label) => {
@@ -214,7 +215,7 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
         document.documentElement.style.overflow = 'hidden';
     }
     const editor = $(editHtml)[0];
-    const desktop = window.innerWidth >= 800 && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    const desktop = !touchLayout();
     const compact = desktop;
     const sizeKey = 'zero_quick_editor_compact_pos';
     let form;
@@ -275,8 +276,7 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
         if (snapshotOverlay && snapshotWasVisible)
             snapshotOverlay.style.display = 'flex';
     };
-    if (desktop)
-        popupChoices(editor);
+    popupChoices(editor);
     parent.append(editor);
     $('#close-quick-editor').on('click', closeEditor);
     const $textarea = $('#quick-edit-content');
@@ -632,19 +632,19 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
                 Checker.render('check-results-container', presetName);
             }
             else if ($('#zero-tab-stitch').is(':visible:not(.zero-tab-inactive)')) {
-                const { renderStitchList } = await import("./stitch.js?v=1.1.14");
+                const { renderStitchList } = await import("./stitch.js?v=1.1.15");
                 await renderStitchList(true);
             }
             else if ($('#zero-tab-contrast').is(':visible:not(.zero-tab-inactive)')) {
                 if ($('#comparison-overlay').is(':visible')) {
                 }
                 else {
-                    const { performAutoMatch } = await import("./contrast.js?v=1.1.14");
+                    const { performAutoMatch } = await import("./contrast.js?v=1.1.15");
                     await performAutoMatch(true);
                 }
             }
             else if ($('#zero-tab-manage').is(':visible:not(.zero-tab-inactive)')) {
-                const { renderManageTab } = await import("./manage.js?v=1.1.14");
+                const { renderManageTab } = await import("./manage.js?v=1.1.15");
                 await renderManageTab();
             }
         }

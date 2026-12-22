@@ -1,5 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
+import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.15";
 export function createPickers(modal, inline = false, options = {}) {
+    if (!inline && !options.card && touchLayout()) {
+        return { attach(field) { touchChoices([field]); }, sync() { }, dismiss() { return false; } };
+    }
     const card = options.card || (inline ? modal : modal.querySelector('.z-work'));
     const local = options.local === true;
     const fields = new WeakMap();
@@ -50,6 +54,8 @@ export function createPickers(modal, inline = false, options = {}) {
             button.disabled = field.disabled;
     }
     function sync() {
+        if (options.enabled && !options.enabled())
+            return;
         for (const button of buttons || card.querySelectorAll(local ? '.zero-choice' : '.zu-picker'))
             syncButton(button);
     }
@@ -231,8 +237,10 @@ export function createPickers(modal, inline = false, options = {}) {
 let choiceNumber = 0;
 const localMenus = new WeakMap();
 export function popupChoices(card, fields = card?.querySelectorAll('select')) {
-    if (!card || !fields?.length || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))
+    if (!card || !fields?.length)
         return;
+    if (touchLayout())
+        return touchChoices(fields);
     let actions = localMenus.get(card);
     if (!actions) {
         actions = createPickers(card, true, { local: true, menuId: 'zero-choices-' + (++choiceNumber) });

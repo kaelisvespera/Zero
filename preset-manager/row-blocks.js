@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
 export function rowBlocks(rows, height) {
     if (rows.length < 6 || !document.getElementById('zero-preset-manager-panel')?.classList.contains('zero-pc')) {
         return rows.join('');

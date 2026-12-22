@@ -1,11 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.14";
-import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.14";
-import { escapeHtml, getPresetRegexScripts, migrateBoundRegexes, showBindPromptToRegexModal } from "./utils.js?v=1.1.14";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.14";
-import { rowBlocks } from "./row-blocks.js?v=1.1.14";
-import { testRule } from "./regex-lab.js?v=1.1.14";
-import { readView } from "./migration.js?v=1.1.14";
-import { commitView } from "./pc-work.js?v=1.1.14";
+import { T as __xT } from "../textTable.js?v=1.1.15";
+import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.15";
+import { escapeHtml, getPresetRegexScripts, migrateBoundRegexes, showBindPromptToRegexModal } from "./utils.js?v=1.1.15";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.15";
+import { rowBlocks } from "./row-blocks.js?v=1.1.15";
+import { testRule } from "./regex-lab.js?v=1.1.15";
+import { readView } from "./migration.js?v=1.1.15";
+import { commitView } from "./pc-work.js?v=1.1.15";
 let writing = false;
 async function saveRules(pm, name, draft) {
     if (writing)

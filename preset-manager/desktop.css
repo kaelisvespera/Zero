@@ -2,6 +2,7 @@
 @import url('./review.css?v=1.1.13');
 @import url('./workbench.css?v=1.1.14');
 @import url('./mobile.css?v=1.1.8');
+@import url('./touch-picker.css?v=1.1.15');
 
 body button.zero-choice,body .zero-choice-menu[hidden]{display:none!important}
 @media(min-width:800px){
