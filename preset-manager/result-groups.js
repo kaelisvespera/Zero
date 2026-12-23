@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
-import { GroupManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.16";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.16";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
+import { GroupManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.17";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.17";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.17";
 function catalog(name, prefix) {
     const pm = SillyTavern.getContext().getPresetManager('openai');
     const manager = pm.getSelectedPresetName() === name ? PresetManager.getPromptManager() : null;
@@ -39,15 +39,53 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
     button.setAttribute('aria-pressed', 'false');
     host.prepend(button);
     const buckets = [];
+    const contrast = key === 'contrast';
+    const foldAll = contrast ? document.createElement('button') : null;
+    if (foldAll) {
+        foldAll.className = 'zr-group-switch zr-fold-all interactable';
+        foldAll.type = 'button';
+        foldAll.hidden = true;
+        button.after(foldAll);
+        foldAll.onclick = () => {
+            const expand = foldAll.dataset.expand === 'true';
+            for (const part of buckets)
+                if (inScope(part))
+                    setOpen(part, expand);
+            syncFold();
+        };
+    }
+    function inScope(p) {
+        return !p.header.hidden && p.section.style.display !== 'none';
+    }
+    function syncFold() {
+        if (!foldAll)
+            return;
+        const shown = buckets.filter(inScope);
+        foldAll.hidden = !enabled || !shown.length;
+        const expand = shown.some(p => p.body.hidden);
+        foldAll.dataset.expand = String(expand);
+        foldAll.textContent = expand ? __xT("Y6s_TKd4I41") : __xT("Y6s_TZ4Tp4c");
+    }
+    function setOpen(part, open) {
+        part.header.setAttribute('aria-expanded', String(open));
+        if (contrast)
+            part.body.hidden = !open;
+        else
+            for (const row of part.rows)
+                row.toggleAttribute('data-z-folded', !open);
+    }
     let enabled = false;
     function refresh() {
         if (!enabled)
             return;
-        for (const { header, count, rows } of buckets) {
+        for (const { header, count, rows, wrapper } of buckets) {
             const n = rows.reduce((total, row) => total + Number(!row.hidden), 0);
             header.hidden = !n;
+            if (wrapper)
+                wrapper.hidden = !n;
             count.textContent = String(n);
         }
+        syncFold();
     }
     function build() {
         const get = names.map((name, i) => catalog(name, names.length === 1 ? '' : i ? __xT("gyVPGUbkkZz") : __xT("g7VPGUbkkZz")));
@@ -68,16 +106,22 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
                 const header = document.createElement('button'), label = document.createElement('span'), count = document.createElement('small');
                 header.type = 'button';
                 header.className = 'zr-group-head interactable';
-                header.setAttribute('aria-expanded', 'true');
+                if (contrast) {
+                    part.section = section.marker.parentElement;
+                    part.wrapper = document.createElement('div');
+                    part.wrapper.className = 'zr-section';
+                    part.body = document.createElement('div');
+                    part.body.className = 'zr-body';
+                    part.wrapper.append(header, part.body);
+                }
                 label.textContent = part.group.name;
                 header.title = part.group.name;
                 header.append(label, count);
                 header.onclick = () => {
                     const restore = anchorRow(header);
                     const close = header.getAttribute('aria-expanded') === 'true';
-                    header.setAttribute('aria-expanded', String(!close));
-                    for (const row of rows)
-                        row.toggleAttribute('data-z-folded', close);
+                    setOpen(part, !close);
+                    syncFold();
                     restore();
                 };
                 Object.assign(part, { rows, header, count });
@@ -94,12 +138,19 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
             const frag = document.createDocumentFragment();
             if (enabled)
                 for (const part of s.parts) {
-                    part.header.setAttribute('aria-expanded', 'true');
-                    frag.append(part.header, ...part.rows);
+                    if (contrast) {
+                        setOpen(part, false);
+                        part.body.append(...part.rows);
+                        frag.append(part.wrapper);
+                    }
+                    else {
+                        part.header.setAttribute('aria-expanded', 'true');
+                        frag.append(part.header, ...part.rows);
+                    }
                 }
             else {
                 for (const part of s.parts)
-                    part.header.remove();
+                    (part.wrapper || part.header).remove();
                 for (const row of s.rows)
                     row.removeAttribute('data-z-folded');
                 frag.append(...s.rows);
@@ -107,6 +158,8 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
             s.marker.after(frag);
         }
         refresh();
+        if (!enabled && foldAll)
+            foldAll.hidden = true;
         if (enabled)
             memory.add(key);
         else

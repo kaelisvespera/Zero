@@ -1156,6 +1156,41 @@
     padding-block-end: 2px;
     border-bottom: 1px solid var(--zero-border-color, var(--SmartThemeBorderColor, transparent));
 }
+#zero-modal .zero-snapshot-toolbar [hidden],
+#zero-modal .zero-snapshot-toolbar.selecting .zero-snapshot-toolbar-new,
+#zero-modal .zero-other-snaps.selecting :is(.zero-snap-actions,.zero-snap-body) {display:none!important}
+#zero-modal .zero-snapshot-toolbar.selecting {
+    position:sticky;top:0;z-index:2;
+    background:var(--zero-modal-bg,var(--zero-bg-color,var(--SmartThemeBlurTintColor,#1b222b)));
+}
+#zero-modal .zero-snap-selection {display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+#zero-modal .zero-snap-selection [role=status] {font-size:13px;font-weight:600;margin-right:auto;white-space:nowrap}
+#zero-modal .zero-snap-selection .zero-snap-delete-selected {color:color-mix(in srgb,#e34141 75%,currentColor);font-weight:600}
+#zero-modal .zero-snap-delete-selected:disabled {opacity:.45;cursor:default}
+#zero-modal .zero-other-snaps .zero-snap-meta {max-width:60%;overflow:hidden;text-overflow:ellipsis}
+#zero-modal .zero-other-snaps.selecting .zero-snap {
+    display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;user-select:none;
+    touch-action:manipulation;min-height:52px;box-sizing:border-box;
+    --pick-accent:var(--zero-accent-color,var(--SmartThemeQuoteColor,#168679));
+}
+#zero-modal .zero-other-snaps.selecting .zero-snap-header {min-width:0;display:grid;gap:3px;padding:0;flex:1}
+#zero-modal .zero-other-snaps.selecting .zero-snap-meta {max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#zero-modal .zero-other-snaps.selecting .zero-snap::before {
+    content:"";width:17px;height:17px;flex:none;border:1px solid currentColor;border-radius:4px;box-sizing:border-box;
+}
+#zero-modal .zero-other-snaps [aria-checked=true] {
+    border-color:var(--pick-accent);background:color-mix(in srgb,var(--pick-accent) 12%,transparent);
+}
+#zero-modal .zero-other-snaps.selecting [aria-checked=true]::before {
+    background:var(--pick-accent) url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    border-color:var(--pick-accent);
+}
+#zero-modal .zero-other-snaps.selecting .zero-snap:focus-visible {outline:2px solid var(--pick-accent);outline-offset:-2px}
+#zero-modal .zero-snap-selection .zero-snapshot-toolbar-control {padding-inline:6px}
+#zero-modal .zero-confirm-msg {max-height:50dvh;overflow:auto;overflow-wrap:anywhere}
+@media(hover:hover){
+    #zero-modal .zero-other-snaps.selecting .zero-snap:hover {border-color:var(--pick-accent)}
+}
 .zero-snapshot-toolbar-main,
 .zero-snapshot-toolbar-scopes,
 .zero-snapshot-toolbar-actions {

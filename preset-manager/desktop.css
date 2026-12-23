@@ -1,6 +1,6 @@
 @import url('./pc-layout.css?v=1.1.8');
 @import url('./review.css?v=1.1.16');
-@import url('./workbench.css?v=1.1.16');
+@import url('./workbench.css?v=1.1.17');
 @import url('./mobile.css?v=1.1.16');
 @import url('./touch-picker.css?v=1.1.15');
 
@@ -11,6 +11,26 @@
     padding:5px 10px;box-sizing:border-box;white-space:nowrap;flex:none
 }
 #zero-layer-root .zr-group-switch {width:auto!important}
+#zero-layer-root #contrast-list .zr-section>.zr-group-head {
+    position:sticky;top:0;z-index:3;box-sizing:border-box;
+    background:var(--z-quiet,var(--zero-modal-bg,var(--SmartThemeBlurTintColor,#25303b)));
+}
+#zero-layer-root #contrast-list .zr-section>.zr-group-head:hover {
+    background:var(--z-tint,var(--zero-modal-bg,#25303b))
+}
+#zero-layer-root #contrast-list :is(.zr-section,.zr-body)[hidden],
+#zero-layer-root #zero-tab-contrast .zr-fold-all[hidden] {display:none!important}
+#zero-layer-root .zero-pc .wb-search #contrast-search-input {
+    flex:1 1 0!important;width:0!important;min-width:0!important
+}
+#zero-layer-root .zero-pc .wb-search #contrast-search-clear {
+    flex:none;position:static!important;min-width:20px;height:30px;text-align:center;line-height:30px
+}
+#zero-layer-root .zero-pc .wb-search #contrast-search-clear::before {
+    content:"×";font:600 17px/30px system-ui,sans-serif
+}
+#zero-layer-root .zero-pc .wb-search #contrast-search-clear:hover{opacity:1!important;color:var(--z-accent)}
+#zero-layer-root .zero-pc .wb-search #wb-scope {flex:none}
 #zero-layer-root :is(#xml-issues-list,#check-entry-list)>.zr-group-switch {margin:6px 10px}
 #zero-layer-root .zr-group-head {
     display:flex;width:100%;min-width:0;min-height:38px;border-radius:0;border-width:0 0 1px;
@@ -42,6 +62,9 @@
 }
 #zero-layer-root #zero-preset-manager-panel:not(.zero-pc) #contrast-list .zr-group-switch {
     min-height:44px;padding-inline:6px;font-size:12px
+}
+#zero-layer-root #zero-preset-manager-panel:not(.zero-pc) #contrast-list .zr-fold-all {
+    grid-column:1/-1;grid-row:2;width:100%!important;justify-content:center
 }
 
 body button.zero-choice,body .zero-choice-menu[hidden]{display:none!important}
@@ -385,15 +408,27 @@ body .zero-choice-menu:not([hidden]),#zero-layer-root .zero-choice-menu:not([hid
     #comparison-overlay #comp-content-area{min-height:0;overscroll-behavior:contain}
     #comparison-overlay .comp-content-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;min-height:186px!important}
     #comparison-overlay .comp-box:only-child{grid-column:1/-1}
-    #comparison-overlay .comp-box>div:first-child{gap:5px;flex-wrap:wrap;opacity:1!important}
-    #comparison-overlay .comp-box>div:first-child>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pc-muted,inherit)}
-    #comparison-overlay .comp-box>div:first-child>div{gap:3px!important;flex-wrap:wrap;margin-left:auto}
+    #comparison-overlay .comp-box{container:zero-comparison / inline-size;min-width:0}
+    #comparison-overlay .comp-box>div:first-child{gap:5px;flex-wrap:nowrap;opacity:1!important;min-width:0}
+    #comparison-overlay .zero-comp-name{min-width:0;flex:1 1 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pc-muted,inherit)}
+    #comparison-overlay .comp-box>div:first-child>div{gap:3px!important;flex:none;margin-left:auto}
+    @container zero-comparison (max-width:380px){
+        #comparison-overlay .comp-box>div:first-child{flex-direction:column}
+        #comparison-overlay .zero-comp-name{width:100%;flex:none}
+        #comparison-overlay .comp-box>div:first-child>div{max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+    }
     #comparison-overlay .comp-box button{padding:5px 7px!important;color:var(--pc-muted,inherit)!important}
     #comparison-overlay :is(#comp-text-a,#comp-text-b){min-height:0!important;overscroll-behavior:contain}
     #comparison-overlay #comp-nav-bottom-container>div{padding:6px 16px!important;background:var(--z-quiet)!important}
     #comparison-overlay .zero-contrast-nav-row{padding:0!important}
     #comparison-overlay .zero-contrast-nav-row button{border:1px solid var(--z-line)!important;background:var(--z-surface)!important}
     #comparison-overlay button:disabled{opacity:.45}
+}
+
+@media(max-width:799px){
+    #comparison-overlay .comp-box>div:first-child{flex-direction:column;gap:6px;opacity:1!important}
+    #comparison-overlay .zero-comp-name{width:100%;overflow-wrap:anywhere}
+    #comparison-overlay .comp-box>div:first-child>div{max-width:100%;flex-wrap:wrap;align-self:flex-end}
 }
 
 #zero-layer-root #zero-upgrade .z-work {position:relative;gap:10px;padding:16px 20px;color:var(--zero-text-color,#dde6ef);line-height:1.45}

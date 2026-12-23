@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.17";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -499,7 +499,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.16").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.17").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
@@ -728,6 +728,88 @@ export const SnapshotManager = {
         const s = getSettings();
         s.snapshots = (s.snapshots || []).filter(x => x.id !== id);
         saveSettings();
+    },
+    deleteOthers(current, selected) {
+        if (!selected.length)
+            return;
+        const ids = new Set(selected.map(s => s.id));
+        const stale = () => { throw Error(__xT("ZOFoYr8z94h_LCbt5lRdCbyKYsoPKFTmGoivoS8BcEx")); };
+        if (isRestoring || ids.size !== selected.length || selected.some(s => !s.id || !s.presetName || s.presetName === current))
+            stale();
+        const removed = [], memberships = [];
+        const expected = new Map(selected.map(s => [s.id, s]));
+        function restore(list, entries) {
+            const out = [];
+            let pos = 0;
+            for (const [index, item] of entries) {
+                while (out.length < index && pos < list.length)
+                    out.push(list[pos++]);
+                out.push(item);
+            }
+            while (pos < list.length)
+                out.push(list[pos++]);
+            return out;
+        }
+        function toggle(deleting) {
+            const settings = getSettings(), list = settings.snapshots || [];
+            const affected = new Map();
+            for (const snap of selected) {
+                if (!affected.has(snap.presetName))
+                    affected.set(snap.presetName, new Set());
+                affected.get(snap.presetName).add(snap.id);
+            }
+            const groups = name => settings.snapshotGroups?.[name] || [];
+            if (deleting) {
+                const active = SillyTavern.getContext().getPresetManager('openai').getSelectedPresetName();
+                if (active !== current)
+                    stale();
+                const next = [], pending = [], seen = new Set();
+                list.forEach((snap, i) => {
+                    if (!ids.has(snap.id)) {
+                        next.push(snap);
+                        return;
+                    }
+                    const original = expected.get(snap.id);
+                    if (seen.has(snap.id) || snap.presetName === current || snap.presetName !== original.presetName ||
+                        (!removed.length && original !== snap) || original.ts !== snap.ts || original.name !== snap.name)
+                        stale();
+                    seen.add(snap.id);
+                    pending.push([i, snap]);
+                });
+                if (pending.length !== ids.size)
+                    stale();
+                removed.length = memberships.length = 0;
+                for (const pair of pending)
+                    removed.push(pair);
+                for (const [name, ownIds] of affected)
+                    for (const group of groups(name)) {
+                        const positions = [];
+                        const remaining = group.sids.filter((id, i) => {
+                            if (!ownIds.has(id))
+                                return true;
+                            positions.push([i, id]);
+                            return false;
+                        });
+                        if (positions.length)
+                            memberships.push({ name, groupId: group.id, positions, remaining, group });
+                    }
+                settings.snapshots = next;
+                for (const m of memberships)
+                    m.group.sids = m.remaining;
+            }
+            else {
+                if (list.some(s => ids.has(s.id)))
+                    stale();
+                const targets = memberships.map(m => groups(m.name).find(g => g.id === m.groupId));
+                if (targets.some(g => !g || g.sids.some(id => ids.has(id))))
+                    stale();
+                settings.snapshots = restore(list, removed);
+                targets.forEach((g, i) => { g.sids = restore(g.sids, memberships[i].positions); });
+            }
+            saveSettings();
+        }
+        toggle(true);
+        HistoryManager.recordCopy(toggle);
     },
     rename(id, newName) {
         HistoryManager.record();

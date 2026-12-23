@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
 const id = k => document.getElementById(k);
 const slot = k => `<span data-slot="${k}"></span>`;
 const action = (k, label, title = label) => `<button type="button" title="${title}" data-w="${k}">${label}</button>`;
@@ -88,6 +88,15 @@ export function initWorkbench(panel) {
     };
     search.querySelector('select').onchange = () => diff.applyFilter?.(localStorage.zero_pc_contrast_filter);
     const input = id('contrast-search-input');
+    id('contrast-search-clear').addEventListener('click', e => {
+        if (!homes.size)
+            return;
+        e.preventDefault();
+        e.stopPropagation();
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus({ preventScroll: true });
+    });
     head.querySelector('[data-update]').onclick = () => toastr.info(__xT("1NL26NjkHBpgpfl27ruB-UTkkxPU-0ff"));
     foot.querySelector('[data-follow]').onclick = () => {
         const a = id('stitch-preset-source').value, b = id('stitch-preset-target').value;

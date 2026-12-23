@@ -1,11 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.16";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.16";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.16";
-import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.16";
-import { matchPrompt } from "./search-util.js?v=1.1.16";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.16";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.17";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.17";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.17";
+import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.17";
+import { matchPrompt } from "./search-util.js?v=1.1.17";
+import { buildGroupedLayout } from "./entry-layout.js?v=1.1.17";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.17";
 let overlay = null;
 let pendingToggles = new Map();
 let pendingPresetName = null;
@@ -558,14 +558,14 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.16").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.17").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
 export function restoreSnapshotUI() {
     lastSnapshotRestoreTime = Date.now();
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.16").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.17").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     openUI();
@@ -585,11 +585,11 @@ export async function openUI() {
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = null;
     }
-    import("../preset-manager/main.js?v=1.1.16").then(m => { presetManagerModule = m; }).catch(() => { });
-    import("../preset-manager/editor.js?v=1.1.16").then(m => { editorModule = m; }).catch(() => { });
-    import("../preset-manager/utils.js?v=1.1.16").catch(() => { });
+    import("../preset-manager/main.js?v=1.1.17").then(m => { presetManagerModule = m; }).catch(() => { });
+    import("../preset-manager/editor.js?v=1.1.17").then(m => { editorModule = m; }).catch(() => { });
+    import("../preset-manager/utils.js?v=1.1.17").catch(() => { });
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.16").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.17").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
@@ -924,7 +924,7 @@ function buildModal(modal, preset, listInfo) {
         }
     });
     const header = h('div', { class: 'zero-header' });
-    import("../preset-manager/window.js?v=1.1.16").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.17").then(({ WindowManager }) => {
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
         if (window.innerWidth >= 800 && winMode === 'floating') {
             WindowManager.makeOverlayDraggable(modal, header, () => {
@@ -1073,7 +1073,7 @@ function buildModal(modal, preset, listInfo) {
                     presetManagerModule.showPanel();
                 }
                 else {
-                    import("../preset-manager/main.js?v=1.1.16").then(m => {
+                    import("../preset-manager/main.js?v=1.1.17").then(m => {
                         presetManagerModule = m;
                         m.showPanel();
                     });
@@ -1593,7 +1593,7 @@ function setupEntriesDelegation(panel) {
                 showContentPreview(_currentModal, prompt);
             }
             else if (action.dataset.action === 'inject-var') {
-                import("../preset-manager/utils.js?v=1.1.16").then(m => {
+                import("../preset-manager/utils.js?v=1.1.17").then(m => {
                     m.showInjectVariableModal(prompt, _currentPreset.name, (freshPreset) => {
                         if (freshPreset)
                             _currentPreset = freshPreset;
@@ -1614,7 +1614,7 @@ function setupEntriesDelegation(panel) {
                     editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                 }
                 else {
-                    import("../preset-manager/editor.js?v=1.1.16").then(m => {
+                    import("../preset-manager/editor.js?v=1.1.17").then(m => {
                         editorModule = m;
                         m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                     });
@@ -1674,7 +1674,7 @@ async function cloneEntryPrompt(prompt, panel) {
     if (!prompt || !_currentPreset)
         return;
     try {
-        const { performSingleClone } = await import("../preset-manager/stitch.js?v=1.1.16");
+        const { performSingleClone } = await import("../preset-manager/stitch.js?v=1.1.17");
         const clone = await performSingleClone(prompt, _currentPreset.name);
         if (clone) {
             toastr.success(`${__xT("3bx3yaozO8rtJEnO")}${clone.name || clone.identifier}`);
@@ -1753,7 +1753,7 @@ function showEntryContextMenu(panel, entry, prompt) {
             cloneEntryPrompt(prompt, panel);
         }
         else if (act === 'inject-var') {
-            import("../preset-manager/utils.js?v=1.1.16").then(m => {
+            import("../preset-manager/utils.js?v=1.1.17").then(m => {
                 m.showInjectVariableModal(prompt, _currentPreset.name, (freshPreset) => {
                     if (freshPreset)
                         _currentPreset = freshPreset;
@@ -1782,7 +1782,7 @@ function showEntryContextMenu(panel, entry, prompt) {
                 editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
             }
             else {
-                import("../preset-manager/editor.js?v=1.1.16").then(m => {
+                import("../preset-manager/editor.js?v=1.1.17").then(m => {
                     editorModule = m;
                     m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                 });
@@ -1913,7 +1913,7 @@ function showContentPreview(modal, prompt) {
                 editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
             }
             else {
-                import("../preset-manager/editor.js?v=1.1.16").then(m => {
+                import("../preset-manager/editor.js?v=1.1.17").then(m => {
                     editorModule = m;
                     m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
                 });
@@ -3028,7 +3028,8 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
     const query = searchQuery ? searchQuery.trim().toLowerCase() : '';
     let snaps = viewMode === 'local' ? SnapshotManager.list(preset.name) : SnapshotManager.list().filter(s => s.presetName !== preset.name);
     if (query) {
-        snaps = snaps.filter(s => (s.name || '').toLowerCase().includes(query));
+        snaps = snaps.filter(s => (s.name || '').toLowerCase().includes(query) ||
+            (viewMode === 'other' && (s.presetName || '').toLowerCase().includes(query)));
     }
     if (snaps.length === 0) {
         if (viewMode === 'local' && !query) {
@@ -3093,12 +3094,128 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
         }
     }
     else {
-        const container = h('div', { style: 'padding: 4px 2px 0;' });
-        snaps.forEach(snap => {
-            container.appendChild(buildSnapCard(snap, preset, panel, modal, viewMode));
-        });
+        const container = h('div', { class: 'zero-other-snaps', style: 'padding: 4px 2px 0;' });
+        const cards = snaps.map(snap => buildSnapCard(snap, preset, panel, modal, viewMode));
+        for (const card of cards)
+            container.appendChild(card);
+        installSnapshotSelection(headerRow, container, cards, snaps, panel, preset, modal, !!query);
         panel.appendChild(container);
     }
+}
+function installSnapshotSelection(header, container, cards, snaps, panel, preset, modal, filtered) {
+    const actions = header.querySelector('.zero-snapshot-toolbar-actions');
+    const selected = new Set();
+    let active = false, last = -1;
+    const control = (text, onclick) => h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', text, onclick });
+    const start = control(__xT("aTPhTlVl3_x"), () => setMode(true));
+    const count = h('span', { role: 'status' });
+    const all = control('', () => {
+        const on = selected.size !== snaps.length;
+        cards.forEach((_, i) => mark(i, on));
+        last = -1;
+        update();
+    });
+    const remove = control(__xT("WNWGjz"), () => {
+        if (!selected.size || modal.querySelector('.zero-confirm'))
+            return;
+        const picked = [...selected].map(i => snaps[i]);
+        const full = picked.filter(s => s.library).length;
+        const preview = picked.slice(0, 4).map(s => esc(s.presetName) + ' / ' + esc(s.name)).join('\n');
+        const more = picked.length > 4 ? __xT("-yEDlSPykZz") + (picked.length - 4) + __xT("Wi0UJ2") : '';
+        const warning = full ? __xT("vgdL2F5ZBImaG4b8") + full + __xT("cizQu8_SA0mBBjUPzVhOyg0e") : '';
+        showConfirm(modal, __xT("-pgntXfL6xfGhSkYAMOuhK") + picked.length + __xT("uwGzXLi6Ev2dQ0") + warning + '\n' + preview + more + __xT("RACcePYOdoVkShp4gh4uupO35VdACQVhEoe7t2"), () => {
+            if (!bar.isConnected || !active || !panel.classList.contains('active'))
+                return;
+            try {
+                SnapshotManager.deleteOthers(preset.name, picked);
+                toastr.success(__xT("ITIPl-vikZz") + picked.length + __xT("-0BQAxHgYJaJdKo-cUVRXz"));
+            }
+            catch (err) {
+                toastr.warning(err.message);
+            }
+            const fresh = PresetManager.cached();
+            if (!fresh || fresh.name === preset.name)
+                renderSnapshots(panel, preset, modal, 'other');
+        });
+    });
+    remove.classList.add('zero-snap-delete-selected');
+    const cancel = control(__xT("kFmLF0"), () => setMode(false));
+    const bar = h('div', { class: 'zero-snap-selection', role: 'group', 'aria-label': __xT("5bjKKRCz0XBaQdVm") }, all, count, cancel, remove);
+    bar.hidden = true;
+    actions.appendChild(start);
+    header.appendChild(bar);
+    function update() {
+        count.textContent = __xT("2idx-_lT") + selected.size;
+        all.textContent = selected.size === snaps.length ? __xT("ATapxG43nkz") : filtered ? __xT("Y6HhTxp9vCZ") : __xT("vNp5f2");
+        remove.disabled = !selected.size;
+    }
+    function mark(i, on) {
+        if (on === selected.has(i))
+            return;
+        if (on)
+            selected.add(i);
+        else
+            selected.delete(i);
+        cards[i].setAttribute('aria-checked', String(on));
+    }
+    function setMode(on) {
+        active = on;
+        last = -1;
+        selected.clear();
+        actions.hidden = on;
+        bar.hidden = !on;
+        container.classList.toggle('selecting', on);
+        header.classList.toggle('selecting', on);
+        cards.forEach((card, i) => {
+            if (on) {
+                card.dataset.pickIndex = i;
+                card.setAttribute('role', 'checkbox');
+                card.setAttribute('aria-checked', 'false');
+                card.tabIndex = 0;
+            }
+            else {
+                for (const attr of ['role', 'aria-checked', 'tabindex', 'data-pick-index'])
+                    card.removeAttribute(attr);
+            }
+        });
+        update();
+        (on ? all : start).focus({ preventScroll: true });
+    }
+    function select(event) {
+        if (!active)
+            return;
+        const card = event.target.closest('[data-pick-index]');
+        if (!card)
+            return;
+        event.preventDefault();
+        event.stopPropagation();
+        const i = Number(card.dataset.pickIndex), on = !selected.has(i);
+        const from = event.shiftKey && last >= 0 ? last : i;
+        for (let k = Math.min(i, from); k <= Math.max(i, from); k++)
+            mark(k, on);
+        last = i;
+        update();
+    }
+    container.addEventListener('click', select, true);
+    function keydown(e) {
+        if (!active)
+            return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            setMode(false);
+        }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (selected.size !== snaps.length)
+                all.click();
+        }
+        else if (e.key === ' ' || e.key === 'Enter')
+            select(e);
+    }
+    container.addEventListener('keydown', keydown);
+    bar.addEventListener('keydown', keydown);
 }
 function buildSnapCard(snap, preset, panel, modal, viewMode) {
     const card = h('div', { class: 'zero-snap' });

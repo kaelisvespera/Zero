@@ -1,5 +1,5 @@
 export function anchorRow(row) {
-    const pane = row.closest('#stitch-list,#stitch-peek-body,#regex-list,.zero-content,.zm-list');
+    const pane = row.closest('#stitch-list,#stitch-peek-body,#contrast-list,#regex-list,.zero-content,.zm-list');
     if (!pane)
         return () => { };
     const bounds = pane.getBoundingClientRect();

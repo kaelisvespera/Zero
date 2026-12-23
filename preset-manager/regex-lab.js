@@ -1,6 +1,6 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
-import { popupChoices } from "./migration-picker.js?v=1.1.16";
-import { overlayParent } from "./layers.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
+import { popupChoices } from "./migration-picker.js?v=1.1.17";
+import { overlayParent } from "./layers.js?v=1.1.17";
 function replaceWorker() {
     self.onmessage = ({ data: { pattern, replacement, sample } }) => {
         try {

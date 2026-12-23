@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
-import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.16";
-import { groupComparison } from "./result-groups.js?v=1.1.16";
-import { icon } from "./workbench.js?v=1.1.16";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.16";
-import { readView } from "./migration.js?v=1.1.16";
-import { insertPrompts } from "./stitch-data.js?v=1.1.16";
-import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.16";
-import { overlayParent } from "./layers.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
+import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.17";
+import { groupComparison } from "./result-groups.js?v=1.1.17";
+import { icon } from "./workbench.js?v=1.1.17";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.17";
+import { readView } from "./migration.js?v=1.1.17";
+import { insertPrompts } from "./stitch-data.js?v=1.1.17";
+import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.17";
+import { overlayParent } from "./layers.js?v=1.1.17";
 const h = x => escapeHtml(String(x ?? ''));
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const busy = new Set();
@@ -289,7 +289,7 @@ function observeDiffRows(list, items, checked) {
         if (tab.classList.contains('zero-tab-inactive'))
             return;
         for (const { target: row, isIntersecting } of entries) {
-            if (row.parentNode !== list)
+            if (!list.contains(row))
                 continue;
             if (isIntersecting)
                 mount(row);
@@ -343,7 +343,8 @@ export function attachDiff(list, items, a, b, refresh) {
         visible = rows.filter(r => !r.hidden);
         updateGroupCounts();
         if (mount)
-            visible.slice(0, 7).forEach(mount);
+            visible.slice(0, 7).forEach(row => { if (!row.closest('.zr-body[hidden]'))
+                mount(row); });
         list.querySelector('.zd-empty').hidden = !!visible.length;
         localStorage.setItem('zero_pc_contrast_filter', key);
         count();

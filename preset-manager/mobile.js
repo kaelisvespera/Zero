@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
-import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.16";
-import { readView } from "./migration.js?v=1.1.16";
-import { overlayParent } from "./layers.js?v=1.1.16";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.16";
-import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.16";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.17";
+import { readView } from "./migration.js?v=1.1.17";
+import { overlayParent } from "./layers.js?v=1.1.17";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.17";
+import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.17";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.17";
 const h = s => escapeHtml(String(s ?? ''));
 const id = k => document.getElementById(k);
 const enabled = r => r.slot?.enabled ?? r.p.enabled ?? true;
@@ -200,7 +200,7 @@ export function initMobile(panel) {
             if (active())
                 render();
             else
-                import("./stitch.js?v=1.1.16").then(m => m.renderStitchList());
+                import("./stitch.js?v=1.1.17").then(m => m.renderStitchList());
         }
     }
     back.onclick = () => { classic = false; localStorage.zero_mobile_classic = '0'; sync(); };
@@ -284,7 +284,7 @@ export function initMobile(panel) {
                     if (JSON.stringify(sources.get(r.from).byId.get(r.id)?.p) !== JSON.stringify(r.p))
                         throw Error(__xT("OowSrOmKjpd-o-35tASj-pDQ7kynK2"));
                 }
-                const { performStitch } = await import("./stitch.js?v=1.1.16");
+                const { performStitch } = await import("./stitch.js?v=1.1.17");
                 if (await performStitch(rows.map(r => r.p), views[1].name, position, checks.map(el => el.checked), rows.map(r => r.from))) {
                     chosen.clear();
                     box.remove();
@@ -348,7 +348,7 @@ export function initMobile(panel) {
         }
         if (op === 'peek') {
             const row = v.rows[+el.closest('.zm-row').firstElementChild.dataset.r];
-            import("./editor.js?v=1.1.16").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.17").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
             return;
         }
         if (el.hasAttribute('data-r')) {

@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.16";
-import { PresetManager, GroupManager, StitchOrigins, HistoryManager } from "../qr-snapshot/state.js?v=1.1.16";
-import { overlayParent } from "./layers.js?v=1.1.16";
-import { touchLayout } from "./touch-picker.js?v=1.1.16";
-import { createPickers } from "./migration-picker.js?v=1.1.16";
-import { prepareTarget } from "./stitch-data.js?v=1.1.16";
-import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.16";
-import { viewOf, scanMigration, buildCopy } from "./migration-data.js?v=1.1.16";
-import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.16";
+import { T as __xT } from "../textTable.js?v=1.1.17";
+import { PresetManager, GroupManager, StitchOrigins, HistoryManager } from "../qr-snapshot/state.js?v=1.1.17";
+import { overlayParent } from "./layers.js?v=1.1.17";
+import { touchLayout } from "./touch-picker.js?v=1.1.17";
+import { createPickers } from "./migration-picker.js?v=1.1.17";
+import { prepareTarget } from "./stitch-data.js?v=1.1.17";
+import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.17";
+import { viewOf, scanMigration, buildCopy } from "./migration-data.js?v=1.1.17";
+import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.17";
 const h = x => escapeHtml(String(x ?? ''));
 const namesOf = pm => {
     const { preset_names } = pm.getPresetList();
@@ -25,7 +25,11 @@ async function publish(pm, source, target, plans) {
     const { preset, groups, records } = buildCopy(source, target, plans, target.shared);
     const origin = { ...StitchOrigins.get(target.name), ...records };
     const stem = Array.from(target.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')).slice(0, 40).join('');
-    const name = `${stem} - Zero ${new Date().toISOString().replace(/[-:TZ.]/g, '')}`;
+    const taken = new Set(namesOf(pm).map(n => n.toLowerCase()));
+    const label = (stem.trim() || __xT("Z_bLOz")) + ' - Zero';
+    let name = label;
+    for (let i = 2; taken.has(name.toLowerCase()); i++)
+        name = label + ' ' + i;
     let stamp;
     const indexCopy = () => {
         const { presets, preset_names } = pm.getPresetList();
@@ -69,7 +73,7 @@ async function publish(pm, source, target, plans) {
         }
         refreshNativePresetManager(pm);
         try {
-            const main = await import("./main.js?v=1.1.16");
+            const main = await import("./main.js?v=1.1.17");
             await main.populatePresetSelects();
             if ($('#zero-tab-stitch').hasClass('zero-tab-inactive'))
                 await main.refreshActiveTab();
