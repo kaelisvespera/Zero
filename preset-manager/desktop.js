@@ -1,14 +1,14 @@
-import { T as __xT } from "../textTable.js?v=1.1.17";
-import { rememberPreset } from "./baseline.js?v=1.1.17";
-import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.17";
-import { form, showTree } from "./library.js?v=1.1.17";
-import { setupStitch } from "./pc-stitch.js?v=1.1.17";
-import { initWorkbench } from "./workbench.js?v=1.1.17";
-import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.17";
-import { initMobile } from "./mobile.js?v=1.1.17";
-import { initLayout, applySize } from "./pc-layout.js?v=1.1.17";
-import { WindowManager } from "./window.js?v=1.1.17";
-import { escapeHtml as h } from "./utils.js?v=1.1.17";
+import { T as __xT } from "../textTable.js?v=1.1.18";
+import { rememberPreset } from "./baseline.js?v=1.1.18";
+import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.18";
+import { form, showTree } from "./library.js?v=1.1.18";
+import { setupStitch } from "./pc-stitch.js?v=1.1.18";
+import { initWorkbench } from "./workbench.js?v=1.1.18";
+import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.18";
+import { initMobile } from "./mobile.js?v=1.1.18";
+import { initLayout, applySize } from "./pc-layout.js?v=1.1.18";
+import { WindowManager } from "./window.js?v=1.1.18";
+import { escapeHtml as h } from "./utils.js?v=1.1.18";
 const byId = id => document.getElementById(id);
 const button = (id, label) => `<button type="button" class="z-desktop z-btn" id="${id}">${label}</button>`;
 function windowMenu(panel) {
@@ -63,7 +63,7 @@ function library(panel) {
     const allLabel = byId('manage-select-all').nextElementSibling;
     const pc = () => panel.classList.contains('zero-pc');
     const wide = () => panel.clientWidth >= 850;
-    let selected, version = 0;
+    let selected, displayed, version = 0;
     const create = document.createElement('button');
     create.type = 'button';
     create.className = 'z-desktop z-btn';
@@ -96,9 +96,9 @@ function library(panel) {
     }
     syncLibrary();
     panel.addEventListener('zero-layout', syncLibrary);
-    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.17")).createBook(value, source));
+    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.18")).createBook(value, source));
     create.onclick = () => make();
-    clear.onclick = async () => (await import("./manage.js?v=1.1.17")).clearBooks();
+    clear.onclick = async () => (await import("./manage.js?v=1.1.18")).clearBooks();
     copy.onclick = () => selected && make(selected);
     go.onclick = () => selected && assign(selected, 'target', true);
     function markPairs() {
@@ -111,7 +111,7 @@ function library(panel) {
         }
     }
     async function assign(name, side, open = false) {
-        const main = await import("./main.js?v=1.1.17");
+        const main = await import("./main.js?v=1.1.18");
         await main.populatePresetSelects();
         const field = $('#stitch-preset-' + side);
         if (!Array.from(field[0].options).some(o => o.value === name))
@@ -127,7 +127,7 @@ function library(panel) {
         if (open)
             $('.zero-tab-link[data-tab=stitch]').trigger('click');
     }
-    const migrate = async (name) => (await import("./migration.js?v=1.1.17")).openMigration(name);
+    const migrate = async (name) => (await import("./migration.js?v=1.1.18")).openMigration(name);
     function choose(row, force = false) {
         const name = row?.dataset.name;
         const prior = list.querySelector('.z-current');
@@ -145,28 +145,36 @@ function library(panel) {
         copy.disabled = go.disabled = !name;
         inspect(name);
     }
-    async function inspect(name, history = false, retain = false) {
-        const scroller = retain && preview.querySelector('.pc-preview-list');
+    async function inspect(name, history) {
+        const same = !!name && displayed?.name === name;
+        history ??= same && displayed.history;
+        const scroller = same && displayed.history === history && preview.querySelector('.pc-preview-list');
         const top = scroller?.scrollTop || 0;
         const folded = new Set(scroller ? Array.from(scroller.querySelectorAll('details:not([open])'), x => x.dataset.group) : []);
         const ticket = ++version;
         preview.stopObserving?.();
-        preview.replaceChildren();
-        if (!pc() || !wide() && !preview.classList.contains('pc-open'))
+        if (!pc() || !wide() && !preview.classList.contains('pc-open')) {
+            preview.replaceChildren();
+            displayed = null;
             return;
+        }
         if (!name) {
+            displayed = null;
             preview.textContent = __xT("7siWHLjCGUJC0YNCBhc");
             return;
         }
+        if (!scroller)
+            preview.replaceChildren();
         try {
-            const { readView } = await import("./migration.js?v=1.1.17");
+            const { readView } = await import("./migration.js?v=1.1.18");
             if (ticket !== version)
                 return;
             const view = readView(SillyTavern.getContext().getPresetManager('openai'), name);
             showTree(preview, view, assign, migrate, (next = history) => {
                 if (selected === name)
-                    inspect(name, next, next === history);
+                    inspect(name, next);
             }, history);
+            displayed = { name, history };
             for (const el of preview.querySelectorAll('details'))
                 if (folded.has(el.dataset.group))
                     el.open = false;
@@ -205,7 +213,7 @@ function library(panel) {
         items.push({ label: __xT("tlPJlHvPyhr"), icon: 'copy', run: () => make(name) }, { label: __xT("ShOH3bIEn4K"), icon: 'scissors', run: () => assign(name, 'target', true) });
         if (row.dataset.name !== SillyTavern.getContext().getPresetManager('openai').getSelectedPresetName())
             items.push({ label: __xT("2ASHXoqVjXXyhw15"), icon: 'trash-can', danger: true,
-                run: async () => (await import("./manage.js?v=1.1.17")).handleBatchDelete([name]) });
+                run: async () => (await import("./manage.js?v=1.1.18")).handleBatchDelete([name]) });
         openContextMenu(e, items, row);
     });
     function refresh(force = true) {
@@ -240,7 +248,7 @@ function library(panel) {
         if (heading)
             heading.hidden = !any;
         if (list.childElementCount)
-            import("./manage.js?v=1.1.17").then(m => m.updateManageSelection());
+            import("./manage.js?v=1.1.18").then(m => m.updateManageSelection());
         if (!desktop || wide())
             preview.classList.remove('pc-open');
         if (list.dataset.focusName) {
@@ -256,7 +264,7 @@ function library(panel) {
     panel.querySelector('.zero-tab-link[data-tab=manage]').addEventListener('click', markPairs);
     window.addEventListener('zero-content-updated', e => {
         if (pc() && selected && e.detail?.presetName === selected && !byId('zero-tab-manage').classList.contains('zero-tab-inactive'))
-            inspect(selected, false, true);
+            inspect(selected);
     });
     panel.addEventListener('zero-layout', () => refresh(false));
     new MutationObserver(() => refresh()).observe(list, { childList: true });
@@ -281,7 +289,7 @@ export function prepareDesktopStyles() {
         return styles;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./desktop.css?v=1.1.17', import.meta.url).href;
+    link.href = new URL('./desktop.css?v=1.1.18', import.meta.url).href;
     styles = new Promise(resolve => {
         link.onload = () => resolve(true);
         link.onerror = () => {
@@ -343,14 +351,14 @@ export function initDesktop(panel) {
     byId('zero-window-mode-btn').insertAdjacentHTML('beforebegin', button('zero-theme-shortcut', ''));
     initLayout(panel);
     initMobile(panel);
-    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.17")).openMigration();
+    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.18")).openMigration();
     byId('contrast-start').insertAdjacentHTML('beforebegin', button('contrast-standalone-regex', __xT("nl3CMGp5Jfj")) + __xT("xuQ0IxqWCT-YU5F8smK69XOmw9xxqONWKYVGOmAK6yQCn6AlXYgomVGdpj15tRuxADSQgbGtLiHogayYLtp1gIh2U2GxRHg7ui8pvpgyMtx2ixmGUuF1bOpRGpyGffHqQB2yEeFKImiE6fgDRKZT-ceigOxg-_pE9Ohv1SQqRzKafREddSHmhT1a9GUxdH6knK4Jk6hnTiSCJXdNHQbd71eaMmIsAbdVRLRbW3Mmm4kt6tnCUerDf3kGD1ZvV1mrMpZU_0pYBNICi1wijsgZT874-d_WL83q8z-OpdzX3djy-2Ag-uj"));
     byId('regex-migrate-selected-btn').insertAdjacentHTML('afterend', button('zero-regex-all', __xT("A-bY0KxJqvLsreX4FtsGbL5ZWjK")));
     byId('stitch-peek-search-toggle').insertAdjacentHTML('beforebegin', button('zero-only-stitched', __xT("zNQ2ZS4Xik2")));
     byId('zero-only-stitched').onclick = async function (e) {
         e.stopPropagation();
         this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true'));
-        await (await import("./stitch.js?v=1.1.17")).renderTargetBPeek();
+        await (await import("./stitch.js?v=1.1.18")).renderTargetBPeek();
     };
     byId('stitch-swap-btn').insertAdjacentHTML('beforebegin', button('zero-only-selected', __xT("dyyez6Oa")));
     byId('zero-only-selected').onclick = function () {

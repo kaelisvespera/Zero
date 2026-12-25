@@ -1,12 +1,13 @@
-import { T as __xT } from "../textTable.js?v=1.1.17";
-import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.17";
-import { groupComparison } from "./result-groups.js?v=1.1.17";
-import { icon } from "./workbench.js?v=1.1.17";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.17";
-import { readView } from "./migration.js?v=1.1.17";
-import { insertPrompts } from "./stitch-data.js?v=1.1.17";
-import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.17";
-import { overlayParent } from "./layers.js?v=1.1.17";
+import { T as __xT } from "../textTable.js?v=1.1.18";
+import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.18";
+import { groupComparison } from "./result-groups.js?v=1.1.18";
+import { textDiff } from "./text-diff.js?v=1.1.18";
+import { icon } from "./workbench.js?v=1.1.18";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.18";
+import { readView } from "./migration.js?v=1.1.18";
+import { insertPrompts } from "./stitch-data.js?v=1.1.18";
+import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.18";
+import { overlayParent } from "./layers.js?v=1.1.18";
 const h = x => escapeHtml(String(x ?? ''));
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const busy = new Set();
@@ -238,30 +239,53 @@ export function prepareDiff(items, a, b, hasDiff) {
         x.kind = x.changes.length ? 'changed' : 'same';
     }
 }
-function marked(text, other, side) {
-    const a = String(text ?? ''), b = String(other ?? '');
-    if (!b || a === b)
-        return h(a.slice(0, 240)) + (a.length > 240 ? __xT("HP3") : '');
-    let l = 0, r = 0;
-    while (l < a.length && a[l] === b[l])
-        l++;
-    while (r < Math.min(a.length, b.length) - l && a[a.length - r - 1] === b[b.length - r - 1])
-        r++;
-    const start = Math.max(0, l - 60), end = Math.min(a.length, start + 240), cut = Math.min(end, a.length - r);
-    return (start ? __xT("HP3") : '') + h(a.slice(start, l)) + `<mark class="wb-${side}">${h(a.slice(l, cut))}</mark>` + h(a.slice(cut, end)) + (end < a.length ? __xT("HP3") : '');
+function clip(text, n) {
+    if (text.length <= n)
+        return text;
+    return text.slice(0, /[\uDC00-\uDFFF]/.test(text[n]) ? n - 1 : n);
+}
+function previews(x) {
+    const a = String(x.a?.content ?? ''), b = String(x.b?.content ?? '');
+    const plain = s => h(clip(s, 240)) + (s.length > 240 ? __xT("HP3") : '');
+    if (!x.a || !x.b || a === b)
+        return { A: plain(a), B: plain(b) };
+    let first = 0;
+    while (first < a.length && a[first] === b[first])
+        first++;
+    let start = Math.max(0, first - 60);
+    if (start && /[\uDC00-\uDFFF]/.test(a[start]))
+        start--;
+    const parts = textDiff(a.slice(start, start + 300), b.slice(start, start + 300), 2048);
+    function side(text, key) {
+        let html = start ? __xT("HP3") : '', remaining = 240;
+        for (const part of parts) {
+            if (!part[key])
+                continue;
+            const s = clip(part[key], remaining);
+            if (!s)
+                break;
+            html += part.same ? h(s) : `<mark class="wb-${key.toUpperCase()}">${h(s)}</mark>`;
+            remaining -= s.length;
+            if (!remaining || s.length < part[key].length)
+                break;
+        }
+        return html + (text.length > start + 240 ? __xT("HP3") : '');
+    }
+    return { A: side(a, 'a'), B: side(b, 'b') };
 }
 function diffCells(x) {
-    const cell = (p, q, group, side) => p ? `<div class="pc-side"><div><b>${h(p.name || p.identifier)}</b> <small>${h(group)}</small>
-        <button class="pc-edit-side" data-side="${side}${__xT("f8ojiQs_P51ORd85vpbYXgQqiaGFAFmx")}${side}">${icon('edit')}</button></div><p>${marked(p.content, q?.content, side)}</p></div>` : __xT("I-SC2bfwluEVGX_dWW_lI_d7iqpXhQFruwfIepyIT_UiK_-fMJNN8VrAcj5QHfRzLb1ZRhELVwkE3tHZeZpBCFdBDcrfrFGsnv0Bjy-o935ztj_1pb4HmV6LQ60");
+    const preview = previews(x);
+    const cell = (p, group, side) => p ? `<div class="pc-side"><div><b>${h(p.name || p.identifier)}</b> <small>${h(group)}</small>
+        <button class="pc-edit-side" data-side="${side}${__xT("f8ojiQs_P51ORd85vpbYXgQqiaGFAFmx")}${side}">${icon('edit')}</button></div><p>${preview[side]}</p></div>` : __xT("I-SC2bfwluEVGX_dWW_lI_d7iqpXhQFruwfIepyIT_UiK_-fMJNN8VrAcj5QHfRzLb1ZRhELVwkE3tHZeZpBCFdBDcrfrFGsnv0Bjy-o935ztj_1pb4HmV6LQ60");
     const how = x.moved ? x.changes.filter(t => [__xT("skSvW2"), __xT("8bNetz")].includes(t)).join(__xT("hr3")) :
         x.type === 'manual' ? __xT("yS9nVz") : x.score != null ? __xT("yOQdASlT") + Math.round(x.score * 100) + '%' : !x.a || !x.b ? __xT("NKkBGegF") : x.idA === x.idB ? __xT("ph8KVK") : x.how || __xT("-NgvW2");
     const state = { changed: __xT("2i5mAbto"), same: __xT("83wYW2"), onlyA: __xT("dygOliiT"), onlyB: __xT("dygOliMT") }[x.kind];
-    return `${cell(x.a, x.b, x.left, 'A')}<div class="wb-middle">
+    return `${cell(x.a, x.left, 'A')}<div class="wb-middle">
         <label title="${h(x.changes.join(__xT("3FDRl_lT")))}"><input type="checkbox"><b class="${x.kind}">${state}</b></label>
         <div>${x.b && x.kind !== 'same' ? __xT("I-SZ2SVwlR9dGXSdWx3NI3O7lvhxhkErXVfPe0tI2kU4KKlf89l381bAZWLxHfFzBh1GRpyLrwAF390E6EgR871GyB7qapU4_HCzMuqSxiaftIV1Ob49mWTLQ60") : ''}${__xT("tXb5dJIhk7zauwOzk2JRk03_BR_h6PXTZ7hbyt_hXVMHNsBtk3ePhzf2UyKc9TEKJ_fZBMcKzzryTEYHqQ_7ekQ-p3GjgikEWJhbMw7AgTY-H413LwNJCmfEQ_lGpm9-W46rH7kS")}${icon('diff')}</button>
         ${x.a && x.kind !== 'same' ? __xT("I-SZ2SVwlR9dGXSdWx3NI3O7lvhxhkErXVfPe0tI2kU4KKlf89ll81bAZWLxHfFzBh1GRpyLrwAF390E6EgR871Gyx7qapU4_PCzMuqSxiaftIV1Ob49mWTLQ60") : ''}</div>
         ${x.type === 'manual' ? `<button class="unlink-trigger" data-ida="${h(x.idA)}${__xT("P_j7ZHaUB1S1XwtExkeQadUnPtBehYWqEBQCYNS9vbmx6EiSoHvxJ9ZZE6mB8SFUzAhrIFGPblrsFingsrtJSz")}` : `<small>${h(how)}</small>`}
-        </div>${cell(x.b, x.a, x.right, 'B')}`;
+        </div>${cell(x.b, x.right, 'B')}`;
 }
 export function renderDiffRows(items) {
     const large = items.length > 60 && typeof IntersectionObserver !== 'undefined';
@@ -282,7 +306,7 @@ function observeDiffRows(list, items, checked) {
             return;
         const i = Number(row.dataset.index);
         row.innerHTML = diffCells(items[i]);
-        row.querySelector('input').checked = checked.has(i);
+        row.querySelector('input').checked = checked.has(items[i].pairId);
     };
     const tab = list.closest('#zero-tab-contrast');
     const observer = new IntersectionObserver(entries => {
@@ -305,7 +329,7 @@ function observeDiffRows(list, items, checked) {
     };
     return mount;
 }
-export function attachDiff(list, items, a, b, refresh) {
+export function attachDiff(list, items, a, b, refresh, checked) {
     const tab = list.closest('#zero-tab-contrast'), bar = tab.querySelector('.zd-footer'), nav = tab.querySelector('.zero-sub-tabs');
     const rows = Array.from(list.querySelectorAll('.contrast-row'));
     if (!list.querySelector('.zd-empty'))
@@ -316,10 +340,15 @@ export function attachDiff(list, items, a, b, refresh) {
         return `<button class="zero-sub-tab" data-sub="${key}" title="${name}${__xT("3FDRl_lT")}${total}${__xT("VoWASl0ko1z")}${name}<small>${total}</small></button>`;
     }).join('');
     tab.summaryItems = (left, right) => a === left && b === right && rows[0]?.isConnected ? items : null;
-    const checked = new Set();
+    const keyOf = row => items[row.dataset.index].pairId;
+    if (checked.size)
+        for (const row of rows) {
+            if (row.firstChild && checked.has(keyOf(row)))
+                row.querySelector('input').checked = true;
+        }
     const mount = observeDiffRows(list, items, checked);
     const updateGroupCounts = groupComparison(nav, [list], items, a, b);
-    const selected = () => items.filter((_, i) => checked.has(i));
+    const selected = () => items.filter(x => checked.has(x.pairId));
     let visible = [];
     const count = () => bar.querySelector('small').textContent = `${__xT("iKQYfklT")}${visible.length} / ${items.length}${__xT("-0w7OhKsMc-T7gFHTQwuhK")}${checked.size}${__xT("Wi0UJ2")}`;
     const only = tab.querySelector('#wb-only');
@@ -351,13 +380,13 @@ export function attachDiff(list, items, a, b, refresh) {
         list.scrollTop = 0;
     };
     tab.applyFilter = show;
-    tab.compareQueue = () => visible.filter(r => !checked.size || checked.has(Number(r.dataset.index))).map(r => items[r.dataset.index]);
+    tab.compareQueue = () => visible.filter(r => !checked.size || checked.has(keyOf(r))).map(r => items[r.dataset.index]);
     nav.onclick = e => { const key = e.target.closest('[data-sub]')?.dataset.sub; if (key)
         show(key); };
     list.onchange = e => {
         const row = e.target.closest('.contrast-row');
         if (row)
-            checked[e.target.checked ? 'add' : 'delete'](Number(row.dataset.index));
+            checked[e.target.checked ? 'add' : 'delete'](keyOf(row));
         count();
     };
     list.onclick = e => {
@@ -366,9 +395,9 @@ export function attachDiff(list, items, a, b, refresh) {
             update([items[btn.closest('.contrast-row').dataset.index]], a, b, btn.dataset.sync === 'b', refresh);
     };
     bar.querySelector('[data-all]').onclick = () => {
-        const add = visible.some(r => !checked.has(Number(r.dataset.index)));
+        const add = visible.some(r => !checked.has(keyOf(r)));
         for (const row of visible) {
-            checked[add ? 'add' : 'delete'](Number(row.dataset.index));
+            checked[add ? 'add' : 'delete'](keyOf(row));
             const box = row.querySelector('input');
             if (box)
                 box.checked = add;

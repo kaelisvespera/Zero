@@ -1,25 +1,17 @@
 # Zero Preset Manager (SillyTavern 预设管理器扩展)
 
+## Zero 预设管理器 1.1.18 更新公告
+
+- 在“对照 → 已修改”中打开条目，关闭详情后，原先展开的组、浏览位置、筛选和勾选都会保留。修改并保存后，仍能匹配到的条目保留勾选。
+- 对照详情里，A 侧删去的文字用红底和删除线标出，B 侧新增的文字用绿底和下划线标出。相同文字沿用原色。同一行有几处改动时可以分开看，正文中的空行和缩进也会保留。
+- 自查搜索、重新检查和电脑端管理页保存条目后，手动收起的组保持收起。切换到其他预设时，分组状态互不影响。
+
 ## Zero 预设管理器 1.1.17 更新公告
 
 - 对照详情遇到长预设名时，两边正文和工具栏保持对齐。电脑上悬停可看全名，手机上名称和操作分行显示。搜索框的清除按钮与字段选择分开。
 - 对照切到“按分组”时先收起各组，点击组名展开。滚动时当前组标题吸顶，进入下一组时自动交接。可以全部展开或折叠当前筛选中的分组，原有勾选和更新范围保持不变。
 - 在“快照 → 其他预设”点击“多选删除”，再点快照选中或取消。支持按快照名或预设名搜索、全选搜索结果、电脑 Shift 连选。确认前会提示完整备份数量。一次撤销可恢复整批快照和分组归属。
 - 迁移副本改用“新版名称 - Zero”，重名时加短序号。保留最新迁移副本，下次用它作为旧版。通过 Zero 管理页改名或收到酒馆的预设改名通知时，迁入记录随副本保留。直接改文件名或跨设备只导出预设，可能丢失本机记录。
-
-## Zero 预设管理器 1.1.16 更新公告
-
-- 缝合迁移支持搜索条目和分组。点名称看详情，点行尾切换迁入或跳过。有冲突、位置变化或需要指定分组时，先核对再确认。
-- 电脑端点“批量操作”后勾选，Shift 连选，Ctrl+A 选本页，Ctrl+Z 撤销。手机端长按条目或点“批量操作”，再点整行勾选或取消，底部执行操作。
-- “全选”覆盖当前筛选和搜索结果的所有页。全选后点掉要保留的条目，再点“设为跳过”。执行后退出多选，切换筛选或搜索清空勾选。若默认都跳过，直接点少数要迁入的条目右侧即可。
-- 生成前可检查新增、替换和跳过的数量。只生成副本，原预设保持不变。下次在本机用该副本更新时，会核对迁入分组与相邻条目。
-- 电脑和手机的对照、自查增加“按分组”。默认保持原样，点一下可按组折叠，再点一次返回平铺。原有勾选、差异筛选和自查问题分类保留。
-- 对照里，匹配项和仅 A 有的条目按 A 归组，仅 B 有的条目按 B 归组。折叠不改变批量操作的范围。
-- 电脑端首次打开、切换分页和右键菜单减少重复绘制。展开大分组和滚动时，优先加载屏幕附近的条目。
-- 手机端会在酒馆空闲时提前加载功能脚本。新版缝合先显示分组，展开后再生成条目。折叠时仍可整组选中。原版缝合优先绘制可见区域。
-- 电脑端缝合 A/B 两栏会在空闲时分批准备条目。滚动期间暂停提前加载，减少滚轮上下滚动时的停顿。保留分组吸顶、拖动手柄、摘要和悬停高亮。
-- 共享分组按酒馆中首个成员的位置显示，空组排在后面。Zero 自建分组保留手动顺序。此调整只影响显示，不重写预设或改变发送顺序。
-- 保留原有高亮、菜单、拖放和手机端触屏选择。
 
 Zero 是一款针对 SillyTavern 开发的第三方高级预设管理与增强插件。它极大地扩展了 SillyTavern 原生的 Chat Completion (OpenAI/Claude 等) 预设配置能力，提供了诸如 **快照备份、分组隔离、条目差异对照 (Diff)、预设缝合、快捷编辑器及合规自查** 等功能，并内置了完整的 **撤回/还原 (Undo/Redo)** 历史管理器。
 
@@ -55,34 +47,34 @@ Zero/
 ## 核心功能模块详述
 
 ### 1. 扩展入口与骨架
-* **[index.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/index.js)**: 
+* **[index.js](./index.js)**:
   * 监听 SillyTavern 的 `APP_READY` 和 `CHAT_CHANGED` 事件。
   * 在页面上方的 QR 栏中动态注入代表快照相机的按钮。
-  * 预热 OpenAI 接口模块并调用 [preset-manager/main.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/main.js) 的初始化逻辑。
+  * 预热 OpenAI 接口模块并调用 [preset-manager/main.js](./preset-manager/main.js) 的初始化逻辑。
 
 ### 2. 快照核心 (QR Snapshot)
-* **[qr-snapshot/state.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/qr-snapshot/state.js)**: 
+* **[qr-snapshot/state.js](./qr-snapshot/state.js)**:
   * 管理快照创建、修改与应用流程 (`SnapshotManager`)。
   * 管理条目分组 (`GroupManager`) 和隐藏状态 (`HiddenManager`)。
   * 维护全局的撤回/还原历史栈 (`HistoryManager`)，最大支持 5 步历史回滚。
-* **[qr-snapshot/ui.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/qr-snapshot/ui.js)**: 
+* **[qr-snapshot/ui.js](./qr-snapshot/ui.js)**:
   * 渲染快照管理器的浮动主面板（展示快照列表、快照对比、分组控制等）。
   * 触发快照的**一键备份**与**精准还原**。
 
 ### 3. 高级预设协同管理 (Preset Manager)
-* **[preset-manager/main.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/main.js)**: 
+* **[preset-manager/main.js](./preset-manager/main.js)**:
   * 构建预设管理主弹窗，利用 Tabs 实现对照、缝合、自查和管理四个页面的平滑切换。
   * 处理全局撤回/还原按钮的点击，刷新历史按键的状态。
-* **[preset-manager/contrast.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/contrast.js)**: 
+* **[preset-manager/contrast.js](./preset-manager/contrast.js)**:
   * 提供两个预设（A 与 B）的多维比对，自动划分“匹配项”、“仅A有”、“仅B有”。
   * 双击条目可打开侧边比对 Diff，支持将条目内容一键复制/同步到对方。
-* **[preset-manager/stitch.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/stitch.js)**: 
+* **[preset-manager/stitch.js](./preset-manager/stitch.js)**:
   * 允许对当前预设内的 prompt 块进行任意拖拽与复制，或一键“缝合”至其他预设中。
-* **[preset-manager/editor.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/editor.js)**: 
+* **[preset-manager/editor.js](./preset-manager/editor.js)**:
   * 内置沉浸式编辑器，提供深色文本编辑框及常用短语面板，减少手动复制粘贴繁琐度。
-* **[preset-manager/checker.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/checker.js)**: 
+* **[preset-manager/checker.js](./preset-manager/checker.js)**:
   * 读取选定预设的全局数据，检查是否有宏调用格式损坏或 Token 过长的问题。
-* **[preset-manager/manage.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/manage.js)**: 
+* **[preset-manager/manage.js](./preset-manager/manage.js)**:
   * 执行批量的 JSON 配置导入导出，方便与他人共享或迁移预设环境。
 
 ---
@@ -113,7 +105,7 @@ graph TD
 ```
 
 ### 1. 快照（Snapshot）与预设系统（Preset System）的联动
-* 当用户在 [qr-snapshot/ui.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/qr-snapshot/ui.js) 中点击“应用快照”时，调用 `state.js` 内的 `SnapshotManager.apply()`。
+* 当用户在 [qr-snapshot/ui.js](./qr-snapshot/ui.js) 中点击“应用快照”时，调用 `state.js` 内的 `SnapshotManager.apply()`。
 * 该操作会读取快照中的 enabled/disabled 状态，并自动识别当前预设相比快照新增的条目，将这些**新增条目全部置为禁用状态**（避免干扰历史设定的逻辑）。
 * 数据被批量推送至 SillyTavern 的原生 openai promptManager，写入并自动执行原生渲染。
 
@@ -123,7 +115,7 @@ graph TD
 * 恢复状态（Undo/Redo）时，`HistoryManager` 会计算快照与当前后台数据的 Diff，并行执行后端删除或覆盖操作，最后通过原生 API 更新 ST 界面并发送 `zero-history-changed` 事件。
 
 ### 3. 工具库（Utils）与 SillyTavern 原生预设同步
-* 每当 [preset-manager/manage.js](file:///d:/SillyTavern/public/scripts/extensions/third-party/Zero/preset-manager/manage.js) 导入了新预设或删除了现有预设时，它会调用 `utils.js` 中的 `refreshNativePresetManager()`。
+* 每当 [preset-manager/manage.js](./preset-manager/manage.js) 导入了新预设或删除了现有预设时，它会调用 `utils.js` 中的 `refreshNativePresetManager()`。
 * 该函数会穿透并寻找 SillyTavern 的下拉菜单并强行触发 `change`/`populate` 事件，保证用户在 Zero 面板中修改数据后，**SillyTavern 原生界面不需要手动刷新即可实时同步变化**。
 
 ### 4. 对照与缝合（Contrast & Stitch）到快捷编辑器（Editor）的跳转联动
@@ -131,6 +123,8 @@ graph TD
 * 编辑器会以遮罩弹窗形式弹出，并加载该 Prompt 块的实时内容。在编辑器中保存更改后，会同步触发差异检测和自查模块（`checker.js`），自动刷新主界面的高亮提示。
 
 ## 维护版更新
+
+- **1.1.18**　关闭对照详情后保留展开的组、勾选和浏览位置。详情按片段显示差异，A 侧红底删除线，B 侧绿底下划线。自查重新检查和电脑管理页保存后保留手动折叠状态。
 
 - **1.1.17**　修正长预设名导致的对照错位和搜索按钮重叠。对照分组默认收起，支持标题吸顶及全部展开或折叠。“其他预设”快照支持搜索、多选删除和整批撤销。迁移副本使用短名称，重名时自动编号。请保留最新迁移副本供下次更新。
 

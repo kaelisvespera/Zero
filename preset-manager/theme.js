@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.17";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.17";
+import { T as __xT } from "../textTable.js?v=1.1.18";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.18";
 export const BUILTIN_THEMES = {
     follow: {
         id: 'follow',

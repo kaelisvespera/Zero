@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.17";
-import { GroupManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.17";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.17";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.17";
+import { T as __xT } from "../textTable.js?v=1.1.18";
+import { GroupManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.18";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.18";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.18";
 function catalog(name, prefix) {
     const pm = SillyTavern.getContext().getPresetManager('openai');
     const manager = pm.getSelectedPresetName() === name ? PresetManager.getPromptManager() : null;
@@ -23,11 +23,17 @@ function catalog(name, prefix) {
     const sorted = GroupManager.hasShared(name) ? new Set([...first, ...groups]) : groups;
     for (const group of [...sorted, null])
         byGroup.set(group, {
-            name: prefix + (group?.name || __xT("NKklG9u4")), index: byGroup.size, rank
+            id: group?.id ?? null, name: prefix + (group?.name || __xT("NKklG9u4")), index: byGroup.size, rank
         });
     return id => byGroup.get(owners.get(String(id)) || null);
 }
+const memory = new Map();
 export function resultGroups(host, key, sections, identify, names, title = __xT("GWcrpI3UuDFQV8Yt-2xzfzKLJBjusEu5")) {
+    const scope = JSON.stringify(names);
+    const previous = memory.get(key);
+    const overrides = previous?.scope === scope ? previous.overrides : new Map();
+    if (previous && previous.scope !== scope)
+        memory.set(key, { scope, overrides });
     if (!sections.some(s => s.rows.length))
         return () => { };
     const button = document.createElement('button');
@@ -40,6 +46,7 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
     host.prepend(button);
     const buckets = [];
     const contrast = key === 'contrast';
+    const defaultOpen = !contrast;
     const foldAll = contrast ? document.createElement('button') : null;
     if (foldAll) {
         foldAll.className = 'zr-group-switch zr-fold-all interactable';
@@ -67,6 +74,10 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
         foldAll.textContent = expand ? __xT("Y6s_TKd4I41") : __xT("Y6s_TZ4Tp4c");
     }
     function setOpen(part, open) {
+        if (open === defaultOpen)
+            overrides.delete(part.id);
+        else
+            overrides.set(part.id, open);
         part.header.setAttribute('aria-expanded', String(open));
         if (contrast)
             part.body.hidden = !open;
@@ -102,6 +113,7 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
             }
             section.parts = [...grouped.values()].sort((a, b) => a.side - b.side || a.group.index - b.group.index);
             for (const part of section.parts) {
+                part.id = JSON.stringify([section.id, part.side, part.group.id]);
                 const rows = part.items.sort((a, b) => a.position - b.position).map(x => x.row);
                 const header = document.createElement('button'), label = document.createElement('span'), count = document.createElement('small');
                 header.type = 'button';
@@ -138,13 +150,12 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
             const frag = document.createDocumentFragment();
             if (enabled)
                 for (const part of s.parts) {
+                    setOpen(part, overrides.get(part.id) ?? defaultOpen);
                     if (contrast) {
-                        setOpen(part, false);
                         part.body.append(...part.rows);
                         frag.append(part.wrapper);
                     }
                     else {
-                        part.header.setAttribute('aria-expanded', 'true');
                         frag.append(part.header, ...part.rows);
                     }
                 }
@@ -161,17 +172,18 @@ export function resultGroups(host, key, sections, identify, names, title = __xT(
         if (!enabled && foldAll)
             foldAll.hidden = true;
         if (enabled)
-            memory.add(key);
-        else
+            memory.set(key, { scope, overrides });
+        else {
+            overrides.clear();
             memory.delete(key);
+        }
     };
     if (memory.has(key))
         button.onclick();
     return refresh;
 }
-const memory = new Set();
 export function groupComparison(host, lists, items, a, b) {
-    const sections = lists.map(list => ({ rows: Array.from(list.querySelectorAll('.contrast-row')) })).filter(s => s.rows.length);
+    const sections = lists.map(list => ({ id: list.id, rows: Array.from(list.querySelectorAll('.contrast-row')) })).filter(s => s.rows.length);
     return resultGroups(host, 'contrast', sections, row => {
         const item = items[Number(row.dataset.index)];
         return item.a ? [item.idA, 0] : [item.idB, 1];
@@ -180,7 +192,7 @@ export function groupComparison(host, lists, items, a, b) {
 export function groupIssues(list, issues, name, split = issues.length) {
     const rows = Array.from(list.querySelectorAll('.check-issue-row'));
     rows.forEach((row, i) => row.dataset.issue = String(i));
-    const sections = [rows.slice(0, split), rows.slice(split)].filter(rows => rows.length).map(rows => ({ rows }));
+    const sections = [rows.slice(0, split), rows.slice(split)].map((rows, id) => ({ id, rows })).filter(s => s.rows.length);
     resultGroups(list, 'issues', sections, row => {
         const issue = issues[Number(row.dataset.issue)];
         return [issue.identifier ?? issue.entry?.identifier];

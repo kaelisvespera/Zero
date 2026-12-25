@@ -390,6 +390,13 @@ body .zero-choice-menu:not([hidden]),#zero-layer-root .zero-choice-menu:not([hid
     color:inherit;background:var(--z-quiet);border:1px solid var(--z-line);
 }
 #zero-layer-root #comparison-overlay .zr-open::after{content:none!important}
+#comparison-overlay #comp-text-a del, #contrast-list .pc-side mark.wb-A {
+    color:inherit;background:rgba(236,77,77,.21);text-decoration:line-through;
+}
+#comparison-overlay #comp-text-b ins, #contrast-list .pc-side mark.wb-B {
+    color:inherit;background:rgba(21,177,125,.22);text-decoration:underline;text-underline-offset:.16em;
+}
+#comparison-overlay .zero-break::before {content:"↵";opacity:.8}
 #zero-layer-root #comparison-overlay :is(.zr-open[aria-expanded=true],button:hover:not(:disabled),#toggle-comp-params:hover){
     background:var(--z-tint)!important;color:var(--z-accent)!important
 }
