@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
 const id = k => document.getElementById(k);
 const slot = k => `<span data-slot="${k}"></span>`;
 const action = (k, label, title = label) => `<button type="button" title="${title}" data-w="${k}">${label}</button>`;
@@ -46,7 +46,7 @@ export function initWorkbench(panel) {
     const count = () => {
         if (!panel.classList.contains('zero-pc'))
             return;
-        const n = panel.querySelectorAll('#regex-list .zero-regex-item-cb:checked').length;
+        const n = panel.querySelectorAll('#regex-list .zero-regex-row:not([hidden]) .zero-regex-item-cb:checked').length;
         const label = counts.querySelector('small'), text = __xT("2idx-_lT") + n + __xT("Wi0uhK");
         if (label.textContent !== text)
             label.textContent = text;
@@ -62,6 +62,7 @@ export function initWorkbench(panel) {
         if (e.target.closest('#regex-select-all,#regex-select-invert,#regex-select-range'))
             count();
     });
+    id('regex-list').addEventListener('zero-rule-filter', count);
     new MutationObserver(count).observe(id('regex-list'), { childList: true });
     new MutationObserver(count).observe(id('pc-regex-aside'), { childList: true });
     rfoot.querySelector('[data-w=save]').onclick = () => id('pc-regex-work')?.querySelector('#z-rule-save')?.click();
@@ -136,6 +137,9 @@ export function initWorkbench(panel) {
         if (pc) {
             cols.prepend(left);
             left.append(id('regex-list'));
+            const box = id('regex-list').filters?.box;
+            if (box)
+                left.insertBefore(box, id('regex-list'));
             for (const [host, where, el] of shells) {
                 host[where](el);
                 for (const mark of el.querySelectorAll('[data-slot]')) {
@@ -175,6 +179,9 @@ export function initWorkbench(panel) {
             homes.clear();
             for (const [, , el] of shells)
                 el.remove();
+            const box = id('regex-list').filters?.box;
+            if (box)
+                left.before(box);
             left.replaceWith(id('regex-list'));
             diff.applyFilter = null;
             diff.compareQueue = null;

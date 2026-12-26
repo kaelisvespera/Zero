@@ -1,9 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { createPickers } from "./migration-picker.js?v=1.1.21";
-import { installCheckControls } from "./pc-inspect.js?v=1.1.21";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.21";
-import { ThemeManager } from "./theme.js?v=1.1.21";
-import { WindowManager } from "./window.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { glyph } from "./catalog.js?v=1.1.22";
+import { createPickers } from "./migration-picker.js?v=1.1.22";
+import { installCheckControls } from "./pc-inspect.js?v=1.1.22";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.22";
+import { ThemeManager } from "./theme.js?v=1.1.22";
+import { WindowManager } from "./window.js?v=1.1.22";
 const paths = {
     "stitch": "M4 5h4c6 0 4 14 10 14h3m-4-4 4 4-4 4M4 19h4c1 0 2-1 3-3m3-8c1-2 2-3 4-3h3M17 1l4 4-4 4",
     "diff": "M12 3v18M9 5H4v14h5m6-14h5v14h-5",
@@ -70,7 +71,7 @@ function mountSettings(panel, changeTone) {
     const settings = id('zero-tab-settings');
     const shell = document.createElement('div');
     shell.className = 'pc-settings';
-    shell.innerHTML = `${__xT("tGWGIvsoC_OIXmufNx56pwHhi7z8G_lvIJF2Fa3dap_-IXtPbDqJFCgKIKCIlfgpDh956LaX7ueAN9f6T9wnd-9BC9Fud1gl7vynKD9_IIQWaxFZ")}${pages.map(([k, label]) => `<button type="button" data-section="${k}">${label}${__xT("oLZKVsQHWV7FGlthX393psxgDAPInEZlKj7XmwT5UI83biwk1sPD8HO8PtFvuz")}`).join('')}${__xT("BH-LqP-GG3GdmgUGM0HpN6gL9wN_TODY1EAU7urqEnlb1b1dq-4H5Ggt_jyVSSfmp7wFwzYkjIEHRtcuthoCUPT2W05qcHiPA-PBNf1aCnf620")}${pages.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}${__xT("bOC43fWmA2PHVGSZlP-X75BS-gKXDQh44BLu2g0cbRzcFf4kCDZMUWOyBx7hVjHIZYTtXNUrVv52BsOtZzZiQ_-PX0GqveCZLgPJvl4TFy23_y9RcALCFPZ7HNoZ68T3_LIHbmz_Y4Q6au2lwn4p6umatFy3neIx6nwhm1p9PD1z74m1Mn7U8GGD7Fdse9P4f-2jp8b5KhyGsq3g1X1mABAw7xXS3if3FjQf0VLKuG0a-76yeiHzUAqtxeTSveGqD8h4fvYykw8Ehi0316JnRIHXNzof9EtTp91DfBIxS5irE__N9f8gLRQxi2ZB9jzBU6vByTq7Pq0gqxQKo2-m81h6Krj5eYcjIKC1vENKpkL__gI5uEYesqCaBxp7qiCzY_kUC0T5iNkWXu7KgiL6QOTtqMgarCX53bQss2_UtwIszf89NGKaxyqLtNoAjIMmJW4iwJ5fHOhYgMDyk-Qs9pNL0XxWcj4JSYddU_ZaQOoLk6f547r9KnrArT4lXkLUqniwzhNWSwK8Rs-JyxbJEML0OtqdLmew8YODGEDrDno_AOntuDeBGfmcyydUhI9BknXVuIGM5Mb0hEJhonbG870KxcPm9T9nUspDJ6rYDbc")}`;
+    shell.innerHTML = `${__xT("tGWGIvsoC_OIXmufNx56pwHhi7z8G_lvIJF2Fa3dap_-IXtPbDqJFCgKIKCIlfgpDh956LaX7ueAN9f6T9wnd-9BC9Fud1gl7vynKD9_IIQWaxFZ")}${pages.map(([k, label]) => `<button type="button" data-section="${k}">${label}${__xT("oLZKVsQHWV7FGlthX393psxgDAPInEZlKj7XmwT5UI83biwk1sPD8HO8PtFvuz")}`).join('')}${__xT("BH-LqP-GG3GdmgUGM0HpN6gL9wN_TODY1EAU7urqEnlb1b1dq-4H5Ggt_jyVSSfmp7wFwzYkjIEHRtcuthoCUPT2W05qcHiPA-PBNf1aCnf620")}${pages.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}${__xT("bOC43fWmA2PHVGSZlP-X75BS-gKXDQh44BLu2g0cbRzcFf4kCDZMUWOyBx7hVjHIZYTtXNUrVv52BsOtZzZiQ_-PX0GqveCZLgPJvl4TFy23_y9RcALCFPZ7HNoZ68T3_LIHbmz_Y4Q6au2lwn4p6umatFy3neIx6nwhm1p9PD1z74m1Mn7U8GGD7Fdse9P4f-2jp8b5KhyGsq3g1X1mABAw7xXS3if3FjQf0VLKuG0h-76yeiHzUAqtxeTSveGqD8h4fvYykw8Ehi0316JnRIHXNzof9EtTp91DfBIxS5irE__N9f8gLRQxi2ZB9jzBU6vByTq7Pq0gqxQKo2-m81h6Krj5eYcjIKC1vENKpkL__gI5uEYesqCaBxp7qiCzY_kUC0T5iNkWXu7KgiL6QOTtqMgarCX53bQss2_UtwIszf89NGKaxyqLtNoAjIMmJW4iwJ5fHOhYgMDyk-Qs9pNL0XxWcj4JSYddU_ZaQOoLk6f547r9KnrArT4lXkLUqniwzhNWSwK8Rs-JyxbJEML0OtqdLmew8YODGEDrDno_AOntuDeBGfmcyydUhI9BknXVuIGM5Mb0hEJhonbG870KxcPm9T9nUspDJ6rYDbc")}`;
     const main = shell.querySelector('.pc-settings-main');
     const menu = shell.querySelector('select');
     const home = new Map();
@@ -109,7 +110,7 @@ function mountSettings(panel, changeTone) {
     shell.querySelector('footer .z-primary').onclick = () => panel.querySelector('.zero-tab-link[data-tab=stitch]').click();
     shell.querySelector('#pc-defaults').onclick = async () => {
         if (confirm(__xT("SSV2DpTWmzHrPWDKEKJLVwrS2an5NMR8oLJc7Fop4y8fv0CP0VF7PzVeiTI4aiW5_Kog3QPffS250FLcBjYaDwiw_BFhtJcGey8B6g5urxHWYJur"))) {
-            (await import("./main.js?v=1.1.21")).resetPreferences();
+            (await import("./main.js?v=1.1.22")).resetPreferences();
             changeTone('paper');
             show('desktop-win');
         }
@@ -300,7 +301,47 @@ export function initLayout(panel) {
     const mobileSkin = document.createElement('label');
     mobileSkin.className = 'zm-skin';
     mobileSkin.innerHTML = `${__xT("KyqirwAf-5pucNM3DREji8iMIisWfUQmhN05AufIJzKUNgNUqA022PqZH6aTn66C_gFIQtixCkLMKgG_8yH9-a6vCnj6reemlAgDatvbhf0Ss4vJecgjnFi-qMVpQv5GKESaOmSoddJt7N21E_p8e9GKJRBWoJNG")}${Object.entries(tones).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
-    id('zero-settings-theme-body').prepend(mobileSkin);
+    const quick = document.createElement('section');
+    quick.className = 'zc-settings';
+    quick.innerHTML = __xT("B4JGhjfqz4GGojh8NjCHPvdJmidO5hEpRZ-h_KEJRUL4jG02rqaHlNOVHvExMhy9izlqkWRVOToNMTbvwnQ3Lpza") + __xT("Q_91gxt4tE-Ea8A5B4yZ9f69WujVK_4CwlIpRxpp9vphp8-48ZPHWSc4fDsbqP2DhAoZGQNm1jwVeXzPjpsakPrRjLLKK9wa0szX8m-4o1rlOzqgBu8egTmL3jRg7A24nvH-Uo1prBNL0W5tKTJ-Y7e3owWF8gUKWA0YCl4rKW1ddepN8LhcGroPFQ-JKgnPaF66XIw_rURhyydZUfHEHuqArJZEef-_-ZzEIFc2xh7_jt5z0dRizvK_EskQuLmzgroAMngDuGBtn_ggOjXzjti4h-F4y-zwdhmC2m6tRm5HLhCirIolX3y9NUQh-z8fmDkoMCrYYWsQqEnc8BwXomjd74qPaGvbErbJVR5qXTG-0VsmT2hTX1OE4h-hE0bPeAwJtB32e3dO6A0oZH1GK_u4GH1hHYdQOVOxMefM") + __xT("WN_SNqGpKgT12Xg0LlFPWA8nHdMsUTkUp83dDivaSZ4WJrDhuqF06aEig7aFR9Y3By7hWG6QiB5dlUopDEQA8WWjjP2XZWRTygw4pcJhuCcUBgd8MTMJxa-XqzMSf9lAQ20SnqlrsiJGlG4a_ugCs6bckOnPwCkffGYtCpJS3Hs-R6_484neikKzcsbBmAeDDeu_vqE2JNy4X1fuUxLvw6XH62NdxXdOrFr5yK65qVGxMXyBsP1d7mt4YZfi19MfgXXnV1HMuo4Bp8Hbgy0zlHFRy9t13a0Aobq4srmTChD-J0_tVbuQT7zofnba6qX-Rk0") + __xT("zjh8kFszzRKHl4F-v5QMJmSFaIZ2jL8Po_SffehD0_Jjn1ODIHGaDLNSsMAa5itniY449p0AQhv8rdIB4WE2iEwoL77-zh8pkoyCF-rTwIr-UOPFLlLDhDmVoEakPzKJgZRr-K7lH04uco5wMCpvQ9VB5WSnQI5wINXrq-YA3jNRIQQvk2iFweQgDufsEX4s3QZMOjF3TjOIrTGKQgzMc1bQmb3dlCk2nmVqNQqZO8Ya9sWJi59uE9zRAXmh19CaBsiJd4XY");
+    mobileSkin.firstChild.textContent = __xT("ykrMRR_JY_2");
+    mobileSkin.insertAdjacentHTML('afterbegin', glyph(paths.sun));
+    const marks = ['M5 5h14 M12 5v14 M8 19h8', 'M4 7v5h5 M4 12a8 8 0 1 1 2 6 M12 7v5l3 2', paths.stitch, 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5M12 7v1'];
+    quick.querySelectorAll('.zc-font,[data-zc]').forEach((node, i) => node.insertAdjacentHTML('afterbegin', glyph(marks[i])));
+    quick.firstElementChild.nextElementSibling.after(mobileSkin);
+    id('zero-tab-settings').prepend(quick);
+    const range = id('zero-setting-theme-fontsize');
+    const [minus, plus] = quick.querySelectorAll('.zc-font button');
+    const syncSize = () => {
+        quick.querySelector('output').textContent = range.value;
+        minus.disabled = Number(range.value) <= Number(range.min);
+        plus.disabled = Number(range.value) >= Number(range.max);
+    };
+    const step = dir => {
+        if (dir > 0)
+            range.stepUp();
+        else
+            range.stepDown();
+        $(range).trigger('input');
+    };
+    minus.onclick = () => step(-1);
+    plus.onclick = () => step(1);
+    panel.syncQuickSize = syncSize;
+    syncSize();
+    quick.querySelector('[data-zc=migrate]').onclick = () => id('zero-upgrade-btn').click();
+    quick.querySelector('[data-zc=notes]').onclick = () => {
+        const notes = panel.querySelector('.zero-update-notes');
+        if (notes) {
+            notes.open = true;
+            notes.scrollIntoView({ block: 'start' });
+        }
+    };
+    quick.querySelector('[data-zc=snapshot]').onclick = async () => {
+        const [main, qr] = await Promise.all([import("./main.js?v=1.1.22"), import("../qr-snapshot/ui.js?v=1.1.22")]);
+        main.closePanel();
+        if (panel.style.opacity === '0')
+            await qr.openUI();
+    };
     const field = mobileSkin.querySelector('select');
     field.onchange = () => changeTone(field.value);
     const host = panel.closest('#zero-layer-root');
@@ -321,6 +362,7 @@ export function initLayout(panel) {
         const select = mobile ? field : panel.querySelector('.pc-skin select');
         if (select)
             select.value = tone;
+        mobileSkin.syncPickers?.();
     }
     panel.applyTone = changeTone;
     const syncSkin = () => {
@@ -328,6 +370,10 @@ export function initLayout(panel) {
         if (panel.mobileSkin === mobile)
             return;
         panel.mobileSkin = mobile;
+        if (mobile)
+            quick.querySelector('.zc-font').before(mobileSkin);
+        else
+            id('zero-settings-theme-body').prepend(mobileSkin);
         changeTone(ThemeManager.panelSkin(mobile), false);
     };
     panel.addEventListener('zero-layout', syncSkin);

@@ -3,6 +3,7 @@
 @import url('./workbench.css?v=1.1.17');
 @import url('./mobile.css?v=1.1.21');
 @import url('./touch-picker.css?v=1.1.15');
+@import url('./catalog.css?v=1.1.22');
 
 #zero-layer-root :is(.zr-group-switch,.zr-group-head) {
     display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:34px;

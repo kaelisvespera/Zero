@@ -2148,6 +2148,21 @@
     }
 }
 
+#zero-modal[data-snapshot-layout] .zero-edit-bar .zero-edit-fold {
+    color:var(--snap-ink);background:var(--snap-tint);font-weight:600;white-space:nowrap;
+}
+#zero-modal[data-snapshot-layout=phone] .zero-edit-bar {
+    .zero-edit-filter {flex:1 1 40px}
+    button {flex:none;padding-inline:5px}
+    @container (max-width:420px) {
+        .zero-edit-count {display:none}
+    }
+    @container (max-width:312px) {
+        .zero-edit-filter {font-size:12px;padding-inline:4px}
+        button {font-size:12px;padding-inline:4px}
+    }
+}
+
 #zero-modal[data-zero-skin] .zero-snap.is-last-applied,
 #zero-preset-preview .lib-snap.is-last-applied {
     --snap-mark:var(--snap-ink,var(--z-accent,var(--pc-accent,#066d62)));
@@ -2158,6 +2173,11 @@
     }
     .zero-snap-header {padding-inline-start:10px}
     .zero-snap-header:hover {background:transparent}
+    &.is-editing>.zero-snap-header, &.is-editing>.zero-snap-header:hover {
+        background:color-mix(in srgb,var(--snap-mark) 8%,var(--edit-paper));
+        box-shadow:inset 3px 0 0 var(--snap-mark);
+    }
+    &.is-editing>.zero-snap-editor {background:var(--edit-paper)}
 }
 
 #zero-modal[data-snapshot-layout=desktop] {

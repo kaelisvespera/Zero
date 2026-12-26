@@ -1,16 +1,53 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.21";
-import { overlayParent } from "./layers.js?v=1.1.21";
-import { touchLayout } from "./touch-picker.js?v=1.1.21";
-import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.21";
-import { rowBlocks } from "./row-blocks.js?v=1.1.21";
-import { openQuickEditor } from "./editor.js?v=1.1.21";
-import { groupComparison } from "./result-groups.js?v=1.1.21";
-import { textDiff } from "./text-diff.js?v=1.1.21";
-import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.21";
-import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.21";
-import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.22";
+import { overlayParent } from "./layers.js?v=1.1.22";
+import { touchLayout } from "./touch-picker.js?v=1.1.22";
+import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.22";
+import { rowBlocks } from "./row-blocks.js?v=1.1.22";
+import { openQuickEditor } from "./editor.js?v=1.1.22";
+import { scopeBar, glyph } from "./catalog.js?v=1.1.22";
+import { groupComparison } from "./result-groups.js?v=1.1.22";
+import { textDiff } from "./text-diff.js?v=1.1.22";
+import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.22";
+import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.22";
+import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.22";
 let isRestoringContrastScroll = false;
+function phoneCompare(list) {
+    if (list.phoneCompare)
+        return list.phoneCompare;
+    const search = document.getElementById('contrast-search-container');
+    const field = document.getElementById('contrast-search-input');
+    field.placeholder = __xT("L619Y9sf0LFHnSPW");
+    field.classList.add('zc-search');
+    const toggle = document.getElementById('contrast-search-toggle');
+    toggle.title = __xT("vxL0rkvFgm6MFbpx");
+    toggle.setAttribute('aria-label', __xT("vxL0rkvFgm6MFbpx"));
+    toggle.setAttribute('aria-expanded', 'false');
+    const scopes = scopeBar([['all', __xT("vNFnf2")], ['changed', __xT("2i5mAbto")], ['same', __xT("83wYW2")]], () => {
+        if (localStorage.getItem('zero_contrast_diff_only') === 'true') {
+            localStorage.setItem('zero_contrast_diff_only', 'false');
+            const diff = document.getElementById('contrast-diff-only-toggle');
+            diff.setAttribute('aria-pressed', 'false');
+            diff.style.removeProperty('background');
+            diff.style.removeProperty('color');
+            diff.style.removeProperty('border-color');
+        }
+        list.filterPhone?.();
+    });
+    scopes.classList.add('zc-diff-scopes');
+    search.before(scopes);
+    const foot = document.createElement('div');
+    foot.className = 'zc-compare-foot';
+    foot.innerHTML = __xT("pm7R_Dh_4nECdR-YckxBGhC-AFzjnfFQ6sM2rfDNgDLMsRCzU_a6IwJvd7d_D2iRhwev7R5XBFykMYkJBbfwJkDYJwbBMPWT7_dH8pxumk_C5D5hRY6jidRJYtxs0Yi7n6FDV2gR4qfP08bYgljkYR2ZckBkT-d5MClQKy56ZyZS95Mp_PdpWiioZhG6Y7OkE2F1jtjQpKXF-vwP43h90-5W7KdFgqh3AvAGfBEAlBIT_7PKDEZ8mppDwThPZsaW5LfV0Xibpo6X8z");
+    list.after(foot);
+    const [choose, preview] = foot.children;
+    const update = n => {
+        choose.textContent = __xT("2idx-_lT") + n + __xT("3Fx08Tll") + (n ? __xT("OkjP-z") : __xT("vNp5f2"));
+        preview.disabled = !n;
+    };
+    update(0);
+    return list.phoneCompare = { scopes, choose, preview, update };
+}
 export function initScroll() {
     const saveScrollDebounced = debounce((scrollTop) => {
         const nameA = $('#contrast-preset-a').val();
@@ -200,6 +237,14 @@ export async function performAutoMatch(forceRefresh = false) {
         if ($list.closest('.zero-pc').length)
             renderMatchResults([], [], [], []);
         else if ($list.length) {
+            const list = $list[0];
+            const ui = phoneCompare(list);
+            delete list.firstPhoneChoice;
+            list.disposeDiffRows?.();
+            delete list.filterPhone;
+            ui.choose.onclick = ui.preview.onclick = null;
+            ui.scopes.counts(0, 0, 0);
+            ui.update(0);
             delete $list[0].compareView;
             $list[0].onchange = null;
             $list.html(`<p style="text-align: center; opacity: 0.5; margin-top: 20px;">${nameA ? __xT("4Zpx3RYRkneX3rOGFAFnnpO35VrDbDReP2jAbK") : __xT("VYrnpagyDLvkNeSxJBwjlqox")}</p>`);
@@ -366,14 +411,6 @@ export async function performAutoMatch(forceRefresh = false) {
                 return matchPromptWithFilters(item.a) || matchPromptWithFilters(item.b);
             });
         }
-        const diffOnly = localStorage.getItem('zero_contrast_diff_only') === 'true';
-        if (diffOnly && !pc) {
-            filteredItems = filteredItems.filter(item => {
-                if (item.type === 'onlyA' || item.type === 'onlyB')
-                    return true;
-                return item.kind !== 'same';
-            });
-        }
         const matched = filteredItems.filter(i => i.type === 'matched');
         const manualMatched = filteredItems.filter(i => i.type === 'manual');
         const onlyA = filteredItems.filter(i => i.type === 'onlyA');
@@ -516,7 +553,7 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
                 metaHtml += `</div>`;
             }
             return `
-            <div class="contrast-row interactable" data-index="${indices.get(item)}" data-type="${type}" style="
+            <div class="contrast-row interactable" data-index="${indices.get(item)}" data-type="${type}" data-kind="${item.kind}" style="
                 display: flex;
                 align-items: center;
                 gap: 10px;
@@ -534,7 +571,7 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
 
                 </div>
                 <div class="zm-change" style="font-size: 11px; color: ${color}; opacity: 0.8; flex-shrink: 0;">${status}</div>
-                ${actions}
+                ${actions}${glyph("M9 5l7 7-7 7")}
                 ${item.kind === 'changed' && item.a?.content !== item.b?.content ? '<div class="zm-diff"></div>' : ''}
 
             </div>
@@ -584,6 +621,10 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
         showComparisonDetail(parseInt($(this).data('index')), window.zero_contrast_allItems);
     });
     if (desktop) {
+        delete list.filterPhone;
+        delete list.firstPhoneChoice;
+        if (list.phoneCompare)
+            list.phoneCompare.choose.onclick = list.phoneCompare.preview.onclick = null;
         attachDiff(list, allItems, presetA, presetB, () => performAutoMatch(true), choices);
         if (same)
             list.scrollTop = top;
@@ -591,12 +632,74 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
             restoreScroll();
         return;
     }
+    const ui = phoneCompare(list);
+    const rows = Array.from(list.querySelectorAll('.contrast-row'), row => ({
+        row, item: allItems[Number(row.dataset.index)], box: row.querySelector('input')
+    }));
+    let showing = [], selected = 0;
+    function accept(entry, checked) {
+        const { box, item } = entry;
+        box.checked = checked;
+        choices[checked ? 'delete' : 'add'](item.pairId);
+    }
     list.onchange = e => {
         const row = e.target.closest('.contrast-row');
-        if (row)
-            choices[e.target.checked ? 'delete' : 'add'](allItems[row.dataset.index].pairId);
+        if (!row || row.hidden || !e.target.matches('input') || row.closest('.zero-sub-content')?.style.display === 'none')
+            return;
+        choices[e.target.checked ? 'delete' : 'add'](allItems[row.dataset.index].pairId);
+        selected += e.target.checked ? 1 : -1;
+        ui.update(selected);
+    };
+    ui.choose.onclick = () => {
+        for (const entry of showing)
+            accept(entry, !selected);
+        selected = selected ? 0 : showing.length;
+        ui.update(selected);
+    };
+    list.firstPhoneChoice = () => showing.find(r => r.box.checked)?.row;
+    ui.preview.onclick = () => {
+        const queue = showing.filter(r => r.box.checked).map(r => r.item);
+        if (queue.length)
+            showComparisonDetail(0, queue);
     };
     const refreshGroups = groupComparison($list[0].querySelector('.zero-sub-tabs'), Array.from($list[0].querySelectorAll('.zero-sub-content')), allItems, presetA, presetB);
+    const empty = document.createElement('p');
+    empty.className = 'zc-empty';
+    empty.textContent = __xT("1gqWesLM26X5kwyHIvN1GCrpjqsj_2");
+    list.append(empty);
+    list.filterPhone = () => {
+        const sub = list.querySelector('.zero-sub-tab.active')?.dataset.sub || 'matched';
+        const diff = localStorage.getItem('zero_contrast_diff_only') === 'true';
+        if (diff)
+            ui.scopes.select('changed', false);
+        const key = ui.scopes.value;
+        showing = [];
+        let total = 0, changed = 0, sameCount = 0;
+        selected = 0;
+        for (const entry of rows) {
+            const { item, row, box } = entry;
+            const active = sub === 'all' || sub === item.type;
+            const hidden = diff ? item.kind === 'same' : key !== 'all' && item.kind !== key;
+            if (row.hidden !== hidden)
+                row.hidden = hidden;
+            if (!active)
+                continue;
+            total++;
+            if (item.kind === 'changed' || (diff && item.kind !== 'same'))
+                changed++;
+            if (item.kind === 'same')
+                sameCount++;
+            if (!hidden) {
+                showing.push(entry);
+                if (box.checked)
+                    selected++;
+            }
+        }
+        empty.hidden = !total || !!showing.length;
+        ui.scopes.counts(total, changed, sameCount);
+        ui.update(selected);
+        refreshGroups();
+    };
     $('.zero-sub-tab').on('click', function () {
         const sub = $(this).data('sub');
         localStorage.setItem(desktop ? 'zero_pc_contrast_filter' : 'zero_last_sub_tab', sub);
@@ -610,10 +713,11 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
         }
         else
             $('#sub-content-' + sub).show();
-        refreshGroups();
+        list.filterPhone();
         restoreScroll();
     });
-    const lastSub = desktop ? (localStorage.getItem('zero_pc_contrast_filter') || 'all') : localStorage.getItem('zero_last_sub_tab') || 'matched';
+    const lastSub = localStorage.getItem('zero_last_sub_tab') ||
+        (matched.length ? 'matched' : manualMatched.length ? 'manual' : onlyA.length ? 'onlyA' : onlyB.length ? 'onlyB' : 'matched');
     const $targetSub = $(`.zero-sub-tab[data-sub="${lastSub}"]`);
     if ($targetSub.length) {
         $targetSub.click();
@@ -631,6 +735,13 @@ export async function startComparison() {
         if (!items.length)
             return toastr.info(__xT("0XbZbIem87D03RQgal9buyulhldACnt9BgUwx2"));
         return showComparisonDetail(0, items);
+    }
+    const phone = document.querySelector('.zm-mobile #contrast-list');
+    if (phone) {
+        const first = phone.firstPhoneChoice?.();
+        if (!first)
+            return toastr.info(__xT("VYLpOBQZV58_xspH2JqdBmQS"));
+        return showComparisonDetail(Number(first.dataset.index), window.zero_contrast_allItems);
     }
     const firstChecked = document.querySelector('#contrast-list .contrast-row:not([hidden]) input:checked')?.closest('.contrast-row');
     if (!firstChecked) {
@@ -855,7 +966,7 @@ export async function showComparisonDetail(index, allItems) {
             }
             catch { }
         };
-        import("./window.js?v=1.1.21").then(m => {
+        import("./window.js?v=1.1.22").then(m => {
             if (overlay.isConnected)
                 m.WindowManager.makeOverlayDraggable(overlay, overlay.querySelector('#comparison-overlay-header'), savePosition);
         });
@@ -1158,7 +1269,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showInjectVariableModal } = await import("./utils.js?v=1.1.21");
+        const { showInjectVariableModal } = await import("./utils.js?v=1.1.22");
         await showInjectVariableModal(prompt, targetPreset);
     });
     $('#comparison-overlay').on('click', '.zero-bind-regex-btn', async function () {
@@ -1170,7 +1281,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showBindRegexModal } = await import("./utils.js?v=1.1.21");
+        const { showBindRegexModal } = await import("./utils.js?v=1.1.22");
         await showBindRegexModal(prompt, targetPreset, () => {
             needsMatch = true;
             renderDetailContent();
@@ -1185,7 +1296,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const originPreset = isA ? nameA : nameB;
-        const { showCollectModal } = await import("./utils.js?v=1.1.21");
+        const { showCollectModal } = await import("./utils.js?v=1.1.22");
         await showCollectModal(prompt, originPreset);
     });
     $('#comparison-overlay').on('click', '.zero-overwrite-btn', async function () {
@@ -1216,10 +1327,10 @@ export async function showComparisonDetail(index, allItems) {
         tgtPrompt.forbid_overrides = srcPrompt.forbid_overrides;
         tgtPrompt.bound_regex_ids = Array.isArray(srcPrompt.bound_regex_ids) ? [...srcPrompt.bound_regex_ids] : [];
         try {
-            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.21");
+            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.22");
             const autoMigrate = UiStateManager.get().autoMigrateBoundRegex !== false;
             if (autoMigrate && Array.isArray(srcPrompt.bound_regex_ids) && srcPrompt.bound_regex_ids.length > 0) {
-                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.21");
+                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.22");
                 const migratedCount = migrateBoundRegexes(srcPresetObj, tgtPresetObj, srcPrompt.bound_regex_ids);
                 if (migratedCount > 0) {
                     console.log(`[Zero] Auto-migrated ${migratedCount} bound regexes to ${tgtPreset}`);

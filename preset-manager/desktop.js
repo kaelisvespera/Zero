@@ -1,14 +1,16 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { rememberPreset } from "./baseline.js?v=1.1.21";
-import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.21";
-import { form, showTree } from "./library.js?v=1.1.21";
-import { setupStitch } from "./pc-stitch.js?v=1.1.21";
-import { initWorkbench } from "./workbench.js?v=1.1.21";
-import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.21";
-import { initMobile } from "./mobile.js?v=1.1.21";
-import { initLayout, applySize } from "./pc-layout.js?v=1.1.21";
-import { WindowManager } from "./window.js?v=1.1.21";
-import { escapeHtml as h } from "./utils.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { PresetStars } from "../qr-snapshot/state.js?v=1.1.22";
+import { scopeBar, searchBox } from "./catalog.js?v=1.1.22";
+import { rememberPreset } from "./baseline.js?v=1.1.22";
+import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.22";
+import { form, showTree } from "./library.js?v=1.1.22";
+import { setupStitch } from "./pc-stitch.js?v=1.1.22";
+import { initWorkbench } from "./workbench.js?v=1.1.22";
+import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.22";
+import { initMobile } from "./mobile.js?v=1.1.22";
+import { initLayout, applySize } from "./pc-layout.js?v=1.1.22";
+import { WindowManager } from "./window.js?v=1.1.22";
+import { escapeHtml as h } from "./utils.js?v=1.1.22";
 const byId = id => document.getElementById(id);
 const button = (id, label) => `<button type="button" class="z-desktop z-btn" id="${id}">${label}</button>`;
 function windowMenu(panel) {
@@ -49,12 +51,21 @@ function windowMenu(panel) {
 }
 function library(panel) {
     const list = byId('manage-preset-list');
-    const search = document.createElement('input');
-    search.type = 'search';
-    search.className = 'z-desktop pc-library-search';
-    search.placeholder = __xT("FAwMZIvPyhr");
-    search.setAttribute('aria-label', __xT("FAwMZIvPyhr"));
-    byId('manage-import').parentElement.after(search);
+    const search = searchBox(__xT("FAwMZIvPyhr"), () => refresh(false));
+    search.classList.add('pc-library-search');
+    const scopes = scopeBar([['all', __xT("vNFnf2")], ['stars', __xT("HpRBc0")], ['current', __xT("SaA0ltkq6D3")]], () => refresh(false));
+    const folded = new Set(), filtered = new Set();
+    const title = document.createElement('strong');
+    title.textContent = __xT("KJDGgLHsc9K");
+    title.className = 'zc-mobile-title';
+    const top = byId('manage-import').parentElement;
+    top.prepend(title);
+    top.after(search, scopes);
+    const noResults = document.createElement('p');
+    noResults.className = 'zc-empty';
+    noResults.textContent = __xT("7siWHLjCGUJC0YNCBhc");
+    noResults.hidden = true;
+    list.before(noResults);
     const preview = document.createElement('aside');
     preview.id = 'zero-preset-preview';
     preview.className = 'z-desktop';
@@ -66,7 +77,7 @@ function library(panel) {
     let selected, displayed, version = 0;
     const create = document.createElement('button');
     create.type = 'button';
-    create.className = 'z-desktop z-btn';
+    create.className = 'z-btn zc-new';
     create.textContent = __xT("-HkPGUV2-VW");
     create.title = __xT("PA563HvPyhr");
     create.id = 'lib-new';
@@ -96,9 +107,9 @@ function library(panel) {
     }
     syncLibrary();
     panel.addEventListener('zero-layout', syncLibrary);
-    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.21")).createBook(value, source));
+    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.22")).createBook(value, source));
     create.onclick = () => make();
-    clear.onclick = async () => (await import("./manage.js?v=1.1.21")).clearBooks();
+    clear.onclick = async () => (await import("./manage.js?v=1.1.22")).clearBooks();
     copy.onclick = () => selected && make(selected);
     go.onclick = () => selected && assign(selected, 'target', true);
     function markPairs() {
@@ -111,7 +122,7 @@ function library(panel) {
         }
     }
     async function assign(name, side, open = false) {
-        const main = await import("./main.js?v=1.1.21");
+        const main = await import("./main.js?v=1.1.22");
         await main.populatePresetSelects();
         const field = $('#stitch-preset-' + side);
         if (!Array.from(field[0].options).some(o => o.value === name))
@@ -127,7 +138,7 @@ function library(panel) {
         if (open)
             $('.zero-tab-link[data-tab=stitch]').trigger('click');
     }
-    const migrate = async (name) => (await import("./migration.js?v=1.1.21")).openMigration(name);
+    const migrate = async (name) => (await import("./migration.js?v=1.1.22")).openMigration(name);
     function choose(row, force = false) {
         const name = row?.dataset.name;
         const prior = list.querySelector('.z-current');
@@ -166,7 +177,7 @@ function library(panel) {
         if (!scroller)
             preview.replaceChildren();
         try {
-            const { readView } = await import("./migration.js?v=1.1.21");
+            const { readView } = await import("./migration.js?v=1.1.22");
             if (ticket !== version)
                 return;
             const view = readView(SillyTavern.getContext().getPresetManager('openai'), name);
@@ -192,7 +203,30 @@ function library(panel) {
     }
     list.addEventListener('click', e => {
         const row = e.target.closest('.manage-preset-row');
-        if (!row || !pc() || e.target.closest('button,input,label'))
+        const button = e.target.closest('button');
+        if (button?.matches('.zc-folder')) {
+            const closed = search.value.trim() ? filtered : folded;
+            const key = button.dataset.folderId;
+            if (!closed.delete(key))
+                closed.add(key);
+            return refresh(false);
+        }
+        if (!row)
+            return;
+        if (button?.matches('.zc-star')) {
+            const stars = PresetStars.read();
+            if (!stars.delete(row.dataset.name))
+                stars.add(row.dataset.name);
+            PresetStars.write(stars);
+            button.setAttribute('aria-pressed', String(stars.has(row.dataset.name)));
+            return refresh(false);
+        }
+        if (button?.matches('.zc-view')) {
+            if (pc())
+                return open(row);
+            return previewOnPhone(row, button);
+        }
+        if (!pc() || e.target.closest('button,input,label,.zc-tree'))
             return;
         e.stopImmediatePropagation();
         open(row);
@@ -213,54 +247,115 @@ function library(panel) {
         items.push({ label: __xT("tlPJlHvPyhr"), icon: 'copy', run: () => make(name) }, { label: __xT("ShOH3bIEn4K"), icon: 'scissors', run: () => assign(name, 'target', true) });
         if (row.dataset.name !== SillyTavern.getContext().getPresetManager('openai').getSelectedPresetName())
             items.push({ label: __xT("2ASHXoqVjXXyhw15"), icon: 'trash-can', danger: true,
-                run: async () => (await import("./manage.js?v=1.1.21")).handleBatchDelete([name]) });
+                run: async () => (await import("./manage.js?v=1.1.22")).handleBatchDelete([name]) });
         openContextMenu(e, items, row);
     });
+    async function previewOnPhone(row, button) {
+        const visible = button.getAttribute('aria-expanded') === 'true';
+        button.setAttribute('aria-expanded', String(!visible));
+        row.querySelector('.zc-tree')?.remove();
+        if (visible)
+            return;
+        try {
+            const { readView } = await import("./migration.js?v=1.1.22");
+            if (!row.isConnected || pc() || button.getAttribute('aria-expanded') !== 'true')
+                return;
+            const { rows } = readView(SillyTavern.getContext().getPresetManager('openai'), row.dataset.name);
+            const buckets = new Map();
+            for (const r of rows) {
+                if (!buckets.has(r.group))
+                    buckets.set(r.group, []);
+                buckets.get(r.group).push(r);
+            }
+            const tree = document.createElement('div');
+            tree.className = 'zc-tree';
+            if (!rows.length)
+                tree.textContent = __xT("XbyPCGHyF9x");
+            for (const [group, items] of buckets) {
+                const part = document.createElement('details');
+                part.innerHTML = '<summary>' + h(group?.name || __xT("NKklG9u4")) + __xT("3FDRl_lT") + items.length + '</summary>';
+                part.ontoggle = () => {
+                    if (!part.open || part.childElementCount > 1)
+                        return;
+                    part.insertAdjacentHTML('beforeend', items.map(r => '<div><b>' + ((r.slot?.enabled ?? r.p.enabled ?? true) ? __xT("hEB") : __xT("BqK")) + '</b>' + h(r.name) + '</div>').join(''));
+                };
+                tree.append(part);
+            }
+            row.append(tree);
+        }
+        catch (err) {
+            button.setAttribute('aria-expanded', 'false');
+            toastr.warning(err.message);
+        }
+    }
+    let members = [];
     function refresh(force = true) {
         const desktop = pc();
-        label.textContent = desktop ? __xT("ZiQRyRQ29oBGS2KhVy6QsNUufSy17F2WoIK") : __xT("SaA0lhSll32");
-        allLabel.textContent = desktop ? __xT("vNp5f2") : __xT("3r6eRGnmRBdCZz");
-        const text = desktop ? search.value.trim().toLowerCase() : '';
+        const text = search.value.trim().toLowerCase();
+        if (!text)
+            filtered.clear();
+        if (force) {
+            list.classList.toggle('zc-large', list.childElementCount > 90);
+            members = Array.from(list.children, item => item.matches('.manage-preset-row') ?
+                { item, name: item.dataset.name.toLowerCase(), star: item.querySelector('.zc-star'), current: !!item.querySelector('small') } :
+                { item, head: item.querySelector('.zc-folder') });
+            if (desktop)
+                markPairs();
+        }
+        const closed = text ? filtered : folded;
         const rows = [];
-        let heading, any = false;
-        for (const item of list.children) {
-            if (item.classList.contains('zero-folder-heading')) {
-                if (heading)
-                    heading.hidden = !any;
-                heading = item;
-                any = false;
+        let heading, total = 0, stars = 0, found = 0, count = 0, hide = false;
+        const finish = () => {
+            if (!heading)
+                return;
+            heading.parentElement.hidden = !count;
+            heading.lastChild.textContent = count;
+        };
+        for (const { item, head, name, star, current: active } of members) {
+            if (head) {
+                finish();
+                heading = head;
+                count = 0;
+                hide = closed.has(head.dataset.folderId);
+                head.setAttribute('aria-expanded', String(!hide));
             }
-            else if (item.classList.contains('manage-preset-row')) {
-                item.hidden = !!text && !item.dataset.name.toLowerCase().includes(text);
-                if (!item.hidden) {
+            else if (star) {
+                const liked = star.getAttribute('aria-pressed') === 'true';
+                const match = !text || name.includes(text);
+                if (match) {
+                    total++;
+                    if (liked)
+                        stars++;
+                }
+                const show = match && (scopes.value === 'all' || (scopes.value === 'stars' ? liked : active));
+                if (show) {
+                    count++;
+                    found++;
+                }
+                const hidden = !show || hide;
+                if (item.hidden !== hidden)
+                    item.hidden = hidden;
+                if (!hidden)
                     rows.push(item);
-                    any = true;
-                }
-                if (desktop && !item.querySelector('.lib-meta')) {
-                    const p = SillyTavern.getContext().getPresetManager('openai').getCompletionPresetByName(item.dataset.name);
-                    const info = document.createElement('span');
-                    info.className = 'lib-meta z-desktop';
-                    info.textContent = (p?.extensions?.baibaiToolkit?.presetPromptGroups ? __xT("71kQXesx8db7sz") : '') + item.dataset.folder + __xT("3FDRl_lT") + (p?.prompts?.length || 0) + __xT("Wi0uhK");
-                    item.querySelector('.manage-preset-name').append(info);
-                }
             }
         }
-        if (heading)
-            heading.hidden = !any;
-        if (list.childElementCount)
-            import("./manage.js?v=1.1.21").then(m => m.updateManageSelection());
+        finish();
+        scopes.counts(total, stars);
+        noResults.hidden = !!found || !members.some(m => m.star);
+        label.textContent = desktop ? __xT("ZiQRyRQ29oBGS2KhVy6QsNUufSy17F2WoIK") : __xT("L3ttTkU_aqj");
+        allLabel.textContent = desktop ? __xT("vNp5f2") : __xT("3r6eRGnmRBdCZz");
+        if (members.length)
+            import("./manage.js?v=1.1.22").then(m => m.updateManageSelection());
         if (!desktop || wide())
             preview.classList.remove('pc-open');
         if (list.dataset.focusName) {
             selected = list.dataset.focusName;
             delete list.dataset.focusName;
         }
-        if (desktop)
-            markPairs();
         const row = rows.find(el => el.dataset.name === selected) || rows.find(el => el.querySelector('small')) || rows[0];
-        choose(desktop ? row : null, force);
+        if (desktop || selected)
+            choose(desktop ? row : null, force);
     }
-    search.oninput = () => refresh(false);
     panel.querySelector('.zero-tab-link[data-tab=manage]').addEventListener('click', markPairs);
     window.addEventListener('zero-content-updated', e => {
         if (pc() && selected && e.detail?.presetName === selected && !byId('zero-tab-manage').classList.contains('zero-tab-inactive'))
@@ -289,7 +384,7 @@ export function prepareDesktopStyles() {
         return styles;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./desktop.css?v=1.1.21', import.meta.url).href;
+    link.href = new URL('./desktop.css?v=1.1.22', import.meta.url).href;
     styles = new Promise(resolve => {
         link.onload = () => resolve(true);
         link.onerror = () => {
@@ -351,14 +446,14 @@ export function initDesktop(panel) {
     byId('zero-window-mode-btn').insertAdjacentHTML('beforebegin', button('zero-theme-shortcut', ''));
     initLayout(panel);
     initMobile(panel);
-    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.21")).openMigration();
+    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.22")).openMigration();
     byId('contrast-start').insertAdjacentHTML('beforebegin', button('contrast-standalone-regex', __xT("nl3CMGp5Jfj")) + __xT("xuQ0IxqWCT-YU5F8smK69XOmw9xxqONWKYVGOmAK6yQCn6AlXYgomVGdpj15tRuxADSQgbGtLiHogayYLtp1gIh2U2GxRHg7ui8pvpgyMtx2ixmGUuF1bOpRGpyGffHqQB2yEeFKImiE6fgDRKZT-ceigOxg-_pE9Ohv1SQqRzKafREddSHmhT1a9GUxdH6knK4Jk6hnTiSCJXdNHQbd71eaMmIsAbdVRLRbW3Mmm4kt6tnCUerDf3kGD1ZvV1mrMpZU_0pYBNICi1wijsgZT874-d_WL83q8z-OpdzX3djy-2Ag-uj"));
     byId('regex-migrate-selected-btn').insertAdjacentHTML('afterend', button('zero-regex-all', __xT("A-bY0KxJqvLsreX4FtsGbL5ZWjK")));
     byId('stitch-peek-search-toggle').insertAdjacentHTML('beforebegin', button('zero-only-stitched', __xT("zNQ2ZS4Xik2")));
     byId('zero-only-stitched').onclick = async function (e) {
         e.stopPropagation();
         this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true'));
-        await (await import("./stitch.js?v=1.1.21")).renderTargetBPeek();
+        await (await import("./stitch.js?v=1.1.22")).renderTargetBPeek();
     };
     byId('stitch-swap-btn').insertAdjacentHTML('beforebegin', button('zero-only-selected', __xT("dyyez6Oa")));
     byId('zero-only-selected').onclick = function () {

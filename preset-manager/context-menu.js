@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
 export function openContextMenu(event, items, owner) {
     const host = owner.closest('#zero-layer-root');
     if (!host || !owner.closest('.zero-pc') || !items.length)

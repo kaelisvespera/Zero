@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { PresetManager, GroupManager, StitchOrigins, HistoryManager } from "../qr-snapshot/state.js?v=1.1.21";
-import { overlayParent } from "./layers.js?v=1.1.21";
-import { touchLayout } from "./touch-picker.js?v=1.1.21";
-import { createPickers } from "./migration-picker.js?v=1.1.21";
-import { prepareTarget } from "./stitch-data.js?v=1.1.21";
-import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.21";
-import { viewOf, scanMigration, buildCopy } from "./migration-data.js?v=1.1.21";
-import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { PresetManager, GroupManager, StitchOrigins, HistoryManager } from "../qr-snapshot/state.js?v=1.1.22";
+import { overlayParent } from "./layers.js?v=1.1.22";
+import { touchLayout } from "./touch-picker.js?v=1.1.22";
+import { createPickers } from "./migration-picker.js?v=1.1.22";
+import { prepareTarget } from "./stitch-data.js?v=1.1.22";
+import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.22";
+import { viewOf, scanMigration, buildCopy } from "./migration-data.js?v=1.1.22";
+import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.22";
 const h = x => escapeHtml(String(x ?? ''));
 const namesOf = pm => {
     const { preset_names } = pm.getPresetList();
@@ -73,7 +73,7 @@ async function publish(pm, source, target, plans) {
         }
         refreshNativePresetManager(pm);
         try {
-            const main = await import("./main.js?v=1.1.21");
+            const main = await import("./main.js?v=1.1.22");
             await main.populatePresetSelects();
             if ($('#zero-tab-stitch').hasClass('zero-tab-inactive'))
                 await main.refreshActiveTab();

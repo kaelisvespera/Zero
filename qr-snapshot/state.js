@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.22";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -22,6 +22,24 @@ function getSettings() {
 function saveSettings() {
     SillyTavern.getContext().saveSettingsDebounced();
 }
+export const PresetStars = {
+    read() {
+        const list = getSettings().presetStars;
+        return new Set(Array.isArray(list) ? list : []);
+    },
+    write(names) {
+        getSettings().presetStars = [...names];
+        saveSettings();
+    },
+    remove(names) {
+        const stars = this.read();
+        const size = stars.size;
+        for (const name of names)
+            stars.delete(name);
+        if (size !== stars.size)
+            this.write(stars);
+    }
+};
 export const StitchOrigins = {
     get(name) {
         const data = getSettings().stitchOrigins;
@@ -499,7 +517,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.22").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
@@ -530,6 +548,9 @@ export const PresetManager = {
             setApplied(s, newName, s.appliedSnapshots[oldName]);
             delete s.appliedSnapshots[oldName];
         }
+        const stars = PresetStars.read();
+        if (stars.delete(oldName))
+            s.presetStars = [...stars.add(newName)];
         StitchOrigins.rename(oldName, newName);
         SnapshotGroupManager.renameSettings(oldName, newName);
         OpLogManager.renameSettings(oldName, newName);

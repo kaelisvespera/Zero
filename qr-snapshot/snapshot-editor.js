@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.21";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.21";
-import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.21";
-import { presetOrderIds } from "./shared-groups.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.22";
+import { buildGroupedLayout } from "./entry-layout.js?v=1.1.22";
+import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.22";
+import { presetOrderIds } from "./shared-groups.js?v=1.1.22";
 const pending = new WeakMap();
 let editingPanel;
 export function pendingEdits(snap) {
@@ -59,17 +59,19 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
     const { rows, sections } = readRows(snap);
     const changes = pendingEdits(snap)?.changes || new Map();
     const scroller = panel.parentElement;
-    const rowHeight = panel.closest('[data-snapshot-layout=phone]') ? 44 : 38;
+    const phone = !!panel.closest('[data-snapshot-layout=phone]');
+    const rowHeight = phone ? 44 : 38;
     const title = card.querySelector('.zero-snap-header');
     const wrap = card.closest('.zero-snapshot-group');
     closeSnapshotEditor();
     editingPanel = panel;
     let timer, observer, query = '', base = source;
     const status = h('span', { class: 'zero-edit-count', role: 'status' });
-    const search = h('input', { type: 'search', class: 'zero-edit-filter', placeholder: __xT("G_iUq0g4yXOgDcSLAvCLYVSF"), 'aria-label': __xT("L619YEFI0LFHnSPW") });
+    const search = h('input', { type: 'search', class: 'zero-edit-filter', placeholder: phone ? __xT("L613gYCYrsEmceVY") : __xT("G_iUq0g4yXOgDcSLAvCLYVSF"), 'aria-label': __xT("L619YEFI0LFHnSPW") });
     const save = h('button', { type: 'button', class: 'zero-edit-save', text: __xT("uNAS_Y_C3YA") });
     const reset = h('button', { type: 'button', class: 'zero-edit-reset', text: __xT("uDnWVK"), title: __xT("tmyCQsaeGfFuEMALsaQyWeliRsA") });
-    const bar = h('div', { class: 'zero-edit-bar' }, search, status, reset, save);
+    const foldAll = h('button', { type: 'button', class: 'zero-edit-fold' });
+    const bar = h('div', { class: 'zero-edit-bar' }, search, foldAll, status, reset, save);
     const list = h('div', { class: 'zero-edit-list' });
     const editor = h('div', { class: 'zero-snap-editor' }, bar, list);
     const labels = {
@@ -91,7 +93,7 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
     const byIndex = new Map();
     const single = new Map();
     for (const section of sections) {
-        if (section.group.col)
+        if (section.group.col && section.members.length)
             folded.add(section);
         if (section.group.single)
             for (const row of section.members)
@@ -118,7 +120,28 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         if (control)
             control.checked = value;
     }
+    const visible = new Map();
+    function syncFold() {
+        const closed = query ? filteredFolded : folded;
+        foldAll.disabled = !visible.size;
+        foldAll.textContent = closed.size ? __xT("Y6s_TKd4I41") : __xT("Y6s_TZ4Tp4c");
+    }
+    foldAll.onclick = () => {
+        filter();
+        const closed = query ? filteredFolded : folded;
+        const expand = closed.size > 0;
+        for (const [section, paint] of visible) {
+            if (expand ? closed.delete(section) : !closed.has(section)) {
+                if (!expand)
+                    closed.add(section);
+                paint();
+            }
+        }
+        syncFold();
+        align();
+    };
     function render() {
+        visible.clear();
         byIndex.clear();
         const fragment = document.createDocumentFragment();
         const closed = query ? filteredFolded : folded;
@@ -144,12 +167,14 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
                 for (const input of body.querySelectorAll('input'))
                     byIndex.set(Number(input.dataset.entry), input);
             }
+            visible.set(section, paint);
             header.onclick = () => {
                 if (closed.has(section))
                     closed.delete(section);
                 else
                     closed.add(section);
                 paint();
+                syncFold();
             };
             paint();
             container.append(header, body);
@@ -158,6 +183,7 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         if (!fragment.childElementCount)
             fragment.append(h('div', { class: 'zero-empty', text: query ? __xT("7siWHLjCGUJC0SQS19W") : __xT("C8WXHoKC_2-n8pQS19W") }));
         list.replaceChildren(fragment);
+        syncFold();
     }
     list.onchange = e => {
         const row = rows[Number(e.target.dataset.entry)];

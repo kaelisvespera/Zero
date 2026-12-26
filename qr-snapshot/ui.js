@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.21";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.21";
-import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.21";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.21";
-import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.21";
-import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.21";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.21";
-import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.22";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.22";
+import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.22";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.22";
+import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.22";
+import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.22";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.22";
+import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.22";
 let releaseViewport;
 let overlay = null;
 let _scrollSaveTimer = null;
@@ -415,14 +415,14 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.21").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.22").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
 export function restoreSnapshotUI() {
     lastSnapshotRestoreTime = Date.now();
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.21").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.22").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     openUI();
@@ -439,7 +439,7 @@ export async function openUI() {
         searchDebounceTimer = null;
     }
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.21").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.22").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
@@ -741,7 +741,7 @@ function buildModal(modal, preset, listInfo) {
     });
     const header = h('div', { class: 'zero-header' });
     searchBtn.classList.add('zero-snapshot-search');
-    import("../preset-manager/window.js?v=1.1.21").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.22").then(({ WindowManager }) => {
         if (phone || !header.isConnected)
             return;
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
@@ -873,7 +873,7 @@ function buildModal(modal, preset, listInfo) {
         html: snapGlyph('M3 5h5v5H3zM13 5h8M3 14h5v5H3zM13 14h8M13 19h8M13 10h8'),
         onclick: () => {
             closeUI();
-            import("../preset-manager/main.js?v=1.1.21").then(m => m.showPanel());
+            import("../preset-manager/main.js?v=1.1.22").then(m => m.showPanel());
         }
     }));
     headerButtons.push(h('button', {

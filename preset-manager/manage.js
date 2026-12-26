@@ -1,10 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.21";
-import { popupChoices } from "./migration-picker.js?v=1.1.21";
-import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.21";
-import { ALL_PRESETS, LOOSE_PRESETS, bucketPresets, getPresetFolders, movePresets, removePresetFolder, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.21";
-import { PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.21";
-import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.21";
-import { populatePresetSelects, getPresetsList } from "./main.js?v=1.1.21";
+import { T as __xT } from "../textTable.js?v=1.1.22";
+import { popupChoices } from "./migration-picker.js?v=1.1.22";
+import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.22";
+import { ALL_PRESETS, LOOSE_PRESETS, bucketPresets, getPresetFolders, movePresets, removePresetFolder, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.22";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.22";
+import { glyph } from "./catalog.js?v=1.1.22";
+import { PresetStars, PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.22";
+import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.22";
+import { populatePresetSelects, getPresetsList } from "./main.js?v=1.1.22";
 let activeFilter = ALL_PRESETS;
 let renderTicket = 0;
 const desktop = () => document.getElementById('zero-preset-manager-panel')?.classList.contains('zero-pc');
@@ -31,6 +33,7 @@ function selectedNames() {
 }
 export function updateManageSelection() {
     const checked = selectedNames();
+    const library = PresetManager.listNamesSync();
     const inputs = document.querySelectorAll('#manage-preset-list .manage-preset-row:not([hidden]) input[data-manage-preset]');
     const all = document.getElementById('manage-select-all');
     const visible = Array.from(inputs).filter(el => el.checked).length;
@@ -38,12 +41,12 @@ export function updateManageSelection() {
     all.indeterminate = visible > 0 && visible < inputs.length;
     const status = document.getElementById('lib-count');
     if (status) {
-        status.textContent = __xT("2idx-_lT") + checked.length + ' / ' + PresetManager.listNamesSync().names.length + (visible < checked.length ? __xT("cRmQlj18KS07sz") + (checked.length - visible) + __xT("F2B") : '');
+        status.textContent = __xT("2idx-_lT") + checked.length + ' / ' + library.names.length + (visible < checked.length ? __xT("cRmQlj18KS07sz") + (checked.length - visible) + __xT("F2B") : '');
         document.getElementById('lib-clear').hidden = !checked.length;
         document.getElementById('manage-folder-open-move').disabled = !checked.length;
     }
     all.disabled = !inputs.length;
-    const active = PresetManager.listNamesSync().active;
+    const active = library.active;
     const deletable = checked.filter(name => name !== active).length;
     const deleteBtn = document.getElementById('manage-delete');
     deleteBtn.disabled = !deletable;
@@ -204,20 +207,31 @@ export async function renderManageTab({ retainSelection = true } = {}) {
         document.getElementById("manage-folder-context").hidden = !currentFolder;
         document.getElementById("manage-folder-context-name").textContent = currentFolder?.name ?? "";
         document.getElementById("manage-folder-open-move").disabled = !data.folders.length;
+        const stars = PresetStars.read();
+        const ctx = SillyTavern.getContext(), pm = ctx.getPresetManager('openai');
+        const local = ctx.extensionSettings.zero?.groups;
         const displayed = activeFilter === ALL_PRESETS ? groups : groups.filter(group => group.id === activeFilter);
         const rows = [];
         for (const group of displayed) {
             if (!group.names.length)
                 continue;
-            if (activeFilter === ALL_PRESETS && data.folders.length)
-                rows.push('<h3 class="zero-folder-heading">' + escapeHtml(group.label) + '</h3>');
+            rows.push('<h3 class="zero-folder-heading"><button type="button" class="zc-folder" data-folder-id="' + escapeHtml(group.id) + '" aria-expanded="true">' +
+                glyph('M6 9l6 6 6-6') + glyph('M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10h18') +
+                '<span>' + escapeHtml(group.label) + '</span><small>' + group.names.length + '</small></button></h3>');
             for (const name of group.names) {
                 const safe = escapeHtml(name);
+                const preset = pm.getCompletionPresetByName(name);
+                const shared = readGroupPayload(preset);
+                const groups = shared?.groups.length ?? local?.[name]?.length ?? 0;
+                const size = presetOrderIds(preset)?.length ?? preset?.prompts?.length ?? 0;
+                const info = '<span class="lib-meta">' + size + __xT("L4qchj_qzVGIojh8zxCw8oTzLAKs5Oupy1-5_3qJSWtJjo22mvF2lNwVsEVjoNJyBxtaNKlyeMJAMR2v9nGKLhWa") + groups + __xT("sQOkekBsQyCrdnhdYmbz0Oa5NLUCj2-E629nU6P-DbQB90") + (shared ? __xT("NGZW-fVy-qfFgwQ7qC3iU_9Ao3sOJtMWw3inEQAeY1t_Zz1z") : '') + '</span>';
                 rows.push('<div class="manage-preset-row interactable" data-folder="' + escapeHtml(group.label) + '" data-name="' + safe + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(255,255,255,.03);border-radius:8px;font-size:13px">'
                     + __xT("nX9fhMnhbQD7YL2QT9k18d8xWnorTpF62a9eY6JJsJPDI6ojJ49UznRGiorWB2IZWa0_mm7S5idzIDaXpVVhOZ7PvuIWzUUbbkNvkwvXDzcOBcWPoCtZHnWgPqi6DRUg9DZ0l2I7RPTYCFl1_nM-3W9i5yL5TswQImeEXCC8pDQWT6WOOSxVPnQF2Mpr1mmk8Ttj2alWtmYOVCnF") + safe + '"' + (priorSelection.has(name) ? ' checked' : '') + '>'
-                    + '<span class="manage-preset-name" title="' + safe + '">' + safe + '</span>'
+                    + __xT("ahoTPp5uMfDPs1UI4u1ywrHXyDrULGlc9UKoA_rHeUZQRJFtKyaJqNaWh7TkqFSt6R_2FR0N41odst3-irmVTbZwTs-TbIU98VaklxRRSJ17K17atU5as2tX4ttYGWbbf-HHJnOqAFr-X2") + safe + __xT("UPxZNfDcVwEXA3VyvQxAfkG9mNtxQvTQYskKM6NgApEkmAUoAp0kI1ZJ01oKs-QPINQ_VKbLOjwYV0") + stars.has(name) + '">' + glyph('M12 2l3 6.4 7 .9-5 4.9 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-4.9 7-.9z') + '</button>'
+                    + '<span class="manage-preset-name" title="' + safe + '">' + safe + info + '</span>'
                     + (name === active ? __xT("khMIGHahYbjv4yO_l7QgIZNUWkS199SLLYZCUowHVz_c1kuh94GCQLfGshNR9ZHW3JL6ty8R7TNMon7wuvypN-wyOppepAu2MrxKKoI8GYH_Ugl_sA1pOAM3pL4zHhwafjdU907FxAzjfeJLjqnviMJGQH9jY44P9zl2QChNUdKcv3lIeFbl6GLCS-WRtBSRWCJRMGbuuQ3taBCoU_b") : '')
-                    + __xT("zJaEApQYJ0kBmcNxERCB5dK4xlb7Gr160GbKL-3JqxJIqrj_ogXuV-1QgnxmHBR_0IKjI-V8K7nGlPAs8BN9aW2ENnpd8UAzdr2sLnZO2Ltql7xSv-wmCx0_VlX3aKZdQz6U_tqP9Ca8KDKl_HMKjTVFAfsAHus4o_TB7Q8Dl9Q899UR4S3IJpCHf20pslN3sZu8fwYZZ16cFfiV_7t7AZbn-8tGtcFkw2AkhCYgK_J7nG2myfsRn9w53VA") + safe + __xT("g4GQg60HjOvLtdOfndJL08hzt3rC0f1d989KWq2JlQHHwsgsF7Rkz_jL5ZWi7RulKtDmfSTsI6Wdk-orEsp_5h29-55zBGQeDWNhI59_xwXEd7qJBvkbfdteO57ABk32BK4pcyr06--CHFPS4TgHsNcvQl-dU399D_4nu-oepJ8l77hUb72sZAwsZd3AEPJw4QNGff4YAmjnqGVyd_1XwLmm_Sj7DluUv7RgCNHaFOULxz"));
+                    + __xT("zJaEApQYJ0kBmcNxERCB5dK4xlb7Gr160GbKL-3JqxJIqrj_ogXuV-1QgnxmHBR_0IKjI-V8K7nGlPAs8BN9aW2ENnpd8UAzdr2sLnZO2Ltql7xSv-wmCx0_VlX3aKZdQz6U_tqP9Ca8KDKl_HMKjTVFAfsAHus4o_TB7Q8Dl9Q899UR4S3IJpCHf20pslN3sZu8fwYZZ16cFfiV_7t7AZbn-8tGtcFkw2AkhCYgK_J7nG2myfsRn9w53VA") + safe + __xT("rA4O0LUANDCn6qhIrXbF7MYctjuH7LgmY_T5s2") + glyph('M3 21l5-1 13-13-4-4L4 16z M14 6l4 4') + '</button>'
+                    + __xT("ahoTPp5uMfDPs1UI4u1ywrHXyDrULGlc9UKoA_rHeUZQRJFtXtaNqNTWpoTkqFSt6R_2FR0N41odst3-irmVTbZwTs-TbIU98VaklxRRSJ17K17atU5as2tX4ttYGWbbf-HHJAEakuZ-X2") + safe + '" aria-expanded="false">' + glyph('M9 5l7 7-7 7') + '</button></div>');
             }
         }
         listEl.innerHTML = rows.join('') || '<p class="zero-folder-empty">' + (names.length ? __xT("MYMNfcpesijDkI593tOsGTBVpc3nM6PpX3zNJRGmU7lsXRjLHwtgh_ZTO29D_GHeSb2") : __xT("zfnxWoQ41YV-nVm7MvBosQUc6V_ErW8gopse78jU1Qq5BK")) + '</p>';
@@ -227,7 +241,7 @@ export async function renderManageTab({ retainSelection = true } = {}) {
                 return;
             if (event.target.closest('.manage-preset-rename'))
                 return void handleRename(row.dataset.name);
-            if (event.target.matches('input'))
+            if (event.target.closest('input,button,.zc-tree'))
                 return;
             const box = row.querySelector('input');
             box.checked = !box.checked;
@@ -361,6 +375,7 @@ export async function handleBatchDelete(onlyNames) {
         }
     }
     if (successCount > 0) {
+        PresetStars.remove(removed);
         const current = getPresetFolders();
         const next = movePresets(current, removed, LOOSE_PRESETS);
         if (next !== current)
@@ -421,7 +436,7 @@ export async function createBook(name, source) {
     const pm = SillyTavern.getContext().getPresetManager('openai');
     if (freeName(name, new Set(namesOf(pm).map(n => n.toLowerCase()))) !== name)
         throw Error(__xT("6ynpJKB_ajLjhkWIuhw4pB-6gn1"));
-    const view = source && (await import("./migration.js?v=1.1.21")).readView(pm, source);
+    const view = source && (await import("./migration.js?v=1.1.22")).readView(pm, source);
     const data = view ? view.draft.target : { prompts: [], prompt_order: [{ character_id: 100001, order: [] }], extensions: { regex_scripts: [] } };
     HistoryManager.record();
     await addPreset(pm, name, data);
@@ -459,7 +474,7 @@ export async function handleBatchImport(files) {
             toastr.error((files.length - added.length) + __xT("-0BQAUIDnxj9AxvOwIIGlz"));
         return;
     }
-    const { overlayParent } = await import("./layers.js?v=1.1.21");
+    const { overlayParent } = await import("./layers.js?v=1.1.22");
     const root = document.createElement('div');
     root.id = 'zero-library-report';
     root.className = 'zero-pc-overlay';
