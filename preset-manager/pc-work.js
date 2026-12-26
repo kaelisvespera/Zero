@@ -1,13 +1,13 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.18";
-import { groupComparison } from "./result-groups.js?v=1.1.18";
-import { textDiff } from "./text-diff.js?v=1.1.18";
-import { icon } from "./workbench.js?v=1.1.18";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.18";
-import { readView } from "./migration.js?v=1.1.18";
-import { insertPrompts } from "./stitch-data.js?v=1.1.18";
-import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.18";
-import { overlayParent } from "./layers.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.19";
+import { groupComparison } from "./result-groups.js?v=1.1.19";
+import { textDiff } from "./text-diff.js?v=1.1.19";
+import { icon } from "./workbench.js?v=1.1.19";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.19";
+import { readView } from "./migration.js?v=1.1.19";
+import { insertPrompts } from "./stitch-data.js?v=1.1.19";
+import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.19";
+import { overlayParent } from "./layers.js?v=1.1.19";
 const h = x => escapeHtml(String(x ?? ''));
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const busy = new Set();
@@ -244,20 +244,21 @@ function clip(text, n) {
         return text;
     return text.slice(0, /[\uDC00-\uDFFF]/.test(text[n]) ? n - 1 : n);
 }
-function previews(x) {
+export function previews(x, compact = false) {
     const a = String(x.a?.content ?? ''), b = String(x.b?.content ?? '');
-    const plain = s => h(clip(s, 240)) + (s.length > 240 ? __xT("HP3") : '');
+    const limit = compact ? 86 : 240;
+    const plain = s => h(clip(s, limit)) + (s.length > limit ? __xT("HP3") : '');
     if (!x.a || !x.b || a === b)
         return { A: plain(a), B: plain(b) };
     let first = 0;
     while (first < a.length && a[first] === b[first])
         first++;
-    let start = Math.max(0, first - 60);
+    let start = Math.max(0, first - (compact ? 12 : 60));
     if (start && /[\uDC00-\uDFFF]/.test(a[start]))
         start--;
     const parts = textDiff(a.slice(start, start + 300), b.slice(start, start + 300), 2048);
     function side(text, key) {
-        let html = start ? __xT("HP3") : '', remaining = 240;
+        let html = start ? __xT("HP3") : '', remaining = limit;
         for (const part of parts) {
             if (!part[key])
                 continue;
@@ -269,7 +270,7 @@ function previews(x) {
             if (!remaining || s.length < part[key].length)
                 break;
         }
-        return html + (text.length > start + 240 ? __xT("HP3") : '');
+        return html + (text.length > start + limit ? __xT("HP3") : '');
     }
     return { A: side(a, 'a'), B: side(b, 'b') };
 }

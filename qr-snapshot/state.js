@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.19";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
     if (!ctx.extensionSettings[MODULE_NAME]) {
-        ctx.extensionSettings[MODULE_NAME] = { groups: {}, snapshots: [], hidden: {}, linkages: {}, uiState: { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {}, enablePresetOpLog: true } };
+        ctx.extensionSettings[MODULE_NAME] = { groups: {}, snapshots: [], hidden: {}, linkages: {}, uiState: { activeTab: 'snapshots', ungroupedCol: false, scrollPositions: {}, enablePresetOpLog: true } };
     }
     const s = ctx.extensionSettings[MODULE_NAME];
     if (!s.hidden)
@@ -12,7 +12,7 @@ function getSettings() {
     if (!s.linkages)
         s.linkages = {};
     if (!s.uiState)
-        s.uiState = { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {}, enablePresetOpLog: true };
+        s.uiState = { activeTab: 'snapshots', ungroupedCol: false, scrollPositions: {}, enablePresetOpLog: true };
     if (s.uiState.enablePresetOpLog === undefined)
         s.uiState.enablePresetOpLog = true;
     if (!s.uiState.scrollPositions)
@@ -71,7 +71,7 @@ export const UiStateManager = {
     save(changes) {
         const s = getSettings();
         if (!s.uiState)
-            s.uiState = { activeTab: 'entries', ungroupedCol: false, editorFilter: 'all', editorGroupFilter: 'all', scrollPositions: {} };
+            s.uiState = { activeTab: 'snapshots', ungroupedCol: false, scrollPositions: {} };
         Object.assign(s.uiState, changes);
         saveSettings();
     },
@@ -499,7 +499,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.18").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.19").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
@@ -667,7 +667,13 @@ export async function getPresetPromptsWithEnabled(presetName) {
         return [];
     }
 }
+let snapshotRevision = 0;
+function saveSnapshots() {
+    snapshotRevision++;
+    saveSettings();
+}
 export const SnapshotManager = {
+    get revision() { return snapshotRevision; },
     list(presetName) {
         const all = getSettings().snapshots || [];
         if (!presetName)
@@ -720,14 +726,14 @@ export const SnapshotManager = {
         if (!s.snapshots)
             s.snapshots = [];
         s.snapshots.unshift(snap);
-        saveSettings();
+        saveSnapshots();
         return snap;
     },
     delete(id) {
         HistoryManager.record();
         const s = getSettings();
         s.snapshots = (s.snapshots || []).filter(x => x.id !== id);
-        saveSettings();
+        saveSnapshots();
     },
     deleteOthers(current, selected) {
         if (!selected.length)
@@ -806,7 +812,7 @@ export const SnapshotManager = {
                 settings.snapshots = restore(list, removed);
                 targets.forEach((g, i) => { g.sids = restore(g.sids, memberships[i].positions); });
             }
-            saveSettings();
+            saveSnapshots();
         }
         toggle(true);
         HistoryManager.recordCopy(toggle);
@@ -816,7 +822,7 @@ export const SnapshotManager = {
         const snap = (getSettings().snapshots || []).find(x => x.id === id);
         if (snap) {
             snap.name = newName;
-            saveSettings();
+            saveSnapshots();
         }
     },
     async overwrite(id, preset) {
@@ -854,7 +860,7 @@ export const SnapshotManager = {
             snap.entries = snapEntries;
             snap.samplingParams = samplingParams;
             snap.additionalParams = additionalParams;
-            saveSettings();
+            saveSnapshots();
         }
     },
     diff(snapshot, preset) {
@@ -870,8 +876,9 @@ export const SnapshotManager = {
                 curMap.set(p.identifier, p);
             }
         });
-        const result = [];
+        const result = [], ids = new Set();
         for (const e of snapshot.entries) {
+            ids.add(e.id);
             const c = curMap.get(e.id);
             if (!c) {
                 result.push({ id: e.id, name: e.n, snapEnabled: e.e, curEnabled: null, type: 'missing' });
@@ -884,7 +891,7 @@ export const SnapshotManager = {
             }
         }
         preset.prompts.forEach(p => {
-            if ((!decouple || !jbPromptIds.has(p.identifier)) && !snapshot.entries.find(e => e.id === p.identifier)) {
+            if ((!decouple || !jbPromptIds.has(p.identifier)) && !ids.has(p.identifier)) {
                 result.push({ id: p.identifier, name: p.name, snapEnabled: null, curEnabled: p.enabled, type: 'new' });
             }
         });

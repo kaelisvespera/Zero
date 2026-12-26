@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
 const id = k => document.getElementById(k);
 const slot = k => `<span data-slot="${k}"></span>`;
 const action = (k, label, title = label) => `<button type="button" title="${title}" data-w="${k}">${label}</button>`;
@@ -44,14 +44,24 @@ export function initWorkbench(panel) {
     const rfoot = add(regex, 'append', 'wb-foot wb-r-foot', `${__xT("KE9pCAOlYvgXognyUKP2fzoVSs-gXaJZlW0DYcz_xuOTrc1-BC9In6h9wyHyYLRcMN6P8sXi")}${space}${action('save', __xT("uNAS_wvcJfj")) + slot('regex-migrate-selected-btn') + slot('zero-regex-all')}`);
     const filter = id('regex-filter-select');
     const count = () => {
+        if (!panel.classList.contains('zero-pc'))
+            return;
         const n = panel.querySelectorAll('#regex-list .zero-regex-item-cb:checked').length;
-        counts.querySelector('small').textContent = __xT("2idx-_lT") + n + __xT("Wi0uhK");
+        const label = counts.querySelector('small'), text = __xT("2idx-_lT") + n + __xT("Wi0uhK");
+        if (label.textContent !== text)
+            label.textContent = text;
         for (const [i, b] of strip.querySelectorAll('[data-w]').entries())
             b.classList.toggle('wb-on', i === filter.selectedIndex);
         rfoot.querySelector('[data-w=save]').disabled = !id('pc-regex-work');
     };
-    regex.addEventListener('change', count);
-    regex.addEventListener('click', () => queueMicrotask(count));
+    regex.addEventListener('change', e => {
+        if (e.target.matches('.zero-regex-item-cb,#regex-filter-select'))
+            count();
+    });
+    regex.addEventListener('click', e => {
+        if (e.target.closest('#regex-select-all,#regex-select-invert,#regex-select-range'))
+            count();
+    });
     new MutationObserver(count).observe(id('regex-list'), { childList: true });
     new MutationObserver(count).observe(id('pc-regex-aside'), { childList: true });
     rfoot.querySelector('[data-w=save]').onclick = () => id('pc-regex-work')?.querySelector('#z-rule-save')?.click();

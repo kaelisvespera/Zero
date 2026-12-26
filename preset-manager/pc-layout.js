@@ -1,8 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { createPickers } from "./migration-picker.js?v=1.1.18";
-import { installCheckControls } from "./pc-inspect.js?v=1.1.18";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.18";
-import { WindowManager } from "./window.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { createPickers } from "./migration-picker.js?v=1.1.19";
+import { installCheckControls } from "./pc-inspect.js?v=1.1.19";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.19";
+import { ThemeManager } from "./theme.js?v=1.1.19";
+import { WindowManager } from "./window.js?v=1.1.19";
 const paths = {
     "stitch": "M4 5h4c6 0 4 14 10 14h3m-4-4 4 4-4 4M4 19h4c1 0 2-1 3-3m3-8c1-2 2-3 4-3h3M17 1l4 4-4 4",
     "diff": "M12 3v18M9 5H4v14h5m6-14h5v14h-5",
@@ -14,6 +15,9 @@ const paths = {
     "moon": "M21 14A9.5 9.5 0 0 1 10 3a9 9 0 1 0 11 11Z",
     "settings": "M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M12 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m6 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0m-8 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
     "swap": "M3 8h18l-5-5M21 16H3l5 5",
+    "filter": "M3 5h18l-7 8v6l-4 2v-8z",
+    "summary": "M4 3h16v18H4zM8 8h8M8 12h8M8 16h4",
+    "export": "M14 3h7v7M21 3 10 14M10 5H4v15h15v-6",
     "search": "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6",
     "edit": "m15 5 4 4m-15 11 1-5L17 3q1-1 2 0l2 2q1 1 0 2L9 19z",
     "plus": "M12 5v14M5 12h14",
@@ -41,9 +45,16 @@ const tones = { paper: __xT("n_KLRgdBXhj"), night: __xT("ckA_Iz"), indigo: __xT(
 export function paintTabs(panel) {
     const nav = panel.querySelector('.zero-tabs-nav');
     const tabIcons = { stitch: 'stitch', contrast: 'diff', check: 'checklist', regex: 'regex', manage: 'manage', settings: 'settings' };
+    const settings = UiStateManager.get();
+    const style = (panel.classList.contains('zero-pc') ? settings.pcTabStyle : settings.tabTitleStyle) || 'both';
+    nav.dataset.tabStyle = style;
+    const mobile = !panel.classList.contains('zero-pc');
+    const position = mobile ? settings.mobileTabPosition || 'bottom' : settings.tabBarPosition || 'top';
+    panel.classList.toggle('zm-tabs-top', mobile && position === 'top');
+    id('zero-setting-ui-tab-pos').value = position;
     for (const tab of nav.querySelectorAll('.zero-tab-link')) {
         tab.querySelector('.pc-icon')?.remove();
-        if (panel.classList.contains('zero-pc') && UiStateManager.get().pcTabStyle !== 'text')
+        if (style !== 'text')
             tab.insertAdjacentHTML('afterbegin', icon(tabIcons[tab.dataset.tab]));
     }
 }
@@ -59,7 +70,7 @@ function mountSettings(panel, changeTone) {
     const settings = id('zero-tab-settings');
     const shell = document.createElement('div');
     shell.className = 'pc-settings';
-    shell.innerHTML = `${__xT("tGWGIvsoC_OIXmufNx56pwHhi7z8G_lvIJF2Fa3dap_-IXtPbDqJFCgKIKCIlfgpDh956LaX7ueAN9f6T9wnd-9BC9Fud1gl7vynKD9_IIQWaxFZ")}${pages.map(([k, label]) => `<button type="button" data-section="${k}">${label}${__xT("oLZKVsQHWV7FGlthX393psxgDAPInEZlKj7XmwT5UI83biwk1sPD8HO8PtFvuz")}`).join('')}${__xT("BH-LqP-GG3GdmgUGM0HpN6gL9wN_TODY1EAU7urqEnlb1b1dq-4H5Ggt_jyVSSfmp7wFwzYkjIEHRtcuthoCUPT2W05qcHiPA-PBNf1aCnf620")}${pages.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}${__xT("bOC43fWmA2PHVGSZlP-X75BS-gKXDQh44BLu2g0cbRzcFf4kCDZMUWOyBx7hVjHIZYTtXNUrVv52BsOtZzZiQ_-PX0GqveCZLgPJvl4TFy23_y9RcALCFPZ7HNoZ68T3_LIHbmz_Y4Q6au2lwn4p6umatFy3neIx6nwhm1p9PD1z74m1Mn7U8GGD7Fdse9P4f-2jp8b5KhyGsq3g1X1mABAw7xXS3if3FjQf0VLKu-0s-76yeiHzUAqtxeTSveGqD8h4fvYykw8Ehi0316JnRIHXNzof9EtTp91DfBIxS5irE__N9f8gLRQxi2ZB9jzBU6vByTq7Pq0gqxQKo2-m81h6Krj5eYcjIKC1vENKpkL__gI5uEYesqCaBxp7qiCzY_kUC0T5iNkWXu7KgiL6QOTtqMgarCX53bQss2_UtwIszf89NGKaxyqLtNoAjIMmJW4iwJ5fHOhYgMDyk-Qs9pNL0XxWcj4JSYddU_ZaQOoLk6f547r9KnrArT4lXkLUqniwzhNWSwK8Rs-JyxbJEML0OtqdLmew8YODGEDrDno_AOntuDeBGfmcyydUhI9BknXVuIGM5Mb0hEJhonbG870KxcPm9T9nUspDJ6rYDbc")}`;
+    shell.innerHTML = `${__xT("tGWGIvsoC_OIXmufNx56pwHhi7z8G_lvIJF2Fa3dap_-IXtPbDqJFCgKIKCIlfgpDh956LaX7ueAN9f6T9wnd-9BC9Fud1gl7vynKD9_IIQWaxFZ")}${pages.map(([k, label]) => `<button type="button" data-section="${k}">${label}${__xT("oLZKVsQHWV7FGlthX393psxgDAPInEZlKj7XmwT5UI83biwk1sPD8HO8PtFvuz")}`).join('')}${__xT("BH-LqP-GG3GdmgUGM0HpN6gL9wN_TODY1EAU7urqEnlb1b1dq-4H5Ggt_jyVSSfmp7wFwzYkjIEHRtcuthoCUPT2W05qcHiPA-PBNf1aCnf620")}${pages.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}${__xT("bOC43fWmA2PHVGSZlP-X75BS-gKXDQh44BLu2g0cbRzcFf4kCDZMUWOyBx7hVjHIZYTtXNUrVv52BsOtZzZiQ_-PX0GqveCZLgPJvl4TFy23_y9RcALCFPZ7HNoZ68T3_LIHbmz_Y4Q6au2lwn4p6umatFy3neIx6nwhm1p9PD1z74m1Mn7U8GGD7Fdse9P4f-2jp8b5KhyGsq3g1X1mABAw7xXS3if3FjQf0VLKu-0m-76yeiHzUAqtxeTSveGqD8h4fvYykw8Ehi0316JnRIHXNzof9EtTp91DfBIxS5irE__N9f8gLRQxi2ZB9jzBU6vByTq7Pq0gqxQKo2-m81h6Krj5eYcjIKC1vENKpkL__gI5uEYesqCaBxp7qiCzY_kUC0T5iNkWXu7KgiL6QOTtqMgarCX53bQss2_UtwIszf89NGKaxyqLtNoAjIMmJW4iwJ5fHOhYgMDyk-Qs9pNL0XxWcj4JSYddU_ZaQOoLk6f547r9KnrArT4lXkLUqniwzhNWSwK8Rs-JyxbJEML0OtqdLmew8YODGEDrDno_AOntuDeBGfmcyydUhI9BknXVuIGM5Mb0hEJhonbG870KxcPm9T9nUspDJ6rYDbc")}`;
     const main = shell.querySelector('.pc-settings-main');
     const menu = shell.querySelector('select');
     const home = new Map();
@@ -67,7 +78,7 @@ function mountSettings(panel, changeTone) {
     const exitText = [activeRow.querySelector('strong'), activeRow.querySelector('strong+span')];
     const original = exitText.map(el => el.textContent);
     const style = id('zero-setting-ui-tab-style');
-    const both = new Option(__xT("OcDdxQ6NoYOSB0"), 'both');
+    style.prepend(new Option(__xT("OcDdxQ6NoYOSB0"), 'both'));
     const fonts = ['SimSun', 'KaiTi'].map(s => new Option(s, s));
     function move(el, parent) {
         const mark = document.createComment('Zero mobile slot');
@@ -98,7 +109,7 @@ function mountSettings(panel, changeTone) {
     shell.querySelector('footer .z-primary').onclick = () => panel.querySelector('.zero-tab-link[data-tab=stitch]').click();
     shell.querySelector('#pc-defaults').onclick = async () => {
         if (confirm(__xT("SSV2DpTWmzHrPWDKEKJLVwrS2an5NMR8oLJc7Fop4y8fv0CP0VF7PzVeiTI4aiW5_Kog3QPffS250FLcBjYaDwiw_BFhtJcGey8B6g5urxHWYJur"))) {
-            (await import("./main.js?v=1.1.18")).resetPreferences();
+            (await import("./main.js?v=1.1.19")).resetPreferences();
             changeTone('paper');
             show('desktop-win');
         }
@@ -159,9 +170,8 @@ function mountSettings(panel, changeTone) {
                 mark.replaceWith(el);
             home.clear();
             exitText.forEach((el, i) => el.textContent = original[i]);
-            both.remove();
             fonts.forEach(el => el.remove());
-            style.value = UiStateManager.get().tabTitleStyle || 'text';
+            style.value = UiStateManager.get().tabTitleStyle || 'both';
             id('zero-setting-theme-fontsize').max = '18';
             shell.remove();
             main.replaceChildren();
@@ -170,7 +180,6 @@ function mountSettings(panel, changeTone) {
             return;
         if (!shell.isConnected) {
             settings.prepend(shell);
-            style.prepend(both);
             style.value = UiStateManager.get().pcTabStyle || 'both';
             id('zero-setting-theme-font-select').append(...fonts);
             id('zero-setting-theme-fontsize').max = '20';
@@ -288,27 +297,41 @@ export function initLayout(panel) {
     paintWindow();
     new MutationObserver(paintWindow).observe(win, { childList: true });
     const theme = id('zero-theme-shortcut');
-    const syncSkin = () => {
-        const host = panel.closest('#zero-layer-root');
-        if (panel.classList.contains('zero-pc'))
-            host.dataset.pcSkin = panel.dataset.skin;
-        else
-            delete host.dataset.pcSkin;
-    };
-    panel.addEventListener('zero-layout', syncSkin);
+    const mobileSkin = document.createElement('label');
+    mobileSkin.className = 'zm-skin';
+    mobileSkin.innerHTML = `${__xT("KyqirwAf-5pucNM3DREji8iMIisWfUQmhN05AufIJzKUNgNUqA022PqZH6aTn66C_gFIQtixCkLMKgG_8yH9-a6vCnj6reemlAgDatvbhf0Ss4vJecgjnFi-qMVpQv5GKESaOmSoddJt7N21E_p8e9GKJRBWoJNG")}${Object.entries(tones).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
+    id('zero-settings-theme-body').prepend(mobileSkin);
+    const field = mobileSkin.querySelector('select');
+    field.onchange = () => changeTone(field.value);
+    const host = panel.closest('#zero-layer-root');
     function changeTone(tone, save = true) {
-        panel.dataset.skin = tone;
-        syncSkin();
+        const mobile = !panel.classList.contains('zero-pc');
         if (save)
-            localStorage.setItem('zero_pc_skin', tone);
-        theme.innerHTML = icon(tone === 'night' ? 'sun' : 'moon');
-        theme.title = tone === 'night' ? __xT("0a0MDgdBXhj") : __xT("0a0MDvHBXhj");
-        const select = panel.querySelector('.pc-skin select');
+            localStorage.setItem(mobile ? 'zero_mobile_skin' : 'zero_pc_skin', tone);
+        if (panel.dataset.skin !== tone) {
+            panel.dataset.skin = tone;
+            host.dataset.pcSkin = tone;
+            theme.innerHTML = icon(tone === 'night' ? 'sun' : 'moon');
+            theme.title = tone === 'night' ? __xT("0a0MDgdBXhj") : __xT("0a0MDvHBXhj");
+        }
+        if (!mobile)
+            host.removeAttribute('data-mobile');
+        else
+            host.setAttribute('data-mobile', '');
+        const select = mobile ? field : panel.querySelector('.pc-skin select');
         if (select)
             select.value = tone;
     }
-    const saved = localStorage.getItem('zero_pc_skin');
-    changeTone(Object.hasOwn(tones, saved) ? saved : 'paper', false);
+    panel.applyTone = changeTone;
+    const syncSkin = () => {
+        const mobile = !panel.classList.contains('zero-pc');
+        if (panel.mobileSkin === mobile)
+            return;
+        panel.mobileSkin = mobile;
+        changeTone(ThemeManager.panelSkin(mobile), false);
+    };
+    panel.addEventListener('zero-layout', syncSkin);
+    syncSkin();
     theme.onclick = () => changeTone(panel.dataset.skin === 'night' ? 'paper' : 'night');
     for (const key of ['select', 'bgurl', 'opacity'])
         id('zero-setting-theme-' + key).addEventListener('input', () => {
@@ -320,7 +343,8 @@ export function initLayout(panel) {
     panel.addEventListener('zero-settings-ready', sync);
     for (const [key, path] of Object.entries({
         'stitch-swap-btn': 'swap', 'stitch-mode-toggle': 'checklist', 'stitch-search-toggle': 'search', 'stitch-peek-search-toggle': 'search',
-        'contrast-search-toggle': 'search', 'regex-swap-btn': 'swap', 'regex-refresh-btn': 'reset', 'check-refresh-btn': 'reset',
+        'contrast-search-toggle': 'search', 'contrast-diff-only-toggle': 'filter', 'manage-manual-matches': 'settings',
+        'contrast-summary-btn': 'summary', 'regex-migrate-selected-btn': 'export', 'regex-swap-btn': 'swap', 'regex-refresh-btn': 'reset', 'check-refresh-btn': 'reset',
         'regex-select-all': 'checklist', 'regex-select-invert': 'swap', 'regex-select-range': 'diff'
     })) {
         const el = id(key);

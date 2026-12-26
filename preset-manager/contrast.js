@@ -1,15 +1,15 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.18";
-import { overlayParent } from "./layers.js?v=1.1.18";
-import { touchLayout } from "./touch-picker.js?v=1.1.18";
-import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.18";
-import { rowBlocks } from "./row-blocks.js?v=1.1.18";
-import { openQuickEditor } from "./editor.js?v=1.1.18";
-import { groupComparison } from "./result-groups.js?v=1.1.18";
-import { textDiff } from "./text-diff.js?v=1.1.18";
-import { prepareDiff, attachDiff, renderDiffRows } from "./pc-work.js?v=1.1.18";
-import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.18";
-import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.19";
+import { overlayParent } from "./layers.js?v=1.1.19";
+import { touchLayout } from "./touch-picker.js?v=1.1.19";
+import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.19";
+import { rowBlocks } from "./row-blocks.js?v=1.1.19";
+import { openQuickEditor } from "./editor.js?v=1.1.19";
+import { groupComparison } from "./result-groups.js?v=1.1.19";
+import { textDiff } from "./text-diff.js?v=1.1.19";
+import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.19";
+import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.19";
+import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.19";
 let isRestoringContrastScroll = false;
 export function initScroll() {
     const saveScrollDebounced = debounce((scrollTop) => {
@@ -388,6 +388,29 @@ export async function performAutoMatch(forceRefresh = false) {
         $list.html(__xT("rQtjUxbJpJEK5CkEz_LD8sQEJjfRZHmYXgQeZWExwjKDSy5pVxd9Kh42sFoDPvlbYi8A2D9AkJMC-8hCK4pJ9wUbK4hGCGu-geA8-g9vWc_IWPXyj2xdUvTxLgmqObsGwErpACH_xcw1QOHyHfuVNPlk9pWRvGQNQnCj7-zjlGBx2bWPsyWmf7e311rLri8ZVXObEjoh1XtIHVXTIxdNPK"));
     }
 }
+function mobilePreviews(list, items) {
+    const slots = list.querySelectorAll('.zm-diff');
+    if (!slots.length)
+        return;
+    const fill = slot => {
+        const pair = previews(items[slot.closest('.contrast-row').dataset.index], true);
+        slot.innerHTML = '<div><b>A</b><span>' + pair.A + '</span></div><div><b>B</b><span>' + pair.B + '</span></div>';
+    };
+    if (!window.IntersectionObserver) {
+        slots.forEach(fill);
+        return;
+    }
+    const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting || !list.contains(entry.target))
+                continue;
+            observer.unobserve(entry.target);
+            fill(entry.target);
+        }
+    }, { root: list, rootMargin: '160px 0px' });
+    slots.forEach(slot => observer.observe(slot));
+    list.disposeDiffRows = () => { observer.disconnect(); delete list.disposeDiffRows; };
+}
 export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatched = [], unfiltered = allItems) {
     const $list = $('#contrast-list');
     const list = $list[0];
@@ -510,8 +533,9 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
                     ${metaHtml}
 
                 </div>
-                <div style="font-size: 11px; color: ${color}; opacity: 0.8; flex-shrink: 0;">${status}</div>
+                <div class="zm-change" style="font-size: 11px; color: ${color}; opacity: 0.8; flex-shrink: 0;">${status}</div>
                 ${actions}
+                ${item.kind === 'changed' && item.a?.content !== item.b?.content ? '<div class="zm-diff"></div>' : ''}
 
             </div>
         `;
@@ -527,6 +551,7 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
         $('#sub-content-manual').html(htmlManual || `<div style="text-align:center; padding:20px; opacity:0.5; font-size:12px;">${emptyManual}</div>`);
         $('#sub-content-onlyA').html(htmlOnlyA || __xT("KhTgVPfelpqqlQxqGPjbpqwKzDCGD8pVqKcuWGpv7caytaubk8Z0VOKAGf2shadEXxzhbYwcY7XfTqP6-Tv9VSvtOXXPH-0XnncqG_UzWSfAkyULxGuE1bfwfq6ACZSDfXwglvTxJ-oAem_seaH7AKExqq_XlRyH2lq1W0lbfXCcEqOKGn26_BNRiyiueoIAqwgdcplW_Gxqtpoi8R4Jodjw5IMWNXNPLdL7i6-P1GZ"));
         $('#sub-content-onlyB').html(htmlOnlyB || __xT("KhTgVPfelpqqlQxqGPjbpqwKzDCGD8pVqKcuWGpv7caytaubk8Z0VOKAGf2shadEXxzhbYwcY7XfTqP6-Tv9VSvtOXXPH-0XnncqG_UzWSfAkyULxGuE1bfwfq6ACZSDfXwglvTxJ-oAem_seaH7AKExqq_XlRyH2lq1W0lbfXCcEqOKGn26_BNRiyiueoIAqwgdcplW_Gxqtpoi8N4Jodjw5IMWNXNPLdL7i6-P1GZ"));
+        mobilePreviews(list, allItems);
     }
     $list.off('click', '.contrast-row').on('click', '.contrast-row', function (e) {
         if (e.target.closest('input,label,[data-sync]'))
@@ -830,7 +855,7 @@ export async function showComparisonDetail(index, allItems) {
             }
             catch { }
         };
-        import("./window.js?v=1.1.18").then(m => {
+        import("./window.js?v=1.1.19").then(m => {
             if (overlay.isConnected)
                 m.WindowManager.makeOverlayDraggable(overlay, overlay.querySelector('#comparison-overlay-header'), savePosition);
         });
@@ -1133,7 +1158,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showInjectVariableModal } = await import("./utils.js?v=1.1.18");
+        const { showInjectVariableModal } = await import("./utils.js?v=1.1.19");
         await showInjectVariableModal(prompt, targetPreset);
     });
     $('#comparison-overlay').on('click', '.zero-bind-regex-btn', async function () {
@@ -1145,7 +1170,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showBindRegexModal } = await import("./utils.js?v=1.1.18");
+        const { showBindRegexModal } = await import("./utils.js?v=1.1.19");
         await showBindRegexModal(prompt, targetPreset, () => {
             needsMatch = true;
             renderDetailContent();
@@ -1160,7 +1185,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const originPreset = isA ? nameA : nameB;
-        const { showCollectModal } = await import("./utils.js?v=1.1.18");
+        const { showCollectModal } = await import("./utils.js?v=1.1.19");
         await showCollectModal(prompt, originPreset);
     });
     $('#comparison-overlay').on('click', '.zero-overwrite-btn', async function () {
@@ -1191,10 +1216,10 @@ export async function showComparisonDetail(index, allItems) {
         tgtPrompt.forbid_overrides = srcPrompt.forbid_overrides;
         tgtPrompt.bound_regex_ids = Array.isArray(srcPrompt.bound_regex_ids) ? [...srcPrompt.bound_regex_ids] : [];
         try {
-            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.18");
+            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.19");
             const autoMigrate = UiStateManager.get().autoMigrateBoundRegex !== false;
             if (autoMigrate && Array.isArray(srcPrompt.bound_regex_ids) && srcPrompt.bound_regex_ids.length > 0) {
-                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.18");
+                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.19");
                 const migratedCount = migrateBoundRegexes(srcPresetObj, tgtPresetObj, srcPrompt.bound_regex_ids);
                 if (migratedCount > 0) {
                     console.log(`[Zero] Auto-migrated ${migratedCount} bound regexes to ${tgtPreset}`);

@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { popupChoices } from "./migration-picker.js?v=1.1.18";
-import { overlayParent } from "./layers.js?v=1.1.18";
-import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.18";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { popupChoices } from "./migration-picker.js?v=1.1.19";
+import { overlayParent } from "./layers.js?v=1.1.19";
+import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.19";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.19";
 export function syncTheme() {
     try {
         if (window.parent && window.parent !== window) {
@@ -309,14 +309,14 @@ async function saveToFavoritePreset(presetName, prompts, isNewPreset = false, or
         }
         if (isNewPreset) {
             try {
-                const { addPresetToCache } = await import("./main.js?v=1.1.18");
+                const { addPresetToCache } = await import("./main.js?v=1.1.19");
                 addPresetToCache(presetName);
             }
             catch (e) {
                 console.warn('[Zero] Failed to add preset to cache:', e);
             }
         }
-        import("./main.js?v=1.1.18").then(({ populatePresetSelects }) => {
+        import("./main.js?v=1.1.19").then(({ populatePresetSelects }) => {
             populatePresetSelects();
         }).catch(e => {
             console.warn('[Zero] Failed to populate preset selects after fav save:', e);
@@ -765,7 +765,7 @@ const _debouncedRegexSave = debounce(async (pm, targetPresetName, presetObj, isA
 }, 150);
 export async function syncBoundRegexOnPromptToggle(toggledItems = null, presetName = '') {
     try {
-        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.18");
+        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.19");
         const state = UiStateManager.get();
         if (state.autoToggleBoundRegex === false)
             return;
@@ -897,7 +897,7 @@ export async function syncBoundRegexOnPromptToggle(toggledItems = null, presetNa
         if (regexChanged) {
             const isActive = pm.getSelectedPresetName() === targetPresetName;
             if ($('#zero-tab-regex').is(':visible:not(.zero-tab-inactive)')) {
-                import("./regex-tab.js?v=1.1.18").then(m => m.renderRegexList());
+                import("./regex-tab.js?v=1.1.19").then(m => m.renderRegexList());
             }
             _debouncedRegexSave(pm, targetPresetName, presetObj, isActive);
         }
@@ -1057,7 +1057,7 @@ export async function showInjectVariableModal(promptOrName, presetName = '', onS
         else {
             newContent = getGeneratedContent();
         }
-        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.18");
+        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.19");
         HistoryManager.record();
         prompt.content = newContent;
         const pId = prompt.identifier;

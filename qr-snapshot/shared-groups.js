@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
 export function readGroupPayload(settings) {
     const value = settings?.extensions?.baibaiToolkit?.presetPromptGroups;
     return Array.isArray(value?.groups) ? value : null;

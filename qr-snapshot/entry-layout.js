@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
 export function buildEntryLayout(prompts, groups) {
     const sections = groups.map(group => ({ group, members: [] }));
     const ownerById = new Map();

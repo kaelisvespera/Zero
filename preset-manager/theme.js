@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.19";
 export const BUILTIN_THEMES = {
     follow: {
         id: 'follow',
@@ -65,6 +65,15 @@ const DEFAULT_THEME_STATE = {
     }
 };
 export const ThemeManager = {
+    panelSkin(mobile) {
+        const pref = localStorage.getItem(mobile ? 'zero_mobile_skin' : 'zero_pc_skin');
+        if (['paper', 'night', 'indigo', 'original'].includes(pref))
+            return pref;
+        const theme = this.getSettings();
+        if (mobile && (theme.activeTheme !== 'follow' || theme.bgImageUrl || Number(theme.bgOpacity) < 1))
+            return 'original';
+        return 'paper';
+    },
     getSettings() {
         const state = UiStateManager.get();
         if (!state.themeState) {
@@ -75,6 +84,10 @@ export const ThemeManager = {
     saveSettings(changes) {
         const current = this.getSettings();
         Object.assign(current, changes);
+        const panel = document.getElementById('zero-preset-manager-panel');
+        if (panel?.classList.contains('zm-mobile') && ['activeTheme', 'bgImageUrl', 'bgOpacity', 'customPalette'].some(k => k in changes)) {
+            panel.applyTone?.('original');
+        }
         UiStateManager.save({ themeState: current });
         this.applyTheme();
     },

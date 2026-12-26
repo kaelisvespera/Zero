@@ -1,9 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { touchChoices } from "./touch-picker.js?v=1.1.18";
-import { resultGroups, groupIssues } from "./result-groups.js?v=1.1.18";
-import { showCheckIssue } from "./pc-inspect.js?v=1.1.18";
-import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.18";
-import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { touchChoices } from "./touch-picker.js?v=1.1.19";
+import { resultGroups, groupIssues } from "./result-groups.js?v=1.1.19";
+import { showCheckIssue } from "./pc-inspect.js?v=1.1.19";
+import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.19";
+import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.19";
 export const Checker = {
     performCheck(prompts) {
         const globalNames = new Set();

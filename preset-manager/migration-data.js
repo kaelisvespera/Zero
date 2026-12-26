@@ -1,6 +1,6 @@
-import { T as __xT, R as __xR } from "../textTable.js?v=1.1.18";
-import { signature } from "./baseline.js?v=1.1.18";
-import { readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.18";
+import { T as __xT, R as __xR } from "../textTable.js?v=1.1.19";
+import { signature } from "./baseline.js?v=1.1.19";
+import { readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.19";
 const idOf = x => String(typeof x === 'object' ? x?.identifier : x);
 const gid = g => String(g?.id ?? '');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

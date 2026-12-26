@@ -1,40 +1,34 @@
-import { T as __xT } from "../textTable.js?v=1.1.18";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.18";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.18";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.18";
-import { PresetManager, SnapshotManager, GroupManager, PinnedManager, HiddenManager, UiStateManager, LinkageManager, resolvePromptConstraints, zeroTranslate, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.18";
-import { matchPrompt } from "./search-util.js?v=1.1.18";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.18";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.18";
+import { T as __xT } from "../textTable.js?v=1.1.19";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.19";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.19";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.19";
+import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, LinkageManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.19";
+import { touchLayout } from "../preset-manager/touch-picker.js?v=1.1.19";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.19";
 let overlay = null;
-let pendingToggles = new Map();
-let pendingPresetName = null;
-let inFlightToggles = Promise.resolve();
-let toggleTimer = null;
 let _scrollSaveTimer = null;
 let searchQuery = '';
 let searchDebounceTimer = null;
-let searchScopeName = true;
-let searchScopeContent = true;
-let presetManagerModule = null;
-let editorModule = null;
-let msActive = false;
-let msSelected = new Set();
-let msBar = null;
-let _promptMap = null;
-let _groupMemberMap = null;
 let _currentPreset = null;
 let _currentModal = null;
-let _currentPanels = null;
-function markPanelsDirty(panels, exceptId = null) {
-    const targetPanels = panels || _currentPanels;
-    if (!targetPanels)
-        return;
-    Object.keys(targetPanels).forEach(id => {
-        if (id !== exceptId && targetPanels[id]) {
-            targetPanels[id]._dirty = true;
+let stopStreamSync, refreshFrame = 0, revision = 0;
+function clearStreamSync() {
+    stopStreamSync?.();
+    stopStreamSync = null;
+}
+function listenStream(button, update) {
+    clearStreamSync();
+    function streamSyncListener(e) {
+        if (!button.isConnected) {
+            clearStreamSync();
+            return;
         }
-    });
+        if (e.target && (e.target.id === 'stream_toggle' || e.target.id === 'streaming_textgenerationwebui' || e.target.id === 'streaming_kobold' || e.target.id === 'streaming_novel')) {
+            update(button, StreamManager.isStreamEnabled());
+        }
+    }
+    document.addEventListener('change', streamSyncListener);
+    stopStreamSync = () => document.removeEventListener('change', streamSyncListener);
 }
 const h = (tag, attrs = {}, ...ch) => {
     const el = document.createElement(tag);
@@ -62,54 +56,8 @@ function formatDate(ts) {
     const d = new Date(ts);
     return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
-function scheduleToggle(identifier, enabled) {
-    scheduleBatchToggle(new Map([[identifier, enabled]]));
-}
-function scheduleBatchToggle(toggleMap) {
-    if (!toggleMap || !_currentPreset?.name)
-        return;
-    if (pendingToggles.size && pendingPresetName !== _currentPreset.name)
-        void flushToggles();
-    pendingPresetName = _currentPreset.name;
-    const entries = toggleMap instanceof Map ? toggleMap.entries() : Object.entries(toggleMap);
-    for (const [id, en] of entries) {
-        if (id === undefined || id === null)
-            continue;
-        const idStr = String(id);
-        const boolEn = Boolean(en);
-        pendingToggles.set(idStr, boolEn);
-        if (_promptMap) {
-            const p = _promptMap.get(idStr) || _promptMap.get(id);
-            if (p)
-                p.enabled = boolEn;
-        }
-    }
-    clearTimeout(toggleTimer);
-    toggleTimer = setTimeout(flushToggles, 150);
-}
-export function flushToggles() {
-    if (!pendingToggles.size)
-        return inFlightToggles;
-    clearTimeout(toggleTimer);
-    toggleTimer = null;
-    const batch = pendingToggles, target = pendingPresetName;
-    pendingToggles = new Map();
-    pendingPresetName = null;
-    inFlightToggles = inFlightToggles.then(() => PresetManager.batchToggleMap(batch, false, target)).catch(error => {
-        console.error('[Zero] batch toggle failed:', error);
-        globalThis.toastr?.error?.(__xT("0a0MDRHZAAh"));
-    });
-    return inFlightToggles;
-}
-window.addEventListener('beforeunload', () => {
-    if (pendingToggles.size > 0) {
-        const batch = new Map(pendingToggles);
-        pendingToggles.clear();
-        clearTimeout(toggleTimer);
-        PresetManager.batchToggleMap(batch, false, _currentPreset?.name).catch(() => { });
-    }
-    PresetManager.flushNativeRender();
-});
+export async function flushToggles() { }
+window.addEventListener('beforeunload', () => PresetManager.flushNativeRender());
 function showConfirm(modal, msg, onYes, requiresSetting = false) {
     if (requiresSetting && UiStateManager.get().confirmOnSnapshot !== true) {
         onYes();
@@ -153,121 +101,24 @@ function showPrompt(modal, msg, defaultVal, onOk) {
     modal.appendChild(box);
     input.focus({ preventScroll: true });
 }
-function entryHTML(p, cachedActions = null, isPinned = false) {
-    const id = esc(p.identifier);
-    const name = esc(p.name || p.identifier);
-    const actions = (Array.isArray(cachedActions) ? cachedActions : null) || UiStateManager.get().entryActions || ['pin', 'inject-var', 'folder', 'preview'];
-    let actionBtnsHtml = '';
-    if (actions.includes('pin')) {
-        actionBtnsHtml += `<button class="zero-icon-btn zero-inline-action${isPinned ? ' pinned' : ''}" data-action="pin" title="${isPinned ? __xT("PbyXLWqrjIFtfrsN") : __xT("zkGWlGQEKp2")}" style="${isPinned ? 'color: var(--SmartThemeQuoteColor);' : ''}"><i class="fa-solid fa-thumbtack"></i></button>`;
-    }
-    if (actions.includes('clone')) {
-        actionBtnsHtml += __xT("I2inLxCrACBUix2ynnz4BRYSt1IjoKDPJpvJU8WLDyWGcnw8RSJM9Iy2Q4-zpb63XwmU9hv-0tJ0GzU1Qvh4yQGET_td8Ju8YF0PlZyIh3py7GVWzXf2zj1EsdZ5Z-fzKMMe3UZFPIJsdnbiAz0ZNBKwOIDNqZHXoGTbfTXekrm-Jrl9NMl0ZOlajZgjeU6cYjaMU_0v8jZHx7omblTT9PMGILMCSTJzd3Qf8v4Kzl4r1NGJP_MrT_npTAopP8HDFWX68lOlFnWiKJRCJIjAeC-Fbne5kcvtUxtKhkT7xGQwnNRBBeOWWtWpXtekzZlUts6mSo0LXBr");
-    }
-    if (actions.includes('inject-var')) {
-        actionBtnsHtml += __xT("ShzF3WFMfExGsQkA-Pv1Qi_ZeZrymwaIrR4ca8laadRMf49tNwUKwCkozDqFmWs4WuoGtE05E96XSc76gh4GpydnzFbKEw5xpVU6UwjW7XuDUcFF35PM_qld-L1xL72fOTMgU0x1LZ_TQfpqzitR2aVONWjROXinmmzquYx5uFUM5ZfvnLWCQj_0adreEzGRqNcBLFeqGaCcAlSPJwE-lEy9AG4sB7oFzJTVSo383NJePjn0HSmeSB03NbuNlElzjxm1a2ibNT17_ZaQ8N4-uAALqc_iinL5BNGBSStJHFaL2-PQodCkmweWdL-kSwcexQvXncq9i2ZnjlAbJNcOjNNT-dW");
-    }
-    if (actions.includes('folder')) {
-        actionBtnsHtml += __xT("4xZaU9Ni3HQvLlmHrfJN1o6FGDScIzgkWxmr-8igvpDEhO1jpPH6TUtpU67vMTvo0cMj0N4cJlKXoEys7arxOYFK4rP6N1mJhWRLOF1FfIzIY0EGuzzv9KXjb8uRxSQ5qZgzU6XxsZOyFe6-YUtapuXCRK3aZs-3v7Mgz5nQxdnf9ol2bTiaCF_BlbvDkCzVaKvBUoUWS5j-NG3qkmPjQJuCgre6LH_sdvG0zhjYFgNZPKkop4qKgc-JwCRyocrkMIak5Md4zP7qKEVbiqNaiiQG6qX4HumBkGJqZSRtlKqDR4yxTiuTRafHvsnOPIIwbPKamgpbsbPjqiyoGUmWI6MzRP5NE0");
-    }
-    if (actions.includes('multi-select')) {
-        actionBtnsHtml += __xT("ADMaW1lqeOEXHDshBIIpDMblCjxsFsxHZ8HzvSs8xEvfwSbqdpGw3e02mUnd9I1rE1ELssp8TDizuTdMQbn6uXzIATKd6_m2A4Qg-vuFnJ53k-dyF9uGrI6CSx7NNbRnCeOyCX92LfEbUvqdITVmvomfKk4H9Cxhs10tzmy7i3m5-oACVTGPu3hmXu78FewC7YJbEIRvprCcXLMTA9MzsrTgG3PJoNOUSInoIpq_jETeVIe9EhewlrsWlvJZQqKyuUi0q9YxNuoel4kStIgyUTmNykVQcx8wBAmbm4W7YZ1DlX2WixDosO4UftkozBKINgF2SZqo46lMFqeoNhDn885kvMjA7DuyrAvGMSk__kWayOor");
-    }
-    if (actions.includes('preview')) {
-        actionBtnsHtml += __xT("PguuWw8yv8148CZ5h56XzanhT1oaRzokOfoxKLmIvbzb6RcP8I6DfAU3-XWZWrbd-6xgyylrzguLuSkh_UwcKkMMJDBUrK_zo-L0oKFlLDem1Lw-4B5WZKZ49MuA-534LC3AkEF8YSQoNy79Q3TGUvQBw5hwLqMtO1tmjGmhw9J3OqSGtKfdo_U7mDDhO9z4hSZaBzueJ0I02ab_RCiRyKxYlhHbxqFPXpfQYcIPPGd_SVB4_719BUR_o_4TZGvO0dIReAxa22YHT_oQ8jAvKFZNBp6C8qDVdzbX7jQkh5faz9s4LIp7xRr7QpZ7BJbOA6y6G0");
-    }
-    if (actions.includes('edit')) {
-        actionBtnsHtml += __xT("nHdp-2YhpuZKWDtDXKpwiIYLNZSzVfqfPWgSdrJnPEirJjDwy3ZpWJxoLcK6vnPy1lea3J2M8BbFpAmrB-2B5wl1KoMC51G1EGjj02K9ePQMmxURZi8yCmjBL3A9rPkylZDalSuqfQWdOAWWu8lpB8BD_mOCSD_pwmmRvMLPCJpSgkLd7Oj8Q6O89MNQq5_trQhsTvwnETpkwM8bhXZ_7gsPGBvvCvbZEcQJiSCj2FV6UCiw0zeWiqAVVajd7uEer_yFNEX9as984Qc1MrGMeiufMEQDhjBRPtzgN48X_MLhW04ktCUjZokaQTXFuuQ69KeWqVFyvLnb6N2Od_j");
-    }
-    return `<div class="zero-entry" data-id="${id}">` +
-        `<div class="zero-sel-check"><i class="fa-solid fa-circle"></i></div>` +
-        `<span class="zero-entry-name${p.enabled ? '' : ' disabled'}">${name}</span>` +
-        `<div class="zero-entry-inline">` +
-        actionBtnsHtml +
-        `</div>` +
-        `<label class="zero-switch"><input type="checkbox"${p.enabled ? ' checked' : ''}><span class="zero-slider"></span></label>` +
-        `</div>`;
-}
-function renderGroupMembersHTML(members, cachedActions = null, presetName = null, pinnedSet = null, followPresetOrder) {
-    const pName = presetName || _currentPreset?.name || '';
-    const actions = (Array.isArray(cachedActions) ? cachedActions : null) || UiStateManager.get().entryActions || ['pin', 'inject-var', 'folder', 'preview'];
-    if (followPresetOrder ?? GroupManager.hasShared(pName)) {
-        const orderedActions = actions.filter(action => action !== 'pin');
-        return members.map(member => entryHTML(member, orderedActions)).join('');
-    }
-    const pins = pinnedSet ?? PinnedManager.getSet(pName);
-    const pinned = [], regular = [];
-    for (const member of members) {
-        const isPinned = PinnedManager.isPinnedInSet(pins, member);
-        (isPinned ? pinned : regular).push(entryHTML(member, actions, isPinned));
-    }
-    return pinned.join("") + regular.join("");
-}
-function groupSectionHTML(group, members, cachedActions = null, presetName = null, pinnedSet = null, followPresetOrder) {
-    let enabledCount = 0;
-    for (const member of members)
-        if (member.enabled)
-            enabledCount++;
-    const allOn = members.length > 0 && enabledCount === members.length;
-    const collapsed = group.col;
-    const bodyContent = collapsed ? '' : renderGroupMembersHTML(members, cachedActions, presetName, pinnedSet, followPresetOrder);
-    const isSingle = group.single || false;
-    const switchHTML = isSingle ? '' : `<label class="zero-switch"><input type="checkbox"${allOn ? ' checked' : ''}><span class="zero-slider"></span></label>`;
-    return `<div class="zero-group" data-gid="${esc(group.id)}" data-ungrouped="${group.virtual === true}">` +
-        `<div class="zero-group-header">` +
-        `<i class="fa-solid fa-chevron-down chevron${collapsed ? ' collapsed' : ''}"></i>` +
-        `<span class="zero-group-title">${esc(group.name)}</span>` +
-        `<span class="zero-group-count">${enabledCount}/${members.length}</span>` +
-        `<div class="zero-group-actions">` +
-        switchHTML +
-        `</div>` +
-        `</div>` +
-        `<div class="zero-group-body${collapsed ? ' collapsed' : ''}"><div class="zero-group-inner">${bodyContent}</div></div>` +
-        `</div>`;
-}
 let modal = null;
 let _isOpen = false;
 let _isSnapshotDirty = true;
 let _lastRenderedPresetName = null;
 let _modalBuilt = false;
+let renderedSnapshotRevision = -1;
 let _lastToggleTime = 0;
 let lastSnapshotRestoreTime = 0;
-function nativeEntryOrderKey() {
-    const manager = PresetManager.getPromptManager();
-    const order = manager?.getPromptOrderForCharacter?.(manager.activeCharacter);
-    return Array.isArray(order) ? JSON.stringify(order.map(item => item?.identifier)) : null;
-}
-function sharedEntrySignature(groups) {
-    return JSON.stringify(groups.map(({ id, name, ids, col, enabled }) => [id, name, ids, col, enabled]));
-}
-function entryOrderKey(preset) {
-    return JSON.stringify(preset.prompts.map(prompt => prompt.identifier));
-}
 let snapshotFrame = 0;
 export function markSnapshotDirty() {
     _isSnapshotDirty = true;
     _modalBuilt = false;
-    if (_currentPanels)
-        markPanelsDirty(_currentPanels);
     if (_isOpen && modal && !snapshotFrame) {
         snapshotFrame = requestAnimationFrame(() => {
             snapshotFrame = 0;
             if (!_isOpen || !modal)
                 return;
             syncModalDynamicState(modal);
-            if (_currentPreset && _currentPanels?.entries && _currentPanels.entries.classList.contains('active')
-                && _lastRenderedPresetName === PresetManager.listNamesSync().active
-                && !modal.querySelector('.zero-confirm') && !msActive) {
-                const panel = _currentPanels.entries;
-                const orderChanged = nativeEntryOrderKey() !== panel._nativeEntryOrderKey;
-                const shared = GroupManager.hasShared(_currentPreset.name);
-                const signature = shared ? sharedEntrySignature(GroupManager.get(_currentPreset.name)) : null;
-                if (orderChanged || signature !== panel._sharedGroupsSignature) {
-                    const fresh = orderChanged ? PresetManager.loadSync() : _currentPreset;
-                    if (fresh?.name === _currentPreset.name)
-                        renderEntries(panel, fresh, modal);
-                }
-            }
         });
     }
 }
@@ -301,11 +152,10 @@ function getOffscreenTransform(state) {
     }
 }
 let _globalOutsideClickListener = null;
-let _nativeEditorOpen = false;
 function enableClickOutside() {
     disableClickOutside();
     _globalOutsideClickListener = (e) => {
-        if (!_isOpen || !modal || _nativeEditorOpen)
+        if (!_isOpen || !modal)
             return;
         if (Date.now() - _lastToggleTime < 200)
             return;
@@ -533,8 +383,6 @@ export function initSnapshotUI() {
         overlay.id = 'zero-overlay';
         overlay.className = 'zero-overlay';
         overlay.addEventListener('click', (e) => {
-            if (_nativeEditorOpen)
-                return;
             if (Date.now() - lastSnapshotRestoreTime < 350)
                 return;
             if (e.target === overlay) {
@@ -558,41 +406,35 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.18").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.19").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
 export function restoreSnapshotUI() {
     lastSnapshotRestoreTime = Date.now();
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.18").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.19").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     openUI();
 }
 export async function openUI() {
-    _nativeEditorOpen = false;
     const now = Date.now();
     if (now - _lastToggleTime < 150)
         return;
     _lastToggleTime = now;
     lastSnapshotRestoreTime = now;
     ThemeManager.applyTheme();
-    searchQuery = '';
-    searchScopeName = true;
-    searchScopeContent = true;
     if (searchDebounceTimer) {
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = null;
     }
-    import("../preset-manager/main.js?v=1.1.18").then(m => { presetManagerModule = m; }).catch(() => { });
-    import("../preset-manager/editor.js?v=1.1.18").then(m => { editorModule = m; }).catch(() => { });
-    import("../preset-manager/utils.js?v=1.1.18").catch(() => { });
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.18").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.19").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
+    mo.dataset.zeroSkin = ThemeManager.panelSkin(touchLayout());
     const state = UiStateManager.get();
     applySnapshotModalGeometry(mo, ov, state);
     const isDesktop = window.innerWidth >= 800;
@@ -625,13 +467,15 @@ export async function openUI() {
                 preset = res[0];
                 listInfo = res[1];
             }
+            if (!_isOpen || _lastToggleTime !== now)
+                return;
             if (!preset) {
                 toastr.error(__xT("K69cL5CzFzIx0KUk"));
                 closeUI();
                 return;
             }
             const activePresetName = preset.name;
-            const needsFullRebuild = !_modalBuilt || _isSnapshotDirty || (_lastRenderedPresetName && activePresetName && _lastRenderedPresetName !== activePresetName);
+            const needsFullRebuild = !_modalBuilt || _isSnapshotDirty || renderedSnapshotRevision !== SnapshotManager.revision || (_lastRenderedPresetName && activePresetName && _lastRenderedPresetName !== activePresetName);
             if (needsFullRebuild) {
                 mo.innerHTML = '';
                 buildModal(mo, preset, listInfo);
@@ -641,21 +485,9 @@ export async function openUI() {
             }
             else {
                 syncModalDynamicState(mo, listInfo);
-                const entries = _currentPanels?.entries;
-                if (entries?._rendered) {
-                    const shared = GroupManager.hasShared(activePresetName);
-                    const signature = shared ? sharedEntrySignature(GroupManager.get(activePresetName)) : null;
-                    if (entryOrderKey(preset) !== entries._entryOrderKey || signature !== entries._sharedGroupsSignature) {
-                        entries._dirty = true;
-                        if (entries.classList.contains("active")) {
-                            const content = mo.querySelector(".zero-content");
-                            const scrollTop = content?.scrollTop;
-                            renderTab("entries", entries, preset, mo);
-                            if (content)
-                                content.scrollTop = scrollTop;
-                        }
-                    }
-                }
+                const stream = mo.querySelector('.zero-stream-btn');
+                if (stream && !stopStreamSync)
+                    listenStream(stream, stream.updateState);
             }
             detectPresetRenames().catch(e => console.warn('[Zero] detectPresetRenames background check:', e));
         }
@@ -696,30 +528,30 @@ export function toggleUI(forceState) {
     }
 }
 export function closeUI() {
-    if (_nativeEditorOpen)
-        return;
     disableClickOutside();
     const now = Date.now();
     if (now - _lastToggleTime < 150 && !_isOpen)
         return;
     _lastToggleTime = now;
-    if (pendingToggles.size > 0) {
-        const batch = new Map(pendingToggles);
-        pendingToggles.clear();
-        clearTimeout(toggleTimer);
-        PresetManager.batchToggleMap(batch, false, _currentPreset?.name).catch(e => console.error('[Zero] closeUI batchToggleMap error:', e));
-    }
     PresetManager.flushNativeRender();
-    if (msActive)
-        exitMultiSelect();
+    clearStreamSync();
+    clearTimeout(searchDebounceTimer);
+    clearTimeout(_scrollSaveTimer);
+    if (snapshotFrame)
+        cancelAnimationFrame(snapshotFrame);
+    if (refreshFrame)
+        cancelAnimationFrame(refreshFrame);
+    refreshFrame = snapshotFrame = 0;
+    revision++;
     if (overlay && modal) {
         modal.querySelector('.zero-header')?.dismissPicker?.();
         const content = modal.querySelector('.zero-content');
-        if (content) {
-            const activeTab = UiStateManager.get().activeTab || 'entries';
-            UiStateManager.saveScrollPos(activeTab, content.scrollTop);
+        if (content && UiStateManager.getScrollPos('snapshots') !== content.scrollTop) {
+            UiStateManager.saveScrollPos('snapshots', content.scrollTop);
             SillyTavern.getContext().saveSettingsDebounced();
         }
+        if (searchQuery || modal.querySelector('.zero-search-wrap.expanded,.zero-other-snaps.selecting,.zero-confirm'))
+            _isSnapshotDirty = true;
         const state = UiStateManager.get();
         const winMode = state.snapshotWindowMode || 'fixed';
         if (modal && window.innerWidth >= 800 && winMode === 'floating') {
@@ -758,12 +590,11 @@ export function closeUI() {
         console.error('[Zero] Failed to clear history:', e);
     }
 }
+const snapGlyph = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 function buildModal(modal, preset, listInfo) {
-    if (msActive)
-        exitMultiSelect();
+    clearStreamSync();
+    clearTimeout(_scrollSaveTimer);
     searchQuery = '';
-    searchScopeName = true;
-    searchScopeContent = true;
     if (searchDebounceTimer) {
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = null;
@@ -773,7 +604,6 @@ function buildModal(modal, preset, listInfo) {
     syncPresetFolderSelect(select, filteredNames, preset.name);
     select.addEventListener('change', async () => {
         const name = select.value;
-        await flushToggles();
         select.disabled = true;
         const contentEl = modal.querySelector('.zero-content');
         if (contentEl) {
@@ -807,15 +637,14 @@ function buildModal(modal, preset, listInfo) {
             select.disabled = false;
         }
     });
-    const panels = {};
-    _currentPanels = panels;
+    const panel = h('div', { class: 'zero-panel active', 'data-tab': 'snapshots' });
     const enableAnim = UiStateManager.get().searchBarAnimation !== false;
     const searchWrap = h('div', { class: 'zero-search-wrap' + (enableAnim ? '' : ' no-animation') });
     const searchRow1 = h('div', { class: 'zero-search-row1' });
     const searchBtn = h('button', {
         class: 'zero-search-btn',
         title: __xT("a_gkt0"),
-        html: '<i class="fa-solid fa-magnifying-glass"></i>',
+        html: snapGlyph('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6'),
         onclick: (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -831,14 +660,14 @@ function buildModal(modal, preset, listInfo) {
     const searchInput = h('input', {
         type: 'text',
         class: 'zero-search-input',
-        placeholder: __xT("po7mwBNMtd3cSe4SMaBKvW_f8AdPFBdZUwr"),
+        placeholder: __xT("G_iUqWfgzQdENYF85bmQb8Vv"),
         value: searchQuery,
         style: 'font-size: inherit !important;'
     });
     const searchClear = h('button', {
         class: 'zero-search-clear',
         title: __xT("OkjGjz"),
-        html: '<i class="fa-solid fa-xmark"></i>',
+        html: snapGlyph('M6 6l12 12M18 6 6 18'),
         onclick: (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -850,47 +679,14 @@ function buildModal(modal, preset, listInfo) {
     searchRow1.appendChild(searchBtn);
     searchRow1.appendChild(searchInput);
     searchRow1.appendChild(searchClear);
-    const searchRow2 = h('div', { class: 'zero-search-row2' }, h('span', { class: 'zero-search-opt-label', text: __xT("xULeRQ0DUx1jsz") }), h('button', {
-        class: 'zero-chip zero-search-opt-btn name-btn' + (searchScopeName ? ' active' : ''),
-        text: __xT("-uyl-0"),
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (searchScopeName && !searchScopeContent)
-                return;
-            searchScopeName = !searchScopeName;
-            updateOptionButtons();
-            triggerSearch(searchInput.value);
-        }
-    }), h('button', {
-        class: 'zero-chip zero-search-opt-btn content-btn' + (searchScopeContent ? ' active' : ''),
-        text: __xT("XuaU9K"),
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (searchScopeContent && !searchScopeName)
-                return;
-            searchScopeContent = !searchScopeContent;
-            updateOptionButtons();
-            triggerSearch(searchInput.value);
-        }
-    }));
     searchWrap.appendChild(searchRow1);
-    searchWrap.appendChild(searchRow2);
-    function updateOptionButtons() {
-        const nameBtn = searchRow2.querySelector('.name-btn');
-        const contentBtn = searchRow2.querySelector('.content-btn');
-        if (nameBtn)
-            nameBtn.classList.toggle('active', searchScopeName);
-        if (contentBtn)
-            contentBtn.classList.toggle('active', searchScopeContent);
-    }
+    searchWrap.classList.add('hide-options');
     function expandSearch() {
         searchWrap.classList.add('expanded');
         const header = modal.querySelector('.zero-header');
         if (header)
             header.classList.add('searching');
-        searchBtn.innerHTML = '<i class="fa-solid fa-arrow-left"></i>';
+        searchBtn.innerHTML = snapGlyph('M21 12H3l7-7M3 12l7 7');
         searchBtn.title = __xT("kD8VWz");
         setTimeout(() => searchInput.focus(), 50);
     }
@@ -899,18 +695,17 @@ function buildModal(modal, preset, listInfo) {
         const header = modal.querySelector('.zero-header');
         if (header)
             header.classList.remove('searching');
-        searchBtn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i>';
+        searchBtn.innerHTML = snapGlyph('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6');
         searchBtn.title = __xT("a_gkt0");
         searchInput.value = '';
         triggerSearch('');
     }
     function triggerSearch(val) {
+        clearTimeout(searchDebounceTimer);
+        if (!panel.isConnected || val === searchQuery)
+            return;
         searchQuery = val;
-        const activeTabId = UiStateManager.get().activeTab || 'entries';
-        const activePanel = panels[activeTabId];
-        const freshPreset = PresetManager.cached() || preset;
-        markPanelsDirty(panels, activeTabId);
-        renderTab(activeTabId, activePanel, freshPreset, modal, true);
+        renderSnapshots(panel, preset, modal, UiStateManager.get().snapshotViewMode === 'other' ? 'other' : 'local');
     }
     searchInput.addEventListener('input', () => {
         clearTimeout(searchDebounceTimer);
@@ -924,7 +719,7 @@ function buildModal(modal, preset, listInfo) {
         }
     });
     const header = h('div', { class: 'zero-header' });
-    import("../preset-manager/window.js?v=1.1.18").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.19").then(({ WindowManager }) => {
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
         if (window.innerWidth >= 800 && winMode === 'floating') {
             WindowManager.makeOverlayDraggable(modal, header, () => {
@@ -971,10 +766,10 @@ function buildModal(modal, preset, listInfo) {
     if (window.innerWidth >= 800 && showWinModeBtn) {
         const curWinMode = UiStateManager.get().snapshotWindowMode || 'fixed';
         const winModeIcons = {
-            fixed: '<i class="fa-solid fa-expand"></i>',
-            floating: '<i class="fa-solid fa-window-restore"></i>',
-            docked_right: '<i class="fa-solid fa-table-columns"></i>',
-            docked_left: '<i class="fa-solid fa-table-columns fa-flip-horizontal"></i>'
+            fixed: snapGlyph('M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5'),
+            floating: snapGlyph('M7 7h14v14H7zM16 4V2H3v13h1'),
+            docked_right: snapGlyph('M3 4h18v16H3zM15 4v16'),
+            docked_left: snapGlyph('M3 4h18v16H3zM9 4v16')
         };
         const winModeTitles = {
             fixed: __xT("4C25dCwHBwKyNHeLcLsuv8gJAQ2PnsWlSmX3YEq1IDGca0cdVloGNHheeSUHuz"),
@@ -1010,7 +805,7 @@ function buildModal(modal, preset, listInfo) {
         headerChildren.push(h('button', {
             class: 'zero-snapshot-min-btn interactable',
             title: __xT("AOzqoI6lEV0p9XjBGCmDVDlOIMW"),
-            html: '<i class="fa-solid fa-minus"></i>',
+            html: snapGlyph('M4 12h16'),
             onclick: () => {
                 minimizeSnapshotUI();
             }
@@ -1020,7 +815,7 @@ function buildModal(modal, preset, listInfo) {
         headerChildren.push(h('button', {
             class: 'zero-op-log-btn',
             title: __xT("M7l5vkkEzAR_ya6SWwUjCJGGbD8XFtWX19_vD-dM11K"),
-            html: '<i class="fa-solid fa-clock-rotate-left"></i>',
+            html: snapGlyph('M4 10a8 8 0 1 1 2 8M4 4v6h6m0-3v5l3 2'),
             onclick: () => openOpLogModal((select && select.value) ? select.value : preset.name)
         }));
     }
@@ -1030,7 +825,7 @@ function buildModal(modal, preset, listInfo) {
         const streamBtn = h('button', {
             class: `zero-stream-btn interactable ${isStreamOn ? 'active' : ''}`,
             title: isStreamOn ? __xT("zkiH8OWPO-6S3Tm_0cUHCVdIR4kYxLW3y0cEqkN7MGtMop8bfxv3QK") : __xT("f_wAbaad_mcygBV7smelqfIXNQWtxCqjZXN1dhVaeE6hJO2z"),
-            html: '<i class="fa-solid fa-bars-staggered"></i>',
+            html: snapGlyph('M3 5h12M8 10h13M3 15h12M8 20h13'),
             onclick: async (e) => {
                 const btn = e.currentTarget;
                 const newState = await StreamManager.setStreamEnabled();
@@ -1049,60 +844,34 @@ function buildModal(modal, preset, listInfo) {
                 btn.title = __xT("f_wAbaad_mcygBV7smelqfIXNQWtxCqjZXN1dhVaeE6hJO2z");
             }
         }
-        const streamSyncListener = (e) => {
-            if (!streamBtn.isConnected) {
-                document.removeEventListener('change', streamSyncListener);
-                return;
-            }
-            if (e.target && (e.target.id === 'stream_toggle' || e.target.id === 'streaming_textgenerationwebui' || e.target.id === 'streaming_kobold' || e.target.id === 'streaming_novel')) {
-                updateStreamBtnState(streamBtn, StreamManager.isStreamEnabled());
-            }
-        };
-        document.addEventListener('change', streamSyncListener);
+        streamBtn.updateState = updateStreamBtnState;
+        listenStream(streamBtn, updateStreamBtnState);
         headerChildren.push(streamBtn);
     }
     headerChildren.push(h('button', {
         class: 'zero-manage-btn',
         title: __xT("1ab4eZfqu0PHjYHE"),
-        html: '<i class="fa-solid fa-list-ul"></i>',
+        html: snapGlyph('M3 5h5v5H3zM13 5h8M3 14h5v5H3zM13 14h8M13 19h8M13 10h8'),
         onclick: () => {
-            if (overlay)
-                overlay.style.display = 'none';
-            const openPanel = () => {
-                if (presetManagerModule) {
-                    presetManagerModule.showPanel();
-                }
-                else {
-                    import("../preset-manager/main.js?v=1.1.18").then(m => {
-                        presetManagerModule = m;
-                        m.showPanel();
-                    });
-                }
-                setTimeout(() => {
-                    closeUI();
-                }, 500);
-            };
-            openPanel();
+            closeUI();
+            import("../preset-manager/main.js?v=1.1.19").then(m => m.showPanel());
         }
     }), h('button', {
         class: 'zero-save-btn',
         title: __xT("I1UwtLrDA5JxJDNCBhc"),
-        html: '<i class="fa-solid fa-floppy-disk"></i>',
+        html: snapGlyph('M4 3h13l4 4v14H3V3zM8 3v6h8V3M8 21v-8h8v8'),
         onclick: async (e) => {
             const btn = e.currentTarget;
-            const icon = btn.querySelector('i');
+            const icon = btn.innerHTML;
             if (btn.classList.contains('processing'))
                 return;
             btn.classList.add('processing');
-            if (pendingToggles.size > 0)
-                await flushToggles();
             const ok = await PresetManager.save();
             if (ok) {
-                const oldClass = icon.className;
-                icon.className = 'fa-solid fa-check';
+                btn.innerHTML = snapGlyph('M4 12l5 5L20 6');
                 btn.classList.add('zero-save-success');
                 setTimeout(() => {
-                    icon.className = oldClass;
+                    btn.innerHTML = icon;
                     btn.classList.remove('zero-save-success', 'processing');
                 }, 1500);
             }
@@ -1111,79 +880,35 @@ function buildModal(modal, preset, listInfo) {
                 toastr.info(__xT("ytvJLHaMkk5WkFuq59KQOS2Ljp14X0"));
             }
         }
-    }), searchWrap, h('button', { class: 'zero-close-btn', html: '<i class="fa-solid fa-xmark"></i>', onclick: closeUI }));
+    }), searchWrap, h('button', { class: 'zero-close-btn', title: __xT("dasKRJ_C3YA"), html: snapGlyph('M6 6l12 12M18 6 6 18'), onclick: closeUI }));
     headerChildren.forEach(c => header.appendChild(c));
     modal.appendChild(header);
     popupChoices(header, [select]);
-    const tabs = [
-        { id: 'entries', icon: 'fa-list', label: __xT("Bk5f0z") },
-        { id: 'snapshots', icon: 'fa-camera-retro', label: __xT("qRczO0") },
-        { id: 'editor', icon: 'fa-sliders', label: __xT("phnF8K") }
-    ];
-    const tabBar = h('div', { class: 'zero-tabs' });
-    const content = h('div', { class: 'zero-content' });
-    const initialTab = UiStateManager.get().activeTab || 'entries';
-    function setupScrollTracking(contentEl, tabId) {
-        contentEl._zeroScrollTab = tabId;
-        contentEl.onscroll = () => {
-            clearTimeout(_scrollSaveTimer);
-            _scrollSaveTimer = setTimeout(() => {
-                UiStateManager.saveScrollPos(contentEl._zeroScrollTab, contentEl.scrollTop);
-                SillyTavern.getContext().saveSettingsDebounced();
-            }, 400);
-        };
-    }
-    function restoreScrollPos(contentEl, tabId) {
-        const pos = UiStateManager.getScrollPos(tabId);
-        requestAnimationFrame(() => {
-            contentEl.scrollTop = pos;
-        });
-    }
-    tabs.forEach(t => {
-        const panel = h('div', { class: 'zero-panel' + (t.id === initialTab ? ' active' : '') });
-        panels[t.id] = panel;
-        content.appendChild(panel);
-        const tab = h('div', {
-            class: 'zero-tab' + (t.id === initialTab ? ' active' : ''),
-            html: `<i class="fa-solid ${t.icon}"></i>${t.label}`,
-            'data-tab': t.id,
-            onclick: () => {
-                if (pendingToggles.size > 0)
-                    flushToggles();
-                if (msActive)
-                    exitMultiSelect();
-                const currentTabId = UiStateManager.get().activeTab;
-                if (currentTabId === t.id)
-                    return;
-                UiStateManager.saveScrollPos(currentTabId, content.scrollTop);
-                SillyTavern.getContext().saveSettingsDebounced();
-                UiStateManager.save({ activeTab: t.id });
-                tabBar.querySelectorAll('.zero-tab').forEach(x => x.classList.toggle('active', x.dataset.tab === t.id));
-                Object.values(panels).forEach(p => p.classList.remove('active'));
-                const targetPanel = panels[t.id];
-                targetPanel.classList.add('active');
-                const freshPreset = PresetManager.cached() || preset;
-                renderTab(t.id, targetPanel, freshPreset, modal);
-                setupScrollTracking(content, t.id);
-                restoreScrollPos(content, t.id);
-            }
-        });
-        tabBar.appendChild(tab);
-    });
-    modal.appendChild(tabBar);
+    const content = h('div', { class: 'zero-content' }, panel);
     modal.appendChild(content);
-    renderTab(initialTab, panels[initialTab], preset, modal);
-    tabs.forEach(t => {
-        if (t.id !== initialTab) {
-            panels[t.id]._rendered = false;
-            panels[t.id]._dirty = true;
-        }
-    });
-    setupScrollTracking(content, initialTab);
-    restoreScrollPos(content, initialTab);
-    setupSwipeGestures(modal, overlay, tabBar, content, panels, preset);
+    panel.onkeydown = e => {
+        if (e.defaultPrevented || !e.target.matches('.zero-snap-header') || (e.key !== 'Enter' && e.key !== ' '))
+            return;
+        e.preventDefault();
+        e.target.click();
+    };
+    renderSnapshots(panel, preset, modal, UiStateManager.get().snapshotViewMode === 'other' ? 'other' : 'local');
+    content.onscroll = () => {
+        clearTimeout(_scrollSaveTimer);
+        _scrollSaveTimer = setTimeout(() => {
+            if (!_isOpen || !content.isConnected || UiStateManager.getScrollPos('snapshots') === content.scrollTop)
+                return;
+            UiStateManager.saveScrollPos('snapshots', content.scrollTop);
+            SillyTavern.getContext().saveSettingsDebounced();
+        }, 400);
+    };
+    const top = UiStateManager.getScrollPos('snapshots');
+    if (top)
+        requestAnimationFrame(() => { if (_isOpen && content.isConnected)
+            content.scrollTop = top; });
+    setupSwipeGestures(modal, overlay, content);
 }
-function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, preset) {
+function setupSwipeGestures(modalEl, overlayEl, contentEl) {
     if (!modalEl)
         return;
     modalEl.querySelector('.zero-swipe-handle')?.remove();
@@ -1199,7 +924,6 @@ function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, pre
     let startTime = 0;
     let isTracking = false;
     let isDraggingDismiss = false;
-    let isSwipingTabs = false;
     let gestureDirection = null;
     let canPullDown = false;
     let initialScrollTop = 0;
@@ -1228,31 +952,6 @@ function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, pre
         }
         return null;
     };
-    const switchTabRelative = (offset) => {
-        const tabs = Array.from(tabBarEl?.querySelectorAll('.zero-tab') || []).filter(el => el.offsetParent !== null);
-        const activeTab = tabBarEl?.querySelector('.zero-tab.active');
-        const curIdx = tabs.indexOf(activeTab);
-        if (curIdx === -1)
-            return;
-        const nextIdx = curIdx + offset;
-        if (nextIdx >= 0 && nextIdx < tabs.length) {
-            tabs[nextIdx].click();
-            if (navigator.vibrate) {
-                try {
-                    navigator.vibrate(12);
-                }
-                catch (e) { }
-            }
-        }
-        else {
-            if (navigator.vibrate) {
-                try {
-                    navigator.vibrate(5);
-                }
-                catch (e) { }
-            }
-        }
-    };
     let activeScrollParent = null;
     const onTouchStart = (e) => {
         if (e.touches.length !== 1)
@@ -1270,12 +969,11 @@ function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, pre
         startTime = Date.now();
         isTracking = true;
         isDraggingDismiss = false;
-        isSwipingTabs = false;
         gestureDirection = null;
         const swipeAction = state.swipeDownAction || 'close';
         activeScrollParent = findScrollParent(target, contentEl || modalEl);
         initialScrollTop = activeScrollParent ? activeScrollParent.scrollTop : (contentEl ? contentEl.scrollTop : 0);
-        const isOnHandleOrHeader = !!(target.closest && target.closest('.zero-header, .zero-tabs'));
+        const isOnHandleOrHeader = !!(target.closest && target.closest('.zero-header'));
         canPullDown = (swipeAction !== 'none') && (isOnHandleOrHeader || (initialScrollTop <= 2));
     };
     const onTouchMove = (e) => {
@@ -1309,8 +1007,8 @@ function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, pre
                     }
                 }
                 else if (absX > absY * 1.3) {
-                    gestureDirection = 'horizontal';
-                    isSwipingTabs = true;
+                    isTracking = false;
+                    return;
                 }
             }
             else if (dismissDir === 'left' || dismissDir === 'right') {
@@ -1359,10 +1057,6 @@ function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, pre
                 if (overlayEl)
                     overlayEl.style.opacity = Math.max(0.2, 1 - Math.abs(dampedX) / 400).toString();
             }
-        }
-        else if (isSwipingTabs) {
-            if (e.cancelable)
-                e.preventDefault();
         }
     };
     const onTouchEnd = (e) => {
@@ -1420,22 +1114,6 @@ function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, pre
             }
             isDraggingDismiss = false;
         }
-        else if (isSwipingTabs) {
-            const t = e.changedTouches ? e.changedTouches[0] : null;
-            const dx = t ? t.clientX - startX : 0;
-            const dy = t ? t.clientY - startY : 0;
-            const absX = Math.abs(dx);
-            const absY = Math.abs(dy);
-            if (absX > 45 && absX > absY * 1.4 && elapsed < 600) {
-                if (dx < -45) {
-                    switchTabRelative(1);
-                }
-                else if (dx > 45) {
-                    switchTabRelative(-1);
-                }
-            }
-            isSwipingTabs = false;
-        }
     };
     if (modalEl._zeroSwipeTouchStart) {
         modalEl.removeEventListener('touchstart', modalEl._zeroSwipeTouchStart);
@@ -1450,821 +1128,6 @@ function setupSwipeGestures(modalEl, overlayEl, tabBarEl, contentEl, panels, pre
     modalEl.addEventListener('touchmove', onTouchMove, { passive: false });
     modalEl.addEventListener('touchend', onTouchEnd, { passive: true });
     modalEl.addEventListener('touchcancel', onTouchEnd, { passive: true });
-}
-function renderTab(id, panel, preset, modal, force = false) {
-    const searchWrap = modal?.querySelector('.zero-search-wrap');
-    if (searchWrap) {
-        searchWrap.classList.toggle('hide-options', id === 'snapshots');
-    }
-    if (!force && panel._rendered && !panel._dirty) {
-        return;
-    }
-    panel.innerHTML = '';
-    if (id === 'entries')
-        renderEntries(panel, preset, modal);
-    else if (id === 'snapshots') {
-        const viewMode = UiStateManager.get().snapshotViewMode === 'other' ? 'other' : 'local';
-        renderSnapshots(panel, preset, modal, viewMode);
-    }
-    else if (id === 'editor')
-        renderEditor(panel, preset, modal);
-    panel._rendered = true;
-    panel._dirty = false;
-}
-function renderEntries(panel, preset, modal) {
-    panel.innerHTML = '';
-    _currentPreset = preset;
-    _currentModal = modal;
-    const pName = preset.name;
-    const groups = GroupManager.get(pName);
-    panel._sharedGroups = GroupManager.hasShared(pName);
-    panel._sharedGroupsSignature = panel._sharedGroups ? sharedEntrySignature(groups) : null;
-    panel._entryOrderKey = entryOrderKey(preset);
-    panel._nativeEntryOrderKey = nativeEntryOrderKey();
-    const hidden = HiddenManager.get(pName);
-    _promptMap = new Map();
-    preset.prompts.forEach(p => {
-        if (p.identifier !== undefined && p.identifier !== null) {
-            _promptMap.set(String(p.identifier), p);
-            _promptMap.set(p.identifier, p);
-        }
-        if (p.name)
-            _promptMap.set(String(p.name), p);
-    });
-    _groupMemberMap = new Map();
-    panel.appendChild(h('div', { class: 'zero-toolbar' }, h('button', { class: 'zero-btn', html: __xT("0JhTwGbLYBjngGvbCPR0pdcohK0qbvjLyIaI4CIu4kMrDrD11PH6kPTGWyeCx4AK0AqEv6yv6o0jw59X1Ncfz4FbC4bT6aMEUTK"), onclick: () => showGroupManager(panel, preset, modal) }), h('button', { class: 'zero-btn', html: __xT("F7_ZGc5xKvIwC1T3rgwY3pynEh_EwutGd8eFNIcfedO6-bsSiLXlm4hfm9bBA6NigQgLA16DcFAIdg4VOR6GEHU-m3GacPIh-Csbs3xv0UW"), onclick: () => showHiddenManager(panel, preset, modal) }), h('button', { class: 'zero-btn', html: __xT("PAqTNyZyxdlACYcgh9SYbE3a83OPo9Rblg7g-kQH_EvPa5pk8D8PDuEYb79BFnGi4aQM13yYvesFlJh7sdjgx2HmB9i6R2"), onclick: () => showLinkageManager(panel, preset, modal) })));
-    const query = searchQuery ? searchQuery.trim().toLowerCase() : '';
-    const cachedActions = UiStateManager.get().entryActions || ['inject-var', 'folder', 'preview'];
-    const pinnedSet = panel._sharedGroups ? null : PinnedManager.getSet(pName);
-    const matches = p => !hidden.has(p.identifier) && (!query || matchPrompt(p, searchQuery, searchScopeName, searchScopeContent));
-    let html = "";
-    for (const { group, members: allMembers } of buildGroupedLayout(preset.prompts, groups, UiStateManager.get().ungroupedCol === true, panel._sharedGroups)) {
-        const members = allMembers.filter(matches);
-        if (!members.length && (query || group.virtual))
-            continue;
-        _groupMemberMap.set(String(group.id), members);
-        html += groupSectionHTML(query ? { ...group, col: false } : group, members, cachedActions, pName, pinnedSet, panel._sharedGroups);
-    }
-    if (!html.trim()) {
-        html = __xT("n_U6ekP2aaP5cK-27U4MDcKU9WRm7fncZR_CSFTtHGoiDKPQF1QwXb_KceNhemG8GUC8D35gZZ1Y7RMDp62vI8wxK4RpmjDxdfPOBH9HWjcTM5eNxmw1SnoB7qBfJ6btFbBhYpuE2GGgUO-gfxG3MPJGigggzlU9G7Bj2O1-0l5QhSKjvvXfkpqq_lMXWMdfFzL-0kAQWNYDNAsH5V63Ks-ZRI_aNL904SVdSYlkybfb6BNChSqgA-9hO1D_R3sO5ZlaEMZkviCkMEf-5Y357wBg428Uv0");
-    }
-    const listEl = document.createElement('div');
-    listEl.innerHTML = html;
-    panel.appendChild(listEl);
-    if (!panel._zeroDelegated) {
-        setupEntriesDelegation(panel);
-        panel._zeroDelegated = true;
-    }
-}
-function setupEntriesDelegation(panel) {
-    panel.addEventListener('change', (e) => {
-        const cb = e.target;
-        if (cb.type !== 'checkbox')
-            return;
-        const header = cb.closest('.zero-group-header');
-        if (header) {
-            e.stopPropagation();
-            localBatchToggle(header.closest('.zero-group'), cb.checked);
-            return;
-        }
-        const entry = cb.closest('.zero-entry');
-        if (entry) {
-            if (msActive) {
-                cb.checked = !cb.checked;
-                return;
-            }
-            const id = entry.dataset.id;
-            const p = _promptMap.get(id) || _promptMap.get(String(id));
-            if (p) {
-                const targetEnabled = cb.checked;
-                const resolvedMap = resolvePromptConstraints(_currentPreset?.name, new Map([[id, targetEnabled]]), _promptMap);
-                const affectedGroups = new Set();
-                resolvedMap.forEach((en, resId) => {
-                    const resP = _promptMap.get(resId);
-                    if (resP)
-                        resP.enabled = en;
-                    const entryEl = _currentModal?.querySelector(`.zero-entry[data-id="${esc(resId)}"]`);
-                    if (entryEl) {
-                        const switchCb = entryEl.querySelector('.zero-switch input');
-                        if (switchCb)
-                            switchCb.checked = en;
-                        entryEl.querySelector('.zero-entry-name')?.classList.toggle('disabled', !en);
-                        const grp = entryEl.closest('.zero-group');
-                        if (grp)
-                            affectedGroups.add(grp);
-                    }
-                });
-                const entryGroup = entry.closest('.zero-group');
-                if (entryGroup)
-                    affectedGroups.add(entryGroup);
-                affectedGroups.forEach(grp => updateGroupCount(grp));
-                if (resolvedMap.size > 0) {
-                    scheduleBatchToggle(resolvedMap);
-                }
-            }
-        }
-    });
-    panel.addEventListener('click', (e) => {
-        const header = e.target.closest('.zero-group-header');
-        if (header && !e.target.closest('.zero-group-actions')) {
-            handleGroupCollapse(header);
-            return;
-        }
-        const action = e.target.closest('.zero-inline-action');
-        if (action && !msActive) {
-            e.stopPropagation();
-            const entry = action.closest('.zero-entry');
-            const id = entry.dataset.id;
-            const prompt = _promptMap.get(id);
-            if (!prompt)
-                return;
-            if (action.dataset.action === 'pin') {
-                PinnedManager.togglePin(_currentPreset.name, id);
-                renderEntries(panel, _currentPreset, _currentModal);
-            }
-            else if (action.dataset.action === 'clone') {
-                cloneEntryPrompt(prompt, panel);
-            }
-            else if (action.dataset.action === 'folder') {
-                const groupId = entry.closest('.zero-group:not([data-ungrouped="true"])')?.dataset.gid;
-                showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, groupId);
-            }
-            else if (action.dataset.action === 'preview') {
-                showContentPreview(_currentModal, prompt);
-            }
-            else if (action.dataset.action === 'inject-var') {
-                import("../preset-manager/utils.js?v=1.1.18").then(m => {
-                    m.showInjectVariableModal(prompt, _currentPreset.name, (freshPreset) => {
-                        if (freshPreset)
-                            _currentPreset = freshPreset;
-                        renderEntries(panel, _currentPreset, _currentModal);
-                    });
-                });
-            }
-            else if (action.dataset.action === 'multi-select') {
-                enterMultiSelect(panel, _currentPreset, _currentModal, id);
-                entry.classList.add('selected');
-                const ic = entry.querySelector('.zero-sel-check');
-                if (ic)
-                    ic.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-            }
-            else if (action.dataset.action === 'edit') {
-                const pIdx = _currentPreset?.prompts ? _currentPreset.prompts.indexOf(prompt) : -1;
-                if (editorModule) {
-                    editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
-                }
-                else {
-                    import("../preset-manager/editor.js?v=1.1.18").then(m => {
-                        editorModule = m;
-                        m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
-                    });
-                }
-            }
-            return;
-        }
-        if (msActive) {
-            const entry = e.target.closest('.zero-entry');
-            if (entry && !e.target.closest('.zero-switch')) {
-                e.preventDefault();
-                e.stopPropagation();
-                toggleEntrySelection(entry.dataset.id, entry, entry.querySelector('.zero-sel-check'));
-            }
-        }
-    });
-    panel.addEventListener('contextmenu', (e) => {
-        const entry = e.target.closest('.zero-entry');
-        if (entry) {
-            if (e.target.closest('.zero-switch') || e.target.closest('.zero-inline-action'))
-                return;
-            e.preventDefault();
-            const id = entry.dataset.id;
-            const prompt = _promptMap.get(id);
-            if (!msActive && prompt) {
-                showEntryContextMenu(panel, entry, prompt);
-            }
-            else if (msActive) {
-                toggleEntrySelection(id, entry, entry.querySelector('.zero-sel-check'));
-            }
-        }
-    });
-    let lpTimer = null, lpCancelled = false;
-    panel.addEventListener('touchstart', (e) => {
-        const entry = e.target.closest('.zero-entry');
-        if (!entry || msActive)
-            return;
-        if (e.target.closest('.zero-switch') || e.target.closest('.zero-inline-action'))
-            return;
-        lpCancelled = false;
-        lpTimer = setTimeout(() => {
-            if (!lpCancelled) {
-                const id = entry.dataset.id;
-                const prompt = _promptMap.get(id);
-                if (prompt) {
-                    showEntryContextMenu(panel, entry, prompt);
-                }
-                if (navigator.vibrate)
-                    navigator.vibrate(15);
-            }
-        }, 450);
-    }, { passive: true });
-    panel.addEventListener('touchmove', () => { lpCancelled = true; clearTimeout(lpTimer); }, { passive: true });
-    panel.addEventListener('touchend', () => clearTimeout(lpTimer));
-}
-async function cloneEntryPrompt(prompt, panel) {
-    if (!prompt || !_currentPreset)
-        return;
-    try {
-        const { performSingleClone } = await import("../preset-manager/stitch.js?v=1.1.18");
-        const clone = await performSingleClone(prompt, _currentPreset.name);
-        if (clone) {
-            toastr.success(`${__xT("3bx3yaozO8rtJEnO")}${clone.name || clone.identifier}`);
-            if (_currentPreset && Array.isArray(_currentPreset.prompts)) {
-                const pIdx = _currentPreset.prompts.findIndex(p => p.identifier === prompt.identifier);
-                if (pIdx !== -1) {
-                    _currentPreset.prompts.splice(pIdx + 1, 0, clone);
-                }
-                else {
-                    _currentPreset.prompts.push(clone);
-                }
-            }
-            if (_promptMap) {
-                _promptMap.set(String(clone.identifier), clone);
-                _promptMap.set(clone.identifier, clone);
-                if (clone.name)
-                    _promptMap.set(String(clone.name), clone);
-            }
-            if (_currentPanels) {
-                markPanelsDirty(_currentPanels, 'entries');
-            }
-            const targetPanel = panel || (_currentPanels && _currentPanels['entries']) || document.querySelector('.zero-panel[data-tab="entries"], .zero-panel.active');
-            const targetModal = _currentModal || modal || document.querySelector('.zero-modal');
-            const contentEl = targetModal?.querySelector('.zero-content');
-            const prevScroll = contentEl ? contentEl.scrollTop : 0;
-            if (targetPanel && targetModal) {
-                renderEntries(targetPanel, _currentPreset, targetModal);
-                if (contentEl) {
-                    requestAnimationFrame(() => {
-                        contentEl.scrollTop = prevScroll;
-                    });
-                }
-            }
-        }
-    }
-    catch (err) {
-        console.error('[Zero] Clone entry failed:', err);
-    }
-}
-function showEntryContextMenu(panel, entry, prompt) {
-    const modalId = 'zero-entry-context-menu-modal';
-    $(`#${modalId}`).remove();
-    const name = prompt ? (prompt.name || prompt.identifier) : __xT("Bk5f0z");
-    const canPin = !panel._sharedGroups;
-    const isPinned = canPin && PinnedManager.isPinned(_currentPreset.name, prompt.identifier);
-    const menuHtml = `
-        <div id="${modalId}" class="zero-overlay" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: transparent; pointer-events: auto; z-index: 20050; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;">
-            <div class="zero-modal-card" style="background: var(--zero-bg-color, var(--SmartThemeBlurTintColor-Original, #1e1e28)); color: var(--zero-text-color, inherit); border: 1px solid var(--zero-border-color, var(--SmartThemeBorderColor, #444)); border-radius: 12px; width: 100%; max-width: 300px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.65); display: flex; flex-direction: column; gap: 8px; pointer-events: auto;">
-                <div style="font-size: 13px; font-weight: bold; padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.08); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--SmartThemeBodyColor); opacity: 0.9;">
-                    ${esc(name)}
-                </div>
-                
-                ${canPin ? `<div class="zero-ctx-item interactable" data-act="pin" style="padding: 10px 12px; font-size: 13px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.04);">
-                    <i class="fa-solid fa-thumbtack" style="color: var(--SmartThemeQuoteColor); width: 16px;"></i>
-                    <span>${isPinned ? __xT("PbyXLWqrjIFtfrsN") : __xT("zkGWlGQEKp2")}</span>
-                </div>` : ''}${__xT("w30d5_3jOXN2QhfHzp2SW8XECRxjBNw3jhprcJZ2RWz-g64HKYCH0-HTOp-kzQtfKEampEoGAhobFgFE8kJMXW9gCJjaYYlvY3t0a7tUmud2F5FkzqRkeyvxmB6gmdno8oAQRLvufR-lD4LYUg16Z31GA3H3MjoNDBemFCMm_KnXc8l2pZNKzkp6Cnj9S_bXSoX_HHqiyPUkEyckVq33lg1PBbud1rRDOEgdzPqTGWqROGvtnStqlcH4g7iFJ3MBQygXX5SHB8DqESy16l0f28jvJbacgFQzB44iESML6ja9Xya5eAekt1frQuGjxoVWkE_6FCNYFNfbM1-vx4FUnn3CkF32xccva0QUUpvRkUDQdSN3X7oBTvfGs5qp4OcqRzYlefDgV5N0MgMaEoJhy5CNQvhyE0Ip0dIGrUX7mB2wXjWcCzwcfWUyduk67MudJv7H-l2VfPDKEIxDcX0WiHuH9W4h7bcUNs_MWDRXXeRsmK3RhVZscdbbg18NevTzI3_lvHGOhw1tX27hOEasjZltK1zWFTiBrW_LhWkTwd2KZauZcjYgtdL_YsGhwR2e1nzyOhQsr_H8hzSuYZeo7Gwszy2wMbCcZSahEj90T2AnmG1sLXaZZ84UafyqEpom7LFLKJC9G-c7OG7j6yl01bphsbOJYnORoSwpXTYx8HV3xqUl0sZBsnWabrUkli_ggOvvrdClaNV5AutbknUWzwevzXjRCYRGmRfQse_gdKs1sIuhAYnq76WvQMB9q4Ze2XSqRCZUUyOAIx15RN1lq3x8FymYjjmCTK5SrfJD6_7Tg397Rt58tPgKXZNr2N4HvNQzIugfHSvNyuEDgR1YePH-ZJZIn_DWjyvv_WEMD4ZQ-a0yhwntw1gJEiknC435fdFMnpVxG3lEHKS30YPA-9MZcM5udPvNgAqN9MgVlAMZoTIJkt5Q1FNUCZnXbzYUofD6rgbYXY2IHRXGtyjTIxwgbgaartW4UHtSSWRuN-wHIfJDO7rF7pwFquWED-QVercre_tljPwpRGqHfEC6UzvrGiMR5rWc5LbduWCa5TvD-WKgFMAgTBKGS_0CTvK56Fd-zb9ihRAtd7wGjfDkXBC81pX9vAfzjPcQbKynJ0Q--kjYJcNa_VqLkNhAukpV0lhic_ErTIi82Su_6_wmfHOPmRyFG2LN3SE7HP6qkHemk372Zc6QDvJUfZ9ngkIrwBcpn7bFst9568bI6dKf7vOosU9kQjmWK39bNU0uceZjEWfGauBEDbIFMgrxZpw74GU26ExU8uyeFUdOYpW4wLoyP9lYQy9ZLkUamGickQUUV-pN2fkWnB9l1O-lWDt5FYdjdey8UWtj_3gPaEWsUAhp51vcCsHtZdJmX6whDgwytsUowBobevCrK9gcjt_ah7Iw0feioAmNMBBVD2Ph6x0wJhhuiBDpzaL56KHEPFhRez-xTHmd8hWOQselq2xDJEJrdC2cEc9LBhLyonLd2DoD0ulLyGrhxKPTSL1uI-gveoBseQroQN6BeFafh5f9p7uTmvGN_5ntUZ_V_KahdgsTJ3uM8c7AK92VTUGK9JPX0M0bljClp5V2899LUDDyTcc2tEmV9aeBVjF9XewCni52rm6s29hsDq6S13EajAzsaCyp6zZdogYr3adSaQhuOF2gsfTprnug1ZY9DI3wIL6KWv9l7zsmPCwBC9LUVInwe2cGWPOj3E5muLJOEcHUcxqW7ktiGqZsmrKNZzdaf7lMcmAeLpXiqdIIRlXQy1bGJENvMi920XERtexhcGFLTSUihOdulb49K2ld3cw4ba0pCuLq_I_f4zwmnSCvpkcdppvDTu_qoDbOli1_IWGusdMJ4wTp4lN0RF2wGv4j1eJFv1NN2GTOaed52tOvAHgmBXmxkEeexf8URKRwl1XIJPWmGh3nTgYBp8wkejmmaEuQkFhMD2s2cwwK2nSDJwDUa3rdwAdMHmHFYCz9p7_HyQgA7mJa6Yf6wp6KFfidC8oFthwS_HJdCIFxcE0sBbDkfRP-Mo9GUBMbcUzYoX-OGqAlAOpRvDDVHKEprDc61H5PLAhvMtZS7-pCr_5x02IC2nIXYKsnbeiRL8tBATuFg8MYO8UaAu2bO_Wwr1OwNR7Gk1LIxGO4RrhOjql0sRrws80KXc1fIt5feEQiONYjy_xCRaLdIUXgIjqV5hgzXMLBioB01sGzzXhkowHncXP81JHLQSlQ_w-PxiWSyIozDE_m1-00tLWCjHIGjy2XTlDe8CfTVs7T6EVqhhvVe9fQTCnJTt2ZghznDOvX9RXjLE6ZfMqUIoyMxns3s2Q2LI4_gLqSkd0GMBztCl_Dml_93IRidObbOiNSPMHpQGULksi53FYo19AuSJHky9A-zNXBk72JnWYkf7omZ2TAjo9nOFLuTUirYiy2fhf-8pBzf-UhsaQOFFwFKxK_3vlPafDEKX7XubVp8o3x-WUqP_LgVUzmCI93mdAMJbfRDDOnusHUTgr41rMuDtzjkUa8ipx_Cfc0wlzvOClpKxORjObI7BwSXafazyQJUTN3sECmxb06nTlQL8gUbGGkr5HUx_ek_4qDZCeKcYe8srvJiK6bAnRxqq0PVxClYu2m3jpASlQ-pao4KVZvkTUhMB2zRcq_qIbR3egdrWRKOBOAMztW53ZLF24ndSuCGcQiA3DM9tVQMcIdNQAbTC4J7Dr-NW8rcpcipPP3auEkKJqR7x3mV2W-9oyL3EkTuyPY1L3o7ZgFxH7MHeYGyps8AIJ2ksMdY_2NB0_nC0mZ7MKZkChAoYduuikahx2EYj8syQp2m3Q7WTMlaJaGJvkGutbQBrnr_qAC1ZAJH3gGvFOgT9Tp5YiqQjuzGkk7HJXgnTM91kc1O07OMr07_VwHEEnXvrsO48ZqDVXLQX0US0WrYxMEAR9kQGO1P03yqifH6Yaqo74hnoh6syxLPDLBaS8ycdzyHHjsoErrpXy_B2n4OAhrGfwMa1vTDigqRiZnLJTT2gWhlcL8I1NKe9ws-pY3OPuFV7jEA7HQ_S3v9CM_MIksNU0cfjItZVtD1ocdgqlXp9S38JIWIugkkyg5E-wmq4bRBrOS1yPwMTKbYTcR8_uaCYVqG9TlFHgtgFscLVWCDlrd-Cg1PCKv9ayo9Tf8jxxIEXeBPz-2uS7AVsHFP9tJSFtopRmPh97s498A2Hd27TiB3_JvClrPjqsHLdPiA0YBkxuu5MEMEY_0_NgGKM3sXVWAKiZdpd_DQxCBABRMa1xLPwLzNxLaDOJa1KZ8ykCz4eoKU-6fZsPBinSFcKKcyjoEczXdrhJVTbwlrh6UinER76nCVPNZ2z1U7v7dFvcHl9EbpgDoKTVGzaj0zx-0s6xS5cn7ONOkv-Jj2vJeOPwazGFLz7wz7t2SRrce3JKcDZIuqtbmkdwCUnFPrxlDByG2h84JmkS-A_jBZhEG-Vtf6vHVMTEcs3yoksCfQnr4rXKA1pSWFtflzVt9vdUtWsBSyXGt79xADutISjtJY484kv01hkJFvRAvuUNl8ix3oaw6WRu4bvKBvkrDuSFxxGlzbdzH89qBgai8RnPNOJG7hFprRhN9fheKZOpvVNvH1k1I8ArsdPq5sBLZkTG4G897v4Gwmjnei3rWAtVyXCfq3JdHTyoORv3ylJQWifHj5E3gkuaOqbAthtLCFaWqP-Av5kVPJ5dTNqBQBPpouRu74nxW_cxxZVMcy0XX7pqArOpbRZYmfuuXTrL9AuLUMriepT9eSngX_CCTHfaeeaTLmPG0yEOJ425kLavR7ZANqbwmvLUsYCr0DBmowhMLtUHlaxddgT0nLnkovHRBTIHJLAjfqNCuXC-pWcBfKjfBI1ywLZv-nGVMu7ncynhPWWnbEHwKzi4g8MU08OMul9Ne8mxahMsThT014EeelUXkktSiLWf0e99YY5cM0sq2BqA7LGNr48psS7grUa2FkUz3-NkgS-88Xoh3qE_Ab9iZAUPF-hUhwHB27JlYQ-LGtbonq0nrod6BEzXFpzhQQ7VKo8WYvbFDYU4uMhTEsK2x3puzMFC_OGpiZPJwEo0hEzbhUGsWrFzA2LzYrttz8p6AoaBpo8QKQHs8EDoAb0FmSxu6Gv51aJxWh7CeFqLGBUHmUeKpegFhFx_NsaUfTyPIF0de2MVEoBgjTBm9AstZIU0of4JWHFTFXeVhVmChkXm2smhJeDKsqwbwxyKqU2IuTc-jc79UZaJL8DVhpcDOgDdPrGEvATPw7qmA9Ju5ggWvkMY8PZKb6RXUNj0CKQmFVwVEmENkbwaaDuehTWNN__2d7j1LlHdsANWA04jczCBTRWFhnjaWhtI-vNjTu-vKEeMHU30zD1d2UVvdzlMhgF6ce8GeF0Ms51W-RSwKIre5XXPZFcUvuy3NJHEcOurv4hCub-GdksGqEfdKHN4Hykb23Gp5_oyS8pAL5TJZRNzz78d3uqHwFtEvvjbRWiFomYryTyRrfOJTc1DnJG_zO-Noa4IUgU-MSxHBbiVUExlN_XuhrZFU91M4U5gCm5wrs2J9N5HjhExJKldsMiRaZkdsts8bCiyVIXcibevBEchPuqX5MrGn23nIyY6xTS4N-odWiriMEJoagc01jfRBRbJULXsH9l0oLPBJPqMYOoObpJodFDM7y_CqbDJourkWmEKcPK-lrl2FM8hmCeaHebEF0EjWbJvyChXLOOkg9nh1z4JFQP5xLYmXLL24p3bOUu440kRmpdbf2ZanhytKjv3gTGuMMqP9cHkfu0dLY2NnXxq-97UhB5RrpD8teKZdWjmsmsYPRFDtoNdhzJJU36KPBnIYfasss6gHBgd0YqNnNdGp4e9YBOLLXOPybre3JkOn32ma-LMwMhMP4U7axLC1F9teVqmLV-hVJNfYKe1pkx74aT4sVqzVeOa0mo8UUxlRzL2fmY-az8rAr4qiWYSG31pSYyh-AJl2Xk_XvYzmmYDWd-273VchAmDcKS-5E2RxEw6XC_gdn-O6W2_9LLZNDjYTnbxcf2VgskF5PfG949IvRpBsPlJwaOyqewu7UfOcjWP3sURMf2qEQqAhonxOoUJ2frlwLbaGr1DPxCqdYWaTKThlSPA8T8JI8JkVlIYV3MvZZm8NxVt87uMAHhPr2_vtR5-xYzeb_2rbr3E9SzOgoyOD0is8QfT0m3A02TdxLJlmzYrz-8Qt2IVZN3bF6Vbab_zpmLMQr3q-zTGsOtVrdY_6Qamx1jMWkfyJykna9nn_vwXZ_K9fru2py2pq7X93WgtEEj3RLhhjANuVZKzfeoTM5o93TX48VEGY8H2FVpEgNTufk6ZXwkbhVcpoA6e4U8kV2sZiBkIXsiVyzg6RyWMVbrUk16LrvKfgE461g8Le17npQ_8BRm7Z6a6dElzgtNcS8RGYIs7SBtWg0q9kQ9G0dyWeLzpFuZybGtHyLMVDe9BUtz-leW_VvQPghjRvIvelwE3TYbXuTeUAuuxjHe13BbXzzJ9CQEQHtSb0D9fIq69Q1TFfSsiSx--_pt6x1zV_Z56LzIDvEpPsjFSDVZ4-eAeoYO1ZL1a5HTVg1KwwYkWX-RrdMH4zVLinHCl7OruHyML7HglVVHiLUbkOvFmpC1dJhKQ9bGhL2Dp6ZIxdxvNh_18xz_u58jdDOnxWH5Z26L-lMAi6AUwysrMpdoFfiFK135qvUnr3YyiPv6OhQ6zRzK16jPbCJHhjzpeOT2JikwGiYr2p-BM_eb7mdTjvEuvE0TlkVL2nuHVVb0ACSgo2QbqkbGV_vnYMajRIMRabQXnDIkO-iYg2ulaWaP7fs_7m46bYoKxpiT40D9-UGbrP0TVsE7nCuptK0ubMVY0DpKWQSFufcfVlN-sMQuRADdm0FSFjxORZLFHlzee5ENZI2IMcWo_-aBOFasxbyKLojAuVftSkELlnOJT1gALF41hbGDItt-EFZRpsopGQrq2iNZbV242DihgeVNR-Odl6YVDUsey3gNz3pAxhWiQ4n9ZJugiKeYbbv98YjLqbkU2G73eQ4z3AlM202BKo8ifwdiOXV_egm04xBpdK0JF5ms6RN_h-v5MFNKfHtSiOCbMjdW2FBZUcrFPX9WMVnx0bSamf7NdedXcrXHOAp-CYUemocLVLCJOemtOGS6P-BKCLf6oRAJz47FX1etWEWGeYFUaeZ_gI1UffjHUIdMDwj-DbF0J68tgZLBrqacROq695X8oOhuLTICsiYrpUOyRDveXPjqe5kjMgquqTnFNcFBQHxEG4qayPTi_NNAoA_WWqxvQq643ywb9R-9coBCW9_OV6CtR6IV3LD1zu8vjuQMmrEZlpctpTj2qeEI7YnckEGQdsQMe3eD51r7C6cPRl0pHiqomWXCf_Lhk-frmd7vtpYT0CYTNqpO7aEKpbXSwG8wjG33qo1TiQc9Wyew8NOzN5nImXGRRlYYLKu96WrKxkkVpi6caR0WaJkHyKfjMXPzeCZorYvohKJV7Op_pYYXV5jY8YFRp2gaF7W9E7aRNcuIBju56Q_Q2h_0Rjd5A2DtK3acK1CxXC9Eo-mLyh95uXCbi9tBokyrXSZxWxK34_NYALJEzW4-zqFQOTjUcJSVi_EayS7k2WYvFmNMC1g6KKIDnlH0RZGko_i2LBtpUHD1X2Y4sXH-JJ-Re0X_25V1Ro2ZE15ZwweZx5xvY0sAqJEb-PXBSkKGX1CAXoB-d0waDeNQtRZJPv1NegbrRoW8v8TzA9plnmGh_xjaskWhYDIpmp_8tp0cAbDrcD0L-Q5NHemSsrU14juYBnU01EKyXYI-D16XSC50ItIPIe0ysx_rIDX0guCLb-CVf17DeNslzP0hK6kKTV0cAY8If2RYiWAu2wYI-PeItYjfFZyEEAOEJ-rpo5aMrJZ47DqTKVxpRbRUqxJw37f431ZdA9jMfw_WGQZV9tnmjMRcYRLQoJnz4qfGJmeLrGe-V30DrSFdkjC4Ia3hcaXkIjU84YLVb_brVT7tNVViZYdu-zA42HKTJWzO4NpX1YY-GcINW1RS01fGQasHV2m_Nj-NZ-MHvRKZZbOdhvg3fTW-s7AplTs3MWRyI_FDj5CEVVUkLRCMTga5YGX5wBcdZvz4HbyFLzrQxVQazfJ3BK0npb9CwttU2H22U77JATWRFMU62CavP0A-8corkZXTTjJa1O_unbmFpIrIdwsy3G36a5rkJpi3vnXT1tvxHtgQAvETUzAaYef7_L-lbZdHq9ZuQxOM466IQKuh4titavY26MDi-criL53Uijz1GdNfmLiix65t2ABLFKgk1MwmBgtqxNpTvKtPTY3K9-zZhuTiBRAfCIdLR0_u_N3wDg9S_rYPN2L1AlhczMnnHEYO6Ugt2Vcl96ZB1VTMqpGh6MNyz1c4MiyfvYZ3WPYU7C14ir4OmmjiUK5Ugex2zJVx6xEaUA2JeLxz")}`;
-    $('body').append(menuHtml);
-    $(`#${modalId}`).on('pointerdown', (e) => {
-        e.stopPropagation();
-    });
-    $(`#${modalId}`).on('click', (e) => {
-        e.stopPropagation();
-        if (e.target.id === modalId || e.target.id === 'close-zero-ctx-menu' || $(e.target).closest('#close-zero-ctx-menu').length) {
-            $(`#${modalId}`).remove();
-        }
-    });
-    $(`#${modalId} .zero-ctx-item`).on('click', function (e) {
-        e.stopPropagation();
-        const act = $(this).data('act');
-        $(`#${modalId}`).remove();
-        if (act === 'pin') {
-            PinnedManager.togglePin(_currentPreset.name, prompt.identifier);
-            renderEntries(panel, _currentPreset, _currentModal);
-        }
-        else if (act === 'clone') {
-            cloneEntryPrompt(prompt, panel);
-        }
-        else if (act === 'inject-var') {
-            import("../preset-manager/utils.js?v=1.1.18").then(m => {
-                m.showInjectVariableModal(prompt, _currentPreset.name, (freshPreset) => {
-                    if (freshPreset)
-                        _currentPreset = freshPreset;
-                    renderEntries(panel, _currentPreset, _currentModal);
-                });
-            });
-        }
-        else if (act === 'folder') {
-            const groupId = entry.closest('.zero-group:not([data-ungrouped="true"])')?.dataset.gid;
-            showGroupAssignMenu(_currentModal, panel, _currentPreset, prompt, groupId);
-        }
-        else if (act === 'multi-select') {
-            const id = entry.dataset.id;
-            enterMultiSelect(panel, _currentPreset, _currentModal, id);
-            entry.classList.add('selected');
-            const ic = entry.querySelector('.zero-sel-check');
-            if (ic)
-                ic.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-        }
-        else if (act === 'preview') {
-            showContentPreview(_currentModal, prompt);
-        }
-        else if (act === 'edit') {
-            const pIdx = _currentPreset?.prompts ? _currentPreset.prompts.indexOf(prompt) : -1;
-            if (editorModule) {
-                editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
-            }
-            else {
-                import("../preset-manager/editor.js?v=1.1.18").then(m => {
-                    editorModule = m;
-                    m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
-                });
-            }
-        }
-    });
-}
-function saveEntryCollapse(section, collapsed) {
-    if (section.dataset.ungrouped === 'true')
-        UiStateManager.save({ ungroupedCol: collapsed });
-    else
-        GroupManager.setCollapse(_currentPreset.name, section.dataset.gid, collapsed);
-}
-function handleGroupCollapse(header) {
-    const restore = anchorRow(header);
-    const groupEl = header.closest('.zero-group');
-    const body = groupEl.querySelector('.zero-group-body');
-    const isExpanding = body.classList.contains('collapsed');
-    if (isExpanding) {
-        const inner = body.querySelector('.zero-group-inner');
-        if (inner && !inner.hasChildNodes()) {
-            const gid = groupEl.dataset.gid;
-            const members = _groupMemberMap.get(gid) || [];
-            inner.innerHTML = renderGroupMembersHTML(members, null, _currentPreset?.name);
-        }
-        const expandedGroups = groupEl.parentElement.querySelectorAll('.zero-group-body:not(.collapsed)');
-        expandedGroups.forEach(otherBody => {
-            const other = otherBody.closest('.zero-group');
-            if (other === groupEl)
-                return;
-            const otherChevron = other.querySelector('.chevron');
-            otherBody.classList.add('collapsed');
-            otherChevron?.classList.add('collapsed');
-            saveEntryCollapse(other, true);
-        });
-    }
-    const chevron = header.querySelector('.chevron');
-    const willCollapse = !isExpanding;
-    body.classList.toggle('collapsed', willCollapse);
-    chevron?.classList.toggle('collapsed', willCollapse);
-    saveEntryCollapse(groupEl, willCollapse);
-    restore();
-}
-function localBatchToggle(groupEl, enabled) {
-    const gid = groupEl.dataset.gid;
-    const body = groupEl.querySelector('.zero-group-body');
-    const members = _groupMemberMap.get(gid) || [];
-    const inner = body.querySelector('.zero-group-inner');
-    if (inner && !inner.hasChildNodes() && members.length > 0) {
-        inner.innerHTML = renderGroupMembersHTML(members, null, _currentPreset?.name);
-    }
-    const initialMap = new Map();
-    members.forEach(m => {
-        if (m && m.identifier !== undefined && m.identifier !== null) {
-            initialMap.set(String(m.identifier), enabled);
-        }
-    });
-    const resolvedMap = resolvePromptConstraints(_currentPreset?.name, initialMap, _promptMap);
-    const affectedGroups = new Set();
-    resolvedMap.forEach((en, resId) => {
-        const resP = _promptMap.get(resId);
-        if (resP)
-            resP.enabled = en;
-        const entryEl = _currentModal?.querySelector(`.zero-entry[data-id="${esc(resId)}"]`);
-        if (entryEl) {
-            const switchCb = entryEl.querySelector('.zero-switch input');
-            if (switchCb)
-                switchCb.checked = en;
-            entryEl.querySelector('.zero-entry-name')?.classList.toggle('disabled', !en);
-            const grp = entryEl.closest('.zero-group');
-            if (grp)
-                affectedGroups.add(grp);
-        }
-    });
-    affectedGroups.add(groupEl);
-    affectedGroups.forEach(grp => updateGroupCount(grp));
-    if (resolvedMap.size > 0) {
-        scheduleBatchToggle(resolvedMap);
-    }
-}
-function updateGroupCount(groupEl) {
-    if (!groupEl)
-        return;
-    const body = groupEl.querySelector('.zero-group-body');
-    if (!body)
-        return;
-    const gid = groupEl.dataset.gid;
-    const members = _groupMemberMap?.get(gid) || [];
-    let total = members.length;
-    let enabled = 0;
-    if (members.length > 0) {
-        enabled = members.filter(p => p && p.enabled).length;
-    }
-    else {
-        const switches = body.querySelectorAll('.zero-switch input[type="checkbox"]');
-        enabled = Array.from(switches).filter(cb => cb.checked).length;
-        total = switches.length;
-    }
-    const countEl = groupEl.querySelector('.zero-group-count');
-    if (countEl)
-        countEl.textContent = `${enabled}/${total}`;
-    const groupCb = groupEl.querySelector('.zero-group-header .zero-switch input[type="checkbox"]');
-    if (groupCb)
-        groupCb.checked = (total > 0 && enabled === total);
-}
-function showContentPreview(modal, prompt) {
-    const content = prompt.content || prompt.prompt || '';
-    const role = prompt.role || '';
-    const titleText = prompt.name || prompt.identifier;
-    const previewBox = h('div', { class: 'zero-confirm' });
-    const previewContent = h('div', { class: 'zero-confirm-box zero-preview-box' });
-    const titleEl = h('div', { class: 'zero-preview-title' }, h('span', { text: titleText, style: 'flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 8px;' }), role ? h('span', { class: 'zero-preview-role', text: role, style: 'margin-right: 8px;' }) : null);
-    const bodyEl = h('div', { class: 'zero-preview-content' });
-    let originalText = content;
-    let translatedText = null;
-    let isShowingTranslated = false;
-    const editBtn = h('button', {
-        class: 'zero-icon-btn zero-preview-edit',
-        style: 'opacity: 0.6; color: var(--SmartThemeQuoteColor, #7b8cde);',
-        title: __xT("hS6r2eHyF9x"),
-        html: '<i class="fa-solid fa-pencil"></i>',
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            previewBox.remove();
-            const pIdx = _currentPreset?.prompts ? _currentPreset.prompts.indexOf(prompt) : -1;
-            if (editorModule) {
-                editorModule.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
-            }
-            else {
-                import("../preset-manager/editor.js?v=1.1.18").then(m => {
-                    editorModule = m;
-                    m.openQuickEditor(_currentPreset.name, prompt.name || prompt.identifier, prompt.identifier, pIdx >= 0 ? pIdx : undefined);
-                });
-            }
-        }
-    });
-    titleEl.appendChild(editBtn);
-    if (typeof window.translate === 'function' && content.trim()) {
-        const transBtn = h('button', {
-            class: 'zero-icon-btn zero-preview-trans',
-            style: 'opacity: 0.6;',
-            title: __xT("npurgdd3efr"),
-            html: '<i class="fa-solid fa-language"></i>',
-            onclick: async (e) => {
-                e.stopPropagation();
-                if (transBtn.classList.contains('processing'))
-                    return;
-                if (isShowingTranslated) {
-                    bodyEl.textContent = originalText;
-                    isShowingTranslated = false;
-                    transBtn.title = __xT("npurgdd3efr");
-                    transBtn.style.opacity = '0.6';
-                    return;
-                }
-                if (translatedText) {
-                    bodyEl.textContent = translatedText;
-                    isShowingTranslated = true;
-                    transBtn.title = __xT("sbg6PckNrv3");
-                    transBtn.style.opacity = '1';
-                    return;
-                }
-                transBtn.classList.add('processing');
-                const icon = transBtn.querySelector('i');
-                const oldClass = icon.className;
-                icon.className = 'fa-solid fa-spinner fa-spin';
-                try {
-                    const result = await zeroTranslate(originalText);
-                    if (result) {
-                        translatedText = result;
-                        bodyEl.textContent = translatedText;
-                        isShowingTranslated = true;
-                        transBtn.title = __xT("sbg6PckNrv3");
-                        transBtn.style.opacity = '1';
-                    }
-                }
-                catch (e) {
-                    console.error('[Zero] Translation failed:', e);
-                }
-                finally {
-                    icon.className = oldClass;
-                    transBtn.classList.remove('processing');
-                }
-            }
-        });
-        titleEl.appendChild(transBtn);
-    }
-    const copyBtn = h('button', {
-        class: 'zero-icon-btn zero-preview-copy',
-        style: 'opacity: 0.6;',
-        title: __xT("tlPJlHd3efr"),
-        html: '<i class="fa-regular fa-copy"></i>',
-        onclick: async (e) => {
-            e.stopPropagation();
-            const text = bodyEl.textContent;
-            if (!text)
-                return;
-            try {
-                await navigator.clipboard.writeText(text);
-                const icon = copyBtn.querySelector('i');
-                const oldClass = icon.className;
-                icon.className = 'fa-solid fa-check';
-                copyBtn.style.color = 'var(--SmartThemeQuoteColor, #7b8cde)';
-                setTimeout(() => {
-                    icon.className = oldClass;
-                    copyBtn.style.color = '';
-                }, 1500);
-            }
-            catch (err) {
-                console.error('[Zero] Copy failed:', err);
-            }
-        }
-    });
-    titleEl.appendChild(copyBtn);
-    previewContent.appendChild(titleEl);
-    if (content.trim())
-        bodyEl.textContent = content;
-    else
-        bodyEl.appendChild(h('div', { class: 'zero-empty', style: 'padding:16px 0', text: __xT("cR1qD4YfIjj9Q0") }));
-    previewContent.appendChild(bodyEl);
-    previewContent.appendChild(h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px' }, h('button', {
-        class: 'zero-btn primary',
-        text: __xT("rRFqj0"),
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            previewBox.remove();
-        }
-    })));
-    previewBox.appendChild(previewContent);
-    previewBox.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-    });
-    previewBox.addEventListener('click', (e) => {
-        if (e.target === previewBox) {
-            e.preventDefault();
-            e.stopPropagation();
-            previewBox.remove();
-        }
-    });
-    modal.appendChild(previewBox);
-}
-let _msPanel = null;
-function enterMultiSelect(panel, preset, modal, firstId) {
-    msActive = true;
-    msSelected.clear();
-    msSelected.add(firstId);
-    _msPanel = panel;
-    _currentPreset = preset;
-    _currentModal = modal;
-    panel.classList.add('zero-multiselect');
-    showMultiSelectBar(modal, panel, preset);
-}
-function exitMultiSelect() {
-    msActive = false;
-    msSelected.clear();
-    if (_msPanel) {
-        _msPanel.classList.remove('zero-multiselect');
-        _msPanel.querySelectorAll('.zero-entry.selected').forEach(el => {
-            el.classList.remove('selected');
-            const ic = el.querySelector('.zero-sel-check');
-            if (ic)
-                ic.innerHTML = '<i class="fa-solid fa-circle"></i>';
-        });
-    }
-    if (msBar) {
-        msBar.remove();
-        msBar = null;
-    }
-    _msPanel = null;
-}
-function toggleEntrySelection(id, entryEl, selCheck) {
-    if (msSelected.has(id)) {
-        msSelected.delete(id);
-        entryEl.classList.remove('selected');
-        if (selCheck)
-            selCheck.innerHTML = '<i class="fa-solid fa-circle"></i>';
-    }
-    else {
-        msSelected.add(id);
-        entryEl.classList.add('selected');
-        if (selCheck)
-            selCheck.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-    }
-    updateMultiSelectBar();
-    if (msSelected.size === 0)
-        exitMultiSelect();
-}
-function showMultiSelectBar(modal, panel, preset) {
-    if (msBar)
-        msBar.remove();
-    const countEl = h('span', { class: 'zero-ms-count', text: `${__xT("2idx-_lT")}${msSelected.size}` });
-    msBar = h('div', { class: 'zero-multiselect-bar' }, countEl, h('button', { class: 'zero-btn', title: __xT("vNp5f2"), html: '<i class="fa-solid fa-check-double"></i>', onclick: () => {
-            panel.querySelectorAll('.zero-group-inner').forEach(inner => {
-                if (!inner.hasChildNodes()) {
-                    const groupEl = inner.closest('.zero-group');
-                    const gid = groupEl.dataset.gid;
-                    const members = _groupMemberMap.get(gid) || [];
-                    inner.innerHTML = renderGroupMembersHTML(members, null, _currentPreset?.name);
-                }
-            });
-            panel.querySelectorAll('.zero-entry[data-id]').forEach(el => {
-                const id = el.dataset.id;
-                if (!msSelected.has(id)) {
-                    msSelected.add(id);
-                    el.classList.add('selected');
-                    const ic = el.querySelector('.zero-sel-check');
-                    if (ic)
-                        ic.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-                }
-            });
-            updateMultiSelectBar();
-        } }), h('button', { class: 'zero-btn', title: __xT("69I5f2"), html: '<i class="fa-solid fa-arrows-up-down"></i>', onclick: () => {
-            const selectedIds = Array.from(msSelected);
-            if (selectedIds.length < 2) {
-                toastr.info(__xT("Ts3vrHlu5ZnXjhp-yYDJCehCPBBpqokAqVfvqNDK"));
-                return;
-            }
-            const allEntries = Array.from(panel.querySelectorAll('.zero-entry[data-id]'));
-            const indices = selectedIds.map(id => allEntries.findIndex(el => el.dataset.id === id)).filter(idx => idx !== -1);
-            if (indices.length < 2)
-                return;
-            const minIdx = Math.min(...indices);
-            const maxIdx = Math.max(...indices);
-            for (let i = minIdx; i <= maxIdx; i++) {
-                const el = allEntries[i];
-                const id = el.dataset.id;
-                if (!msSelected.has(id)) {
-                    msSelected.add(id);
-                    el.classList.add('selected');
-                    const ic = el.querySelector('.zero-sel-check');
-                    if (ic)
-                        ic.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-                }
-            }
-            updateMultiSelectBar();
-        } }), h('button', { class: 'zero-btn', title: __xT("GuH5f2"), html: '<i class="fa-solid fa-right-left"></i>', onclick: () => {
-            panel.querySelectorAll('.zero-group-inner').forEach(inner => {
-                if (!inner.hasChildNodes()) {
-                    const groupEl = inner.closest('.zero-group');
-                    const gid = groupEl.dataset.gid;
-                    const members = _groupMemberMap.get(gid) || [];
-                    inner.innerHTML = renderGroupMembersHTML(members, null, _currentPreset?.name);
-                }
-            });
-            panel.querySelectorAll('.zero-entry[data-id]').forEach(el => {
-                const id = el.dataset.id;
-                const ic = el.querySelector('.zero-sel-check');
-                if (msSelected.has(id)) {
-                    msSelected.delete(id);
-                    el.classList.remove('selected');
-                    if (ic)
-                        ic.innerHTML = '<i class="fa-solid fa-circle"></i>';
-                }
-                else {
-                    msSelected.add(id);
-                    el.classList.add('selected');
-                    if (ic)
-                        ic.innerHTML = '<i class="fa-solid fa-circle-check"></i>';
-                }
-            });
-            updateMultiSelectBar();
-            if (msSelected.size === 0)
-                exitMultiSelect();
-        } }), h('button', { class: 'zero-btn primary', title: __xT("OFEetz"), html: '<i class="fa-solid fa-folder"></i>', onclick: () => showBatchGroupAssign(modal, panel, preset) }), h('button', { class: 'zero-btn', title: __xT("0CtPV0"), html: '<i class="fa-solid fa-xmark"></i>', onclick: exitMultiSelect }));
-    modal.appendChild(msBar);
-}
-function updateMultiSelectBar() {
-    if (!msBar)
-        return;
-    const countEl = msBar.querySelector('.zero-ms-count');
-    if (countEl)
-        countEl.textContent = `${__xT("2idx-_lT")}${msSelected.size}`;
-}
-function showBatchGroupAssign(modal, panel, preset) {
-    if (GroupManager.isReadOnly(preset.name))
-        return globalThis.toastr?.info?.(__xT("zk-n_kGwZyslA8hQc1qEITj9eV3tISyYro8ywFqL5vTHjL_s"));
-    const pName = preset.name;
-    const groups = GroupManager.get(pName);
-    if (msSelected.size === 0) {
-        toastr.info(__xT("08mWz7jY5-hJspQS19W"));
-        return;
-    }
-    const menuBox = h('div', { class: 'zero-confirm' });
-    const menuContent = h('div', { class: 'zero-confirm-box zero-menu-box' }, h('div', { class: 'zero-confirm-msg', text: `${__xT("8uP6d2")}${msSelected.size}${__xT("23aMbW-vklEspa_484QQjoLz6xP1a0")}` }));
-    menuContent.appendChild(h('button', {
-        class: 'zero-menu-item',
-        html: __xT("I-Sl22dw7N9pGXPdmj_kIX_76ChqhkErXVfPeOvI2SUiK_-f8DlK8WBAMBLqHf5z5h1JRpyLm4AV3-gZ01heCa0GEx7NapN4EnM_M68Sj-FISfBYzyn5BUuHm2j"),
-        onclick: () => {
-            const identifiers = [...msSelected];
-            showPrompt(menuBox, __xT("A72n2sLMnaxiQrqBNwnkn81hjqsj_2"), '', name => {
-                if (!GroupManager.create(pName, name, preset.prompts, identifiers))
-                    return;
-                menuBox.remove();
-                exitMultiSelect();
-                renderEntries(panel, preset, modal);
-            });
-        },
-    }));
-    menuContent.appendChild(h('button', {
-        class: 'zero-menu-item',
-        style: 'color: #ff5f5f; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 6px; padding-bottom: 8px;',
-        html: __xT("I3GzpCPKDFKNcll3UuEliJ-MPGsvfCkmSN0VAGQIx2KINg7UUb0w24EZvTa0nu-CXXFcQ-9xjS53K2m_8yHh--lv4LjKrTimiAgDatCbtw0Ssx7JhZ2_nFi-PLVWQ2TIZM4xSP02h9lfuWVoeakOgd--0sngZl67"),
-        onclick: () => {
-            Array.from(msSelected).forEach(id => {
-                GroupManager.unassign(pName, id);
-            });
-            menuBox.remove();
-            exitMultiSelect();
-            renderEntries(panel, preset, modal);
-        }
-    }));
-    groups.forEach(g => {
-        menuContent.appendChild(h('button', {
-            class: 'zero-menu-item',
-            html: `${__xT("jLDgej_H-nnx1c4QNmUP-tn_LZziZkrJbE6hsgwGFO7q6I_gyUUUS2FFm0zofEEhTwxykKRh5LH0I8-6XjpNGS001drKDxiUr3BILK")}${g.name}${__xT("ar3")}`,
-            onclick: () => {
-                GroupManager.assign(pName, g.id, Array.from(msSelected));
-                menuBox.remove();
-                exitMultiSelect();
-                renderEntries(panel, preset, modal);
-            }
-        }));
-    });
-    menuContent.appendChild(h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px' }, h('button', { class: 'zero-btn', text: __xT("kFmLF0"), onclick: (e) => { e.stopPropagation(); menuBox.remove(); } })));
-    menuBox.appendChild(menuContent);
-    menuBox.addEventListener('pointerdown', (e) => e.stopPropagation());
-    menuBox.addEventListener('click', (e) => {
-        if (e.target === menuBox) {
-            e.stopPropagation();
-            menuBox.remove();
-        }
-    });
-    modal.appendChild(menuBox);
-}
-function showGroupAssignMenu(modal, panel, preset, prompt, groupId) {
-    if (GroupManager.isReadOnly(preset.name))
-        return globalThis.toastr?.info?.(__xT("zk-n_kGwZyslA8hQc1qEITj9eV3tISyYro8ywFqL5vTHjL_s"));
-    const pName = preset.name;
-    const groups = GroupManager.get(pName);
-    const menuItems = [];
-    if (groupId) {
-        menuItems.push({ label: __xT("fcCy-BxDXyuCtrw9VVb"), icon: 'fa-right-from-bracket', action: () => {
-                GroupManager.unassign(pName, prompt.identifier);
-                renderEntries(panel, preset, modal);
-            } });
-    }
-    groups.forEach(g => {
-        if (g.id === groupId)
-            return;
-        if (!g.ids.includes(prompt.identifier)) {
-            menuItems.push({ label: `${__xT("yQHgGaTl")}${g.name}${__xT("ar3")}`, icon: 'fa-folder', action: () => {
-                    GroupManager.assign(pName, g.id, [prompt.identifier]);
-                    renderEntries(panel, preset, modal);
-                } });
-        }
-    });
-    menuItems.unshift({ label: __xT("b3ZwgMCalHJCoap0"), icon: 'fa-folder-plus', action: () => {
-            showPrompt(modal, __xT("BOJmor6NkCtB9jW2TTVpFJY9inj"), '', name => {
-                if (GroupManager.create(pName, name, preset.prompts, [prompt.identifier]))
-                    renderEntries(panel, preset, modal);
-            });
-        } });
-    const menuBox = h('div', { class: 'zero-confirm' });
-    const menuContent = h('div', { class: 'zero-confirm-box zero-menu-box' }, h('div', { class: 'zero-confirm-msg', text: `${__xT("yQmVGaTl")}${prompt.name || prompt.identifier}${__xT("ar3")}` }));
-    menuItems.forEach(item => {
-        menuContent.appendChild(h('button', {
-            class: 'zero-menu-item',
-            html: `<i class="fa-solid ${item.icon}"></i> ${item.label}`,
-            onclick: (e) => { e.stopPropagation(); menuBox.remove(); item.action(); }
-        }));
-    });
-    menuContent.appendChild(h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px' }, h('button', { class: 'zero-btn', text: __xT("kFmLF0"), onclick: (e) => { e.stopPropagation(); menuBox.remove(); } })));
-    menuBox.appendChild(menuContent);
-    menuBox.addEventListener('pointerdown', (e) => e.stopPropagation());
-    menuBox.addEventListener('click', (e) => {
-        if (e.target === menuBox) {
-            e.stopPropagation();
-            menuBox.remove();
-        }
-    });
-    modal.appendChild(menuBox);
 }
 function showLinkageManager(panel, preset, modal) {
     const pName = preset.name;
@@ -2691,7 +1554,6 @@ function showLinkageManager(panel, preset, modal) {
         onclick: (e) => {
             e.stopPropagation();
             menuBox.remove();
-            renderEntries(panel, preset, modal);
         }
     })));
     menuBox.appendChild(contentBox);
@@ -2700,311 +1562,12 @@ function showLinkageManager(panel, preset, modal) {
         if (e.target === menuBox) {
             e.stopPropagation();
             menuBox.remove();
-            renderEntries(panel, preset, modal);
-        }
-    });
-    modal.appendChild(menuBox);
-}
-function showHiddenManager(panel, preset, modal) {
-    const pName = preset.name;
-    const hidden = HiddenManager.get(pName);
-    const hiddenPrompts = preset.prompts.filter(p => hidden.has(p.identifier));
-    const visiblePrompts = preset.prompts.filter(p => !hidden.has(p.identifier));
-    const menuBox = h('div', { class: 'zero-confirm' });
-    const menuContent = h('div', { class: 'zero-confirm-box zero-hidden-box' });
-    let activeView = 'hidden';
-    let selectedIds = new Set();
-    function renderHiddenList() {
-        menuContent.innerHTML = '';
-        const tabBar = h('div', { class: 'zero-hidden-tabs' });
-        tabBar.appendChild(h('button', { class: 'zero-chip' + (activeView === 'hidden' ? ' active' : ''), text: `${__xT("tcpETdzPYPbCsz")}${hiddenPrompts.length})`, onclick: () => { activeView = 'hidden'; selectedIds.clear(); renderHiddenList(); } }));
-        tabBar.appendChild(h('button', { class: 'zero-chip' + (activeView === 'visible' ? ' active' : ''), text: `${__xT("ihexNtUp7mY1N4A8")}${visiblePrompts.length})`, onclick: () => { activeView = 'visible'; selectedIds.clear(); renderHiddenList(); } }));
-        menuContent.appendChild(tabBar);
-        const listDiv = h('div', { class: 'zero-hidden-list' });
-        const items = activeView === 'hidden' ? hiddenPrompts : visiblePrompts;
-        let batchBtn = null;
-        let selAllBtn = null;
-        function updateBatchBtn() {
-            if (batchBtn) {
-                batchBtn.disabled = selectedIds.size === 0;
-                const batchAction = activeView === 'hidden' ? __xT("BpOv90") : __xT("3CvBc0");
-                batchBtn.textContent = selectedIds.size > 0 ? `${__xT("5kEBf0")}${batchAction} (${selectedIds.size})` : `${__xT("5kEBf0")}${batchAction}`;
-            }
-            if (selAllBtn) {
-                const allChecked = selectedIds.size > 0 && selectedIds.size === items.length;
-                selAllBtn.innerHTML = allChecked ? '<i class="fa-regular fa-square-check"></i>' : '<i class="fa-solid fa-check-double"></i>';
-            }
-        }
-        if (items.length === 0) {
-            listDiv.appendChild(h('div', { class: 'zero-empty', style: 'padding:16px 0', text: activeView === 'hidden' ? __xT("iRxy8csFNpBj-F5NH8Fjw0") : __xT("v5YWHvB5Y2NrECu3hbh") }));
-        }
-        else {
-            items.forEach(p => {
-                const isHidden = activeView === 'hidden';
-                const row = h('div', { class: 'zero-hidden-row', style: 'cursor:pointer' });
-                const checkbox = h('input', { type: 'checkbox', style: 'margin-right:8px; pointer-events:none;' });
-                checkbox.checked = selectedIds.has(p.identifier);
-                row.appendChild(checkbox);
-                row.appendChild(h('span', { class: 'zero-hidden-name', style: 'flex:1', text: p.name || p.identifier }));
-                const singleBtn = h('button', {
-                    class: 'zero-btn',
-                    html: isHidden ? __xT("EsVepkGTZvpOHQbnCx0rLte7E6eY1Yqjq8Hwdpg5u577S7RUxXsWHDWMTOAM2bW_12j3a3oElle2XsiS4a1nNw5qhIZ") : __xT("F7_ZGc5xKvIwC1T3rgwY3pynEh_EwutGd8eFNIcfedO6-bsSiLXlm4hfm9bBA6NigQgLA16DcFAIdg4VOR6GEHU-m3GacPIh-Csbs3xv0UW"),
-                    onclick: (e) => {
-                        e.stopPropagation();
-                        if (isHidden) {
-                            HiddenManager.show(pName, p.identifier);
-                            const idx = hiddenPrompts.indexOf(p);
-                            if (idx > -1)
-                                hiddenPrompts.splice(idx, 1);
-                            if (!visiblePrompts.includes(p))
-                                visiblePrompts.push(p);
-                        }
-                        else {
-                            HiddenManager.hide(pName, p.identifier);
-                            const idx = visiblePrompts.indexOf(p);
-                            if (idx > -1)
-                                visiblePrompts.splice(idx, 1);
-                            if (!hiddenPrompts.includes(p))
-                                hiddenPrompts.push(p);
-                        }
-                        selectedIds.delete(p.identifier);
-                        renderHiddenList();
-                    }
-                });
-                row.appendChild(singleBtn);
-                row.onclick = () => {
-                    if (selectedIds.has(p.identifier)) {
-                        selectedIds.delete(p.identifier);
-                        checkbox.checked = false;
-                    }
-                    else {
-                        selectedIds.add(p.identifier);
-                        checkbox.checked = true;
-                    }
-                    updateBatchBtn();
-                };
-                listDiv.appendChild(row);
-            });
-        }
-        menuContent.appendChild(listDiv);
-        const btns = h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px; align-items:center;' });
-        if (items.length > 0) {
-            selAllBtn = h('button', { class: 'zero-btn', title: __xT("3r6eRGoxNWvESK"), onclick: () => {
-                    if (selectedIds.size === items.length)
-                        selectedIds.clear();
-                    else
-                        items.forEach(p => selectedIds.add(p.identifier));
-                    listDiv.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-                        cb.checked = selectedIds.size > 0;
-                    });
-                    updateBatchBtn();
-                } });
-            btns.appendChild(selAllBtn);
-        }
-        btns.appendChild(h('div', { style: 'flex:1' }));
-        btns.appendChild(h('button', { class: 'zero-btn', text: __xT("rRFqj0"), onclick: () => { menuBox.remove(); renderEntries(panel, preset, modal); } }));
-        if (items.length > 0) {
-            batchBtn = h('button', { class: 'zero-btn primary', onclick: () => {
-                    if (selectedIds.size === 0)
-                        return;
-                    selectedIds.forEach(id => {
-                        if (activeView === 'hidden') {
-                            HiddenManager.show(pName, id);
-                            const p = hiddenPrompts.find(x => x.identifier === id);
-                            if (p) {
-                                hiddenPrompts.splice(hiddenPrompts.indexOf(p), 1);
-                                visiblePrompts.push(p);
-                            }
-                        }
-                        else {
-                            HiddenManager.hide(pName, id);
-                            const p = visiblePrompts.find(x => x.identifier === id);
-                            if (p) {
-                                visiblePrompts.splice(visiblePrompts.indexOf(p), 1);
-                                hiddenPrompts.push(p);
-                            }
-                        }
-                    });
-                    selectedIds.clear();
-                    renderHiddenList();
-                } });
-            btns.appendChild(batchBtn);
-        }
-        updateBatchBtn();
-        menuContent.appendChild(btns);
-    }
-    renderHiddenList();
-    menuBox.appendChild(menuContent);
-    menuBox.addEventListener('pointerdown', (e) => e.stopPropagation());
-    menuBox.addEventListener('click', (e) => {
-        if (e.target === menuBox) {
-            e.stopPropagation();
-            menuBox.remove();
-        }
-    });
-    modal.appendChild(menuBox);
-}
-function showGroupManager(panel, preset, modal) {
-    if (GroupManager.isReadOnly(preset.name))
-        return globalThis.toastr?.info?.(__xT("3w-TMt9FlXSlR06TXKTFRclUHXiudngOknFhz_fSMW7p0T3yRC2rd1ZY6aHK42"));
-    const pName = preset.name;
-    const menuBox = h('div', { class: 'zero-confirm' });
-    const contentBox = h('div', { class: 'zero-confirm-box zero-group-mgr-box' });
-    contentBox.appendChild(h('div', { class: 'zero-confirm-msg', text: __xT("0TtVZmHsc9K") }));
-    const listContainer = h('div', { class: 'zero-group-mgr-list' });
-    let dragSrcId = null;
-    function renderList() {
-        listContainer.innerHTML = '';
-        const currentGroups = GroupManager.get(pName);
-        if (currentGroups.length === 0) {
-            listContainer.appendChild(h('div', { class: 'zero-empty', style: 'padding:20px 0', text: __xT("XbyPCkgl1DW") }));
-            return;
-        }
-        const allowLocalPolicies = !GroupManager.hasShared(pName) && !GroupManager.sharedEditor(pName);
-        currentGroups.forEach(g => {
-            const row = h('div', { class: 'zero-group-mgr-row', draggable: 'true', 'data-id': g.id });
-            const dragHandle = h('div', { class: 'zero-drag-handle', html: '<i class="fa-solid fa-grip-vertical"></i>' });
-            row.appendChild(dragHandle);
-            row.appendChild(h('div', { class: 'zero-group-mgr-name', text: g.name }));
-            const actions = h('div', { class: 'zero-group-mgr-actions' });
-            const isSingle = g.single || false;
-            const isJailbreak = g.type === 'jailbreak';
-            if (allowLocalPolicies)
-                actions.appendChild(h('button', {
-                    class: 'zero-icon-btn' + (isJailbreak ? ' zero-group-jailbreak-active' : ''),
-                    title: isJailbreak ? __xT("weWQ_jlNHceD68bIDNT0uIsU4anE3fdISZTVs2") : __xT("moQJ3BlNHceD68bIDNT0uIsU4anE3ckia1mVs2"),
-                    style: isJailbreak ? 'color: #e88c6e; opacity: 1;' : 'opacity: 0.4;',
-                    html: '<i class="fa-solid fa-shield-halved"></i>',
-                    onclick: (e) => {
-                        e.stopPropagation();
-                        GroupManager.setType(pName, g.id, isJailbreak ? 'normal' : 'jailbreak');
-                        renderList();
-                    }
-                }));
-            if (allowLocalPolicies)
-                actions.appendChild(h('button', {
-                    class: 'zero-icon-btn' + (isSingle ? ' zero-group-single-active' : ''),
-                    title: isSingle ? __xT("OO_x3BlNHceD68bIDNT0uIsU4anE3fdISZTVs2") : __xT("moQJ3BlNHceD68bIDNT0uIsU4anE3qQWgrTVs2"),
-                    style: isSingle ? 'color: var(--SmartThemeQuoteColor, #7b8cde); opacity: 1;' : 'opacity: 0.55;',
-                    html: isSingle ? '<i class="fa-solid fa-circle-dot"></i>' : '<i class="fa-regular fa-circle-dot"></i>',
-                    onclick: (e) => {
-                        e.stopPropagation();
-                        GroupManager.setSingle(pName, g.id, !isSingle);
-                        renderList();
-                    }
-                }));
-            actions.appendChild(h('button', { class: 'zero-icon-btn', title: __xT("LLZroly-"), html: '<i class="fa-solid fa-pen"></i>', onclick: (e) => { e.stopPropagation(); showPrompt(menuBox, __xT("H0ullQJcyWLFg2"), g.name, n => { GroupManager.rename(pName, g.id, n); renderList(); }); } }));
-            actions.appendChild(h('button', { class: 'zero-icon-btn', title: __xT("V604Rpgl1DW"), html: '<i class="fa-solid fa-trash"></i>', onclick: (e) => { e.stopPropagation(); showConfirm(menuBox, `${__xT("urq8TgTq7CZstz")}${g.name}${__xT("oHoarFu_kOzbm_6x0OZco4ToU_hGobxT")}`, () => { GroupManager.remove(pName, g.id); renderList(); }); } }));
-            row.appendChild(actions);
-            row.addEventListener('dragstart', (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', g.id); dragSrcId = g.id; row.classList.add('dragging'); });
-            row.addEventListener('dragend', () => { row.classList.remove('dragging'); dragSrcId = null; listContainer.querySelectorAll('.zero-group-mgr-row').forEach(r => { r.classList.remove('drag-over-top', 'drag-over-bottom'); }); });
-            row.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (!dragSrcId || dragSrcId === g.id)
-                    return;
-                const rect = row.getBoundingClientRect();
-                const midY = rect.top + rect.height / 2;
-                row.classList.toggle('drag-over-top', e.clientY < midY);
-                row.classList.toggle('drag-over-bottom', e.clientY >= midY);
-            });
-            row.addEventListener('dragleave', () => { row.classList.remove('drag-over-top', 'drag-over-bottom'); });
-            row.addEventListener('drop', (e) => {
-                e.preventDefault();
-                row.classList.remove('drag-over-top', 'drag-over-bottom');
-                const draggedId = e.dataTransfer.getData('text/plain');
-                if (draggedId && draggedId !== g.id) {
-                    const currentIds = GroupManager.get(pName).map(x => x.id);
-                    const oldIndex = currentIds.indexOf(draggedId);
-                    const newIndex = currentIds.indexOf(g.id);
-                    if (oldIndex > -1 && newIndex > -1) {
-                        currentIds.splice(oldIndex, 1);
-                        const rect2 = row.getBoundingClientRect();
-                        const midY2 = rect2.top + rect2.height / 2;
-                        let insertIndex = newIndex;
-                        if (oldIndex < newIndex && e.clientY < midY2)
-                            insertIndex -= 1;
-                        else if (oldIndex > newIndex && e.clientY >= midY2)
-                            insertIndex += 1;
-                        currentIds.splice(insertIndex, 0, draggedId);
-                        GroupManager.reorder(pName, currentIds);
-                        renderList();
-                    }
-                }
-            });
-            let initialY = 0;
-            dragHandle.addEventListener('touchstart', (e) => {
-                e.preventDefault();
-                initialY = e.touches[0].clientY;
-                dragSrcId = g.id;
-                row.classList.add('dragging');
-            }, { passive: false });
-            dragHandle.addEventListener('touchmove', (e) => {
-                if (!dragSrcId)
-                    return;
-                e.preventDefault();
-                const touchY = e.touches[0].clientY;
-                row.style.transform = `translateY(${touchY - initialY}px)`;
-                row.style.zIndex = '100';
-                listContainer.querySelectorAll('.zero-group-mgr-row').forEach(r => r.classList.remove('drag-over-top', 'drag-over-bottom'));
-                const siblings = Array.from(listContainer.querySelectorAll('.zero-group-mgr-row')).filter(r => r !== row);
-                for (let r of siblings) {
-                    const rect = r.getBoundingClientRect();
-                    if (touchY >= rect.top && touchY <= rect.bottom) {
-                        const midY = rect.top + rect.height / 2;
-                        r.classList.toggle('drag-over-top', touchY < midY);
-                        r.classList.toggle('drag-over-bottom', touchY >= midY);
-                        break;
-                    }
-                }
-            }, { passive: false });
-            dragHandle.addEventListener('touchend', (e) => {
-                if (!dragSrcId)
-                    return;
-                row.classList.remove('dragging');
-                row.style.transform = '';
-                row.style.zIndex = '';
-                dragSrcId = null;
-                const target = listContainer.querySelector('.drag-over-top, .drag-over-bottom');
-                listContainer.querySelectorAll('.zero-group-mgr-row').forEach(r => r.classList.remove('drag-over-top', 'drag-over-bottom'));
-                if (target) {
-                    const targetId = target.dataset.id;
-                    if (targetId && targetId !== g.id) {
-                        const currentIds = GroupManager.get(pName).map(x => x.id);
-                        const oldIndex = currentIds.indexOf(g.id);
-                        if (oldIndex > -1) {
-                            currentIds.splice(oldIndex, 1);
-                            const adjustedNewIndex = currentIds.indexOf(targetId);
-                            let insertIndex = adjustedNewIndex;
-                            if (target.classList.contains('drag-over-bottom')) {
-                                insertIndex += 1;
-                            }
-                            currentIds.splice(insertIndex, 0, g.id);
-                            GroupManager.reorder(pName, currentIds);
-                            renderList();
-                        }
-                    }
-                }
-            });
-            listContainer.appendChild(row);
-        });
-    }
-    renderList();
-    contentBox.appendChild(listContainer);
-    contentBox.appendChild(h('button', { class: 'zero-btn', style: 'width:100%; justify-content:center; margin: 12px 0;', html: __xT("0JhTwGbLYBjngGvbCPR0pdcohK0qbvjLyIaI4CIu4kMrDrD11PH6kPTGWyecx4jKF3qdvGsv3o0NwLmXwucxzP7bVm-HKlMEUTK"), onclick: () => showPrompt(menuBox, __xT("0TtVZpIXODb"), '', name => { GroupManager.create(pName, name); renderList(); }) }));
-    contentBox.appendChild(h('div', { class: 'zero-confirm-btns' }, h('button', { class: 'zero-btn primary', style: 'width:100%;', text: __xT("iNPapz"), onclick: (e) => { e.stopPropagation(); menuBox.remove(); renderEntries(panel, preset, modal); } })));
-    menuBox.appendChild(contentBox);
-    menuBox.addEventListener('pointerdown', (e) => e.stopPropagation());
-    menuBox.addEventListener('click', (e) => {
-        if (e.target === menuBox) {
-            e.stopPropagation();
-            menuBox.remove();
-            renderEntries(panel, preset, modal);
         }
     });
     modal.appendChild(menuBox);
 }
 function renderSnapshots(panel, preset, modal, viewMode = 'local') {
+    renderedSnapshotRevision = SnapshotManager.revision;
     _currentPreset = preset;
     _currentModal = modal;
     panel.innerHTML = '';
@@ -3016,14 +1579,13 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
     };
     const headerRow = h('div', { class: 'zero-snapshot-toolbar' }, h('div', { class: 'zero-snapshot-toolbar-main' }, h('div', { class: 'zero-snapshot-toolbar-scopes', role: 'group', 'aria-label': __xT("JaACMkFu04x") }, h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-pressed': String(viewMode === 'local'), text: __xT("SaA0lHvPyhr"), onclick: () => changeScope('local') }), h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-pressed': String(viewMode === 'other'), text: __xT("rTsYKHvPyhr"), onclick: () => changeScope('other') })), h('button', { type: 'button', class: 'zero-snapshot-toolbar-control zero-snapshot-toolbar-new', title: __xT("PA5639_C3YA"), html: __xT("q1G3YMpIRe9bSTNRXWRxy2vAKOYynBDhyfEpmHyaOZZM2SF6-2ZIt_K5sFYlRvOqHWRhWRfQe3NRh4WI4Xpt3625rh-I4xKTaA2ksjoOJ9TwlBnZ41BSKie_faqqMpVZJKTHrCZFg-363dWPEgLwm6A24uc-GV9CPoVKBgorEOqUTM1H1ks9j_Oqx0Bu6CX1ihpcTE4PwNAJSmmwYfursmac7UVeD6HFSieZ9BipcvFgGDTcnQi1d1TRvh0Of1Kd1kMjPWeaZ6ZXWyjVnRyuOTvLBBxpcDUx"), onclick: () => {
             showPrompt(modal, __xT("JaACMkIXODb"), __xT("RGbFJklT") + formatDate(Date.now()), async (name) => {
-                await flushToggles();
                 await SnapshotManager.create(name, preset);
                 if (viewMode !== 'local')
                     changeScope('local');
                 else
                     renderSnapshots(panel, preset, modal, viewMode);
             });
-        } })), h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': __xT("JaACMfIgCx1") }, viewMode === 'local' ? h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("JaACMkgl1DW"), 'aria-label': __xT("JaACMkgl1DW"), html: __xT("pjYLt4Vh90sR2vVinGduth9rxBLLmVcv2narPfBkbbzVk4G0mArDBC3oUAzsI7zcA-a7uk-K-jO5HTv6sAQEu3ATTi_IePyAT9mtAsyObkzrkNMZPrvN61VRuk0QUcPUlMuyQb1gqCss4-p__GwkPGsCQkWp5xsLF3Wx8pttst30petu2qIDm0"), onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null, h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("QCuuPqfU3fA"), 'aria-label': __xT("QCuuPqfU3fA"), html: __xT("vuuKES4JcLmy00zgqtd_B9jay-Nwru_Dz6hY4pTK_-vd-Z3QaD9whVlosUKHQPtrN5YbhjUcuDxYrTwqFseX9UmMOAGVdOQdSzEtwIMRcpvflCMPMImUVdLI4Vg09TDPGyalg_Zu42FoXyxEJQI_GaVnx2H6n2uON4dcP-slLxZ6vY0BZfjR2IcbsBNL7TE73hDTrYGt"), onclick: () => showSnapshotMigrationModal(preset, null, modal) })));
+        } })), h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': __xT("JaACMfIgCx1") }, viewMode === 'local' ? h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("JaACMkgl1DW"), 'aria-label': __xT("JaACMkgl1DW"), html: __xT("pjYLt4Vh90sR2vVinGduth9rxBLLmVcv2narPfBkbbzVk4G0mArDBC3oUAzsI7zcA-a7uk-K-jO5HTv6sAQEu3ATTi_IePyAT9mtAsyObkzrkNMZPrvN61VRuk0QUcPUlMuyQb1gqCss4-p__GwkPGsCQkWp5xsLF3Wx8pttst30petu2qIDm0"), onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null, h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("bq9_lO83N91"), text: __xT("SD-nVz"), onclick: () => showLinkageManager(panel, preset, modal) }), h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("QCuuPqfU3fA"), 'aria-label': __xT("QCuuPqfU3fA"), html: __xT("vuuKES4JcLmy00zgqtd_B9jay-Nwru_Dz6hY4pTK_-vd-Z3QaD9whVlosUKHQPtrN5YbhjUcuDxYrTwqFseX9UmMOAGVdOQdSzEtwIMRcpvflCMPMImUVdLI4Vg09TDPGyalg_Zu42FoXyxEJQI_GaVnx2H6n2uON4dcP-slLxZ6vY0BZfjR2IcbsBNL7TE73hDTrYGt"), onclick: () => showSnapshotMigrationModal(preset, null, modal) })));
     panel.appendChild(headerRow);
     const query = searchQuery ? searchQuery.trim().toLowerCase() : '';
     let snaps = viewMode === 'local' ? SnapshotManager.list(preset.name) : SnapshotManager.list().filter(s => s.presetName !== preset.name);
@@ -3054,15 +1616,32 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
     }
     if (viewMode === 'local') {
         const sGroups = SnapshotGroupManager.get(preset.name);
-        const assignedSids = new Set();
-        sGroups.forEach(g => g.sids.forEach(id => assignedSids.add(id)));
-        const ungroupedSnaps = snaps.filter(s => !assignedSids.has(s.id));
-        sGroups.forEach(g => {
-            const groupSnaps = snaps.filter(s => g.sids.includes(s.id));
+        const assigned = new Map(), ungroupedSnaps = [];
+        const grouped = sGroups.map(g => {
+            const rows = [];
+            for (const id of new Set(g.sids)) {
+                if (!assigned.has(id))
+                    assigned.set(id, []);
+                assigned.get(id).push(rows);
+            }
+            return rows;
+        });
+        for (const snap of snaps) {
+            const buckets = assigned.get(snap.id);
+            if (buckets)
+                for (const bucket of buckets)
+                    bucket.push(snap);
+            else
+                ungroupedSnaps.push(snap);
+        }
+        sGroups.forEach((g, index) => {
+            const groupSnaps = grouped[index];
             if (query && groupSnaps.length === 0)
                 return;
             const collapsed = g.col;
             const groupEl = h('div', { class: 'zero-group zero-snapshot-group', 'data-sgid': g.id }, h('div', { class: 'zero-group-header zero-snap-group-header', onclick: () => toggleSnapshotGroup(groupEl, preset.name, g.id) }, h('i', { class: 'fa-solid fa-chevron-down chevron' + (collapsed ? ' collapsed' : '') }), h('span', { class: 'zero-group-title', text: g.name }), h('span', { class: 'zero-group-count', text: `${groupSnaps.length}${__xT("VoVlK9_C3YA")}` })), h('div', { class: 'zero-group-body' + (collapsed ? ' collapsed' : '') }, h('div', { class: 'zero-group-inner zero-snap-group-inner', style: 'padding: 8px 10px 4px;' })));
+            if (collapsed)
+                groupEl.pendingSnaps = groupSnaps;
             panel.appendChild(groupEl);
             if (!collapsed) {
                 const inner = groupEl.querySelector('.zero-snap-group-inner');
@@ -3076,6 +1655,8 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
             if (hasGroups) {
                 const collapsed = UiStateManager.get().ungroupedCol || false;
                 const groupEl = h('div', { class: 'zero-group zero-snapshot-group', 'data-sgid': '__ungrouped' }, h('div', { class: 'zero-group-header zero-snap-group-header', onclick: () => toggleSnapshotGroup(groupEl, preset.name, '__ungrouped') }, h('i', { class: 'fa-solid fa-chevron-down chevron' + (collapsed ? ' collapsed' : '') }), h('span', { class: 'zero-group-title', text: __xT("NKklG9u4") }), h('span', { class: 'zero-group-count', text: `${ungroupedSnaps.length}${__xT("VoVlK9_C3YA")}` })), h('div', { class: 'zero-group-body' + (collapsed ? ' collapsed' : '') }, h('div', { class: 'zero-group-inner zero-snap-group-inner', style: 'padding: 8px 10px 4px;' })));
+                if (collapsed)
+                    groupEl.pendingSnaps = ungroupedSnaps;
                 panel.appendChild(groupEl);
                 if (!collapsed) {
                     const inner = groupEl.querySelector('.zero-snap-group-inner');
@@ -3167,6 +1748,7 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
         container.classList.toggle('selecting', on);
         header.classList.toggle('selecting', on);
         cards.forEach((card, i) => {
+            card.firstElementChild.tabIndex = on ? -1 : 0;
             if (on) {
                 card.dataset.pickIndex = i;
                 card.setAttribute('role', 'checkbox');
@@ -3219,11 +1801,12 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
 }
 function buildSnapCard(snap, preset, panel, modal, viewMode) {
     const card = h('div', { class: 'zero-snap' });
-    const snapHeader = h('div', { class: 'zero-snap-header' }, h('span', { class: 'zero-snap-name', text: snap.name }), h('span', { class: 'zero-snap-meta', text: `${snap.presetName}${__xT("3FDRl_lT")}${formatDate(snap.ts)}` }));
+    const snapHeader = h('div', { class: 'zero-snap-header', role: 'button', tabindex: 0, 'aria-expanded': 'false' }, h('span', { class: 'zero-snap-name', text: snap.name }), h('span', { class: 'zero-snap-meta', text: `${snap.presetName}${__xT("3FDRl_lT")}${formatDate(snap.ts)}` }));
     const body = h('div', { class: 'zero-snap-body' });
     let expanded = false;
     snapHeader.addEventListener('click', () => {
         expanded = !expanded;
+        snapHeader.setAttribute('aria-expanded', String(expanded));
         body.classList.toggle('expanded', expanded);
         if (expanded) {
             body.innerHTML = '';
@@ -3244,7 +1827,6 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                         requestAnimationFrame(() => {
                             setTimeout(async () => {
                                 try {
-                                    await flushToggles();
                                     if (!await PresetManager.switchPreset(snap.presetName))
                                         throw new Error('Preset switch not confirmed');
                                     const nextPreset = await PresetManager.load();
@@ -3278,7 +1860,6 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                     try {
                         triggerIconAnimation(applyIcon, 'zero-anim-apply');
                         const startTime = Date.now();
-                        await flushToggles();
                         await SnapshotManager.apply(snap, preset);
                         if (UiStateManager.get().toastOnSnapshotSwitch === true) {
                             toastr.success(`${__xT("3bCIeuETid89qJ3s")}${snap.name}${__xT("ar3")}`);
@@ -3288,7 +1869,7 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                         const delay = Math.max(0, 600 - elapsed);
                         if (delay > 0)
                             await new Promise(r => setTimeout(r, delay));
-                        if (panel.isConnected && p?.name === preset.name)
+                        if (_isOpen && card.isConnected && p?.name === preset.name && !modal.querySelector('.zero-confirm'))
                             renderSnapshots(panel, p, modal, viewMode);
                     }
                     catch (e) {
@@ -3380,20 +1961,8 @@ function toggleSnapshotGroup(groupEl, presetName, sgid) {
             const panel = groupEl.closest('.zero-panel');
             const modal = groupEl.closest('.zero-modal');
             const preset = _currentPreset;
-            const snaps = SnapshotManager.list(presetName);
-            let groupSnaps = [];
-            if (sgid === '__ungrouped') {
-                const sGroups = SnapshotGroupManager.get(presetName);
-                const assignedSids = new Set();
-                sGroups.forEach(g => g.sids.forEach(id => assignedSids.add(id)));
-                groupSnaps = snaps.filter(s => !assignedSids.has(s.id));
-            }
-            else {
-                const g = SnapshotGroupManager.get(presetName).find(x => x.id === sgid);
-                if (g) {
-                    groupSnaps = snaps.filter(s => g.sids.includes(s.id));
-                }
-            }
+            const groupSnaps = groupEl.pendingSnaps || [];
+            delete groupEl.pendingSnaps;
             groupSnaps.forEach(snap => {
                 inner.appendChild(buildSnapCard(snap, preset, panel, modal, 'local'));
             });
@@ -3592,276 +2161,6 @@ function renderSnapshotDiff(container, snap, preset) {
             for (const [key, value] of rows)
                 section.appendChild(h('div', { class: 'zero-diff-row' }, h('span', { text: labels[key] || key }), h('span', { text: String(value), style: 'white-space:pre-wrap; overflow-wrap:anywhere; min-width:0;' })));
             container.appendChild(section);
-        }
-    }
-}
-function renderEditor(panel, preset, modal) {
-    const uiState = UiStateManager.get();
-    let filter = uiState.editorFilter || 'all';
-    let groupFilter = uiState.editorGroupFilter || 'all';
-    const pName = preset.name;
-    const groups = GroupManager.get(pName);
-    if (groupFilter !== 'all' && !groups.find(g => g.id === groupFilter)) {
-        groupFilter = 'all';
-    }
-    function render() {
-        panel.innerHTML = '';
-        const filters = h('div', { class: 'zero-filters' });
-        ['all', 'enabled', 'disabled'].forEach(f => {
-            const labels = { all: __xT("vNFnf2"), enabled: __xT("2idso_F7"), disabled: __xT("NKkso_F7") };
-            filters.appendChild(h('button', {
-                class: 'zero-chip' + (filter === f ? ' active' : ''),
-                text: labels[f],
-                onclick: () => { filter = f; if (f === 'all')
-                    groupFilter = 'all'; UiStateManager.save({ editorFilter: filter, editorGroupFilter: groupFilter }); render(); }
-            }));
-        });
-        if (groups.length > 0) {
-            filters.appendChild(h('span', { text: '|', style: 'color:var(--SmartThemeEmColor);margin:0 2px' }));
-            groups.forEach(g => {
-                filters.appendChild(h('button', {
-                    class: 'zero-chip' + (groupFilter === g.id ? ' active' : ''),
-                    text: g.name,
-                    onclick: () => { groupFilter = groupFilter === g.id ? 'all' : g.id; UiStateManager.save({ editorFilter: filter, editorGroupFilter: groupFilter }); render(); }
-                }));
-            });
-        }
-        panel.appendChild(filters);
-        const query = searchQuery ? searchQuery.trim().toLowerCase() : '';
-        let entries = preset.prompts;
-        if (filter === 'enabled')
-            entries = entries.filter(p => p.enabled);
-        else if (filter === 'disabled')
-            entries = entries.filter(p => !p.enabled);
-        if (groupFilter !== 'all') {
-            const g = groups.find(x => x.id === groupFilter);
-            if (g)
-                entries = entries.filter(p => g.ids.includes(p.identifier));
-        }
-        if (query) {
-            entries = entries.filter(p => matchPrompt(p, searchQuery, searchScopeName, searchScopeContent));
-        }
-        if (entries.length === 0) {
-            panel.appendChild(h('div', { class: 'zero-empty', text: __xT("7siWHLjCGUJC0SQS19W") }));
-            return;
-        }
-        const listEl = document.createElement('div');
-        listEl.className = 'zero-editor-list';
-        listEl.innerHTML = entries.map(p => {
-            const sc = p.enabled ? 'on' : 'off';
-            const st = p.enabled ? 'ON' : 'OFF';
-            const nc = p.enabled ? '' : ' disabled';
-            return `<div class="zero-edit-row" data-id="${esc(p.identifier)}"><span class="zero-diff-status ${sc}">${st}</span><span class="zero-editor-name${nc}">${esc(p.name || p.identifier)}${__xT("vnIpdhuhVba0czsbUmXlSTxaXHD8HWcH_1i0f8arJXeT8MhXPjl3A53MhJ6fQ_8XPGqLDjy325Od4VHVktvC9OKIz152LB9Ga2sTfd3OpTEP_8Ub99lV6ZetK0_9qfI1qKBcbpKWPkWgk5FOyjjwNoST6Ro_ku7K2f1Y9dt2tefJsKpGebaifzCp7fJk0s4UKIH8Uvh8N0YnrH_uSmnkx99SSV3fsYt1wkGlvD5Z1gK5CmDanuilVuJytIl94cl65Vay0AjSBVebQ2-aGsqzId4OyAHi5sP_xhdr5tsT4m4NBXxXuf_AuzkQ")}`;
-        }).join('');
-        panel.appendChild(listEl);
-        listEl.addEventListener('click', (e) => {
-            const btn = e.target.closest('.zero-edit-pencil');
-            if (btn) {
-                const row = btn.closest('.zero-edit-row');
-                if (row)
-                    openNativeEditor(row.dataset.id);
-            }
-        });
-    }
-    render();
-}
-async function openNativeEditor(identifier) {
-    try {
-        const openai = await getOpenai();
-        const promptManager = openai?.promptManager;
-        if (!promptManager) {
-            toastr.error(__xT("bN2RA_XripXV0MRMQz38g0"));
-            return;
-        }
-        const ctx = SillyTavern.getContext();
-        const prompt = (_promptMap && _promptMap.get(identifier)) ||
-            (typeof promptManager.getPromptById === 'function' && promptManager.getPromptById(identifier)) ||
-            (ctx.chatCompletionSettings?.prompts?.find(p => p.identifier === identifier)) ||
-            (Array.isArray(promptManager.prompts) && promptManager.prompts.find(p => p.identifier === identifier));
-        if (!prompt) {
-            toastr.error(__xT("aTb3T6CzKzUHnSPW"));
-            return;
-        }
-        promptManager.clearEditForm();
-        promptManager.clearInspectForm();
-        promptManager.loadPromptIntoEditForm(prompt);
-        _nativeEditorOpen = true;
-        disableClickOutside();
-        const contentEl = modal?.querySelector('.zero-content');
-        const savedScroll = contentEl ? contentEl.scrollTop : 0;
-        try {
-            const activeTab = UiStateManager.get().activeTab || 'editor';
-            UiStateManager.saveScrollPos(activeTab, savedScroll);
-        }
-        catch (_) { }
-        if (overlay) {
-            overlay.style.display = 'none';
-            overlay.style.opacity = '0';
-            overlay.style.pointerEvents = 'none';
-        }
-        promptManager.showPopup();
-        const prefix = promptManager.configuration?.prefix || '';
-        const popupId = prefix + 'prompt_manager_popup';
-        const popup = document.getElementById(popupId) || document.getElementById('openai_prompt_manager_popup');
-        let isRestored = false;
-        let observer = null;
-        const restoreZeroModal = () => {
-            if (isRestored)
-                return;
-            isRestored = true;
-            _nativeEditorOpen = false;
-            _isOpen = true;
-            if (overlay && modal) {
-                const state = UiStateManager.get();
-                applySnapshotModalGeometry(modal, overlay, state);
-                overlay.style.display = 'flex';
-                overlay.classList.add('open');
-                modal.classList.add('open');
-                overlay.style.visibility = 'visible';
-                modal.style.visibility = 'visible';
-                modal.style.transform = 'translate3d(0, 0, 0) scale(1)';
-                modal.style.opacity = '1';
-                overlay.style.opacity = '1';
-                overlay.style.background = 'transparent';
-                overlay.style.backgroundColor = 'transparent';
-                overlay.style.pointerEvents = 'none';
-                modal.style.pointerEvents = 'auto';
-                const cEl = modal.querySelector('.zero-content');
-                if (cEl) {
-                    cEl.scrollTop = savedScroll;
-                    requestAnimationFrame(() => {
-                        if (cEl)
-                            cEl.scrollTop = savedScroll;
-                    });
-                }
-            }
-            setTimeout(() => {
-                if (_isOpen && !_nativeEditorOpen) {
-                    enableClickOutside();
-                }
-            }, 300);
-        };
-        const syncData = () => {
-            try {
-                const ctx = SillyTavern.getContext();
-                const pm = ctx.getPresetManager?.('openai');
-                const updatedPrompt = (typeof promptManager.getPromptById === 'function' && promptManager.getPromptById(identifier)) ||
-                    (Array.isArray(promptManager.prompts) && promptManager.prompts.find(x => x.identifier === identifier));
-                if (pm && updatedPrompt) {
-                    const presetName = pm.getSelectedPresetName();
-                    const presetObj = pm.getCompletionPresetByName(presetName);
-                    if (presetObj && Array.isArray(presetObj.prompts)) {
-                        const targetP = presetObj.prompts.find(x => x.identifier === identifier) ||
-                            presetObj.prompts.find(x => x.name === updatedPrompt.name || x.identifier === updatedPrompt.name);
-                        if (targetP) {
-                            targetP.content = updatedPrompt.content;
-                            targetP.name = updatedPrompt.name;
-                            targetP.role = updatedPrompt.role;
-                        }
-                    }
-                }
-                if (typeof ctx.saveSettingsDebounced === 'function') {
-                    ctx.saveSettingsDebounced();
-                }
-                PresetManager.invalidate();
-                PresetManager.load().then(freshPreset => {
-                    if (freshPreset) {
-                        _currentPreset = freshPreset;
-                        _promptMap = new Map(freshPreset.prompts.map(p => [p.identifier, p]));
-                        const updatedP = _promptMap.get(identifier);
-                        if (updatedP && overlay) {
-                            const editRow = overlay.querySelector(`.zero-edit-row[data-id="${esc(identifier)}"]`);
-                            if (editRow) {
-                                const nameEl = editRow.querySelector('.zero-editor-name');
-                                if (nameEl)
-                                    nameEl.textContent = updatedP.name || updatedP.identifier;
-                                const statusEl = editRow.querySelector('.zero-diff-status');
-                                if (statusEl) {
-                                    statusEl.className = 'zero-diff-status ' + (updatedP.enabled ? 'on' : 'off');
-                                    statusEl.textContent = updatedP.enabled ? 'ON' : 'OFF';
-                                }
-                                if (nameEl) {
-                                    nameEl.className = 'zero-editor-name' + (updatedP.enabled ? '' : ' disabled');
-                                }
-                            }
-                            const entryEl = overlay.querySelector(`.zero-entry[data-id="${esc(identifier)}"]`);
-                            if (entryEl) {
-                                const nameEl = entryEl.querySelector('.zero-entry-name');
-                                if (nameEl)
-                                    nameEl.textContent = updatedP.name || updatedP.identifier;
-                            }
-                        }
-                        if (_currentPanels)
-                            markPanelsDirty(_currentPanels, UiStateManager.get().activeTab || 'editor');
-                        const cEl = modal?.querySelector('.zero-content');
-                        if (cEl) {
-                            cEl.scrollTop = savedScroll;
-                            requestAnimationFrame(() => {
-                                if (cEl)
-                                    cEl.scrollTop = savedScroll;
-                            });
-                        }
-                    }
-                }).catch(e => console.error('[Zero] load after native edit:', e));
-            }
-            catch (err) {
-                console.error('[Zero] memory sync after native edit:', err);
-            }
-        };
-        if (popup) {
-            let wasOpen = popup.classList.contains('openDrawer');
-            observer = new MutationObserver(() => {
-                const isOpen = popup.classList.contains('openDrawer') && popup.style.display !== 'none';
-                if (isOpen) {
-                    wasOpen = true;
-                }
-                else if (wasOpen && !isOpen) {
-                    if (observer)
-                        observer.disconnect();
-                    restoreZeroModal();
-                    syncData();
-                }
-            });
-            observer.observe(popup, { attributes: true, attributeFilter: ['class', 'style'] });
-            const closeBtns = [
-                document.getElementById(prefix + 'prompt_manager_popup_close_button'),
-                document.getElementById(prefix + 'prompt_manager_popup_entry_form_close'),
-                document.getElementById(prefix + 'prompt_manager_popup_entry_form_save'),
-                document.getElementById('openai_prompt_manager_popup_close_button'),
-                document.getElementById('openai_prompt_manager_popup_entry_form_close'),
-                document.getElementById('openai_prompt_manager_popup_entry_form_save')
-            ].filter(Boolean);
-            const onBtnClick = () => {
-                setTimeout(() => {
-                    if (observer)
-                        observer.disconnect();
-                    restoreZeroModal();
-                    syncData();
-                }, 50);
-            };
-            closeBtns.forEach(btn => btn.addEventListener('click', onBtnClick, { once: true }));
-        }
-        else {
-            console.warn('[Zero] Could not find native popup:', popupId);
-            restoreZeroModal();
-        }
-    }
-    catch (e) {
-        console.error('[Zero] openNativeEditor failed:', e);
-        toastr.error(__xT("o5hbm42YKoOjtEoIP4W"));
-        _nativeEditorOpen = false;
-        if (overlay && modal) {
-            overlay.style.display = 'flex';
-            overlay.classList.add('open');
-            modal.classList.add('open');
-            overlay.style.visibility = 'visible';
-            modal.style.visibility = 'visible';
-            modal.style.transform = 'translate3d(0, 0, 0) scale(1)';
-            modal.style.opacity = '1';
-            overlay.style.opacity = '1';
-            overlay.style.pointerEvents = 'none';
-            modal.style.pointerEvents = 'auto';
-            enableClickOutside();
         }
     }
 }
@@ -4836,8 +3135,6 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                     const p = await PresetManager.load();
                     const panel = overlay.querySelector('.zero-panel.active');
                     if (panel) {
-                        if (applyToggles)
-                            markPanelsDirty(_currentPanels, 'snapshots');
                         renderSnapshots(panel, p || preset, modal, 'local');
                     }
                 }
@@ -4953,28 +3250,35 @@ export function openOpLogModal(presetName) {
     });
 }
 window.addEventListener('zero-snapshot-applied', ({ detail }) => {
-    if (!_currentPanels || _currentPreset?.name !== detail.presetName)
-        return;
-    markPanelsDirty(_currentPanels, 'snapshots');
-    const fresh = PresetManager.cached();
-    if (fresh?.name !== detail.presetName)
-        return;
-    _currentPreset = fresh;
-    for (const key of ['entries', 'editor']) {
-        const panel = _currentPanels[key];
-        if (_isOpen && panel?.classList.contains('active'))
-            renderTab(key, panel, fresh, _currentModal);
-    }
+    if (_currentPreset?.name === detail?.presetName)
+        _isSnapshotDirty = true;
 });
-$(window).off('zero-history-changed.snapshot zero-content-updated.snapshot').on('zero-history-changed.snapshot zero-content-updated.snapshot', async () => {
-    if (_currentModal && document.body.contains(_currentModal)) {
+$(window).off('zero-history-changed.snapshot zero-content-updated.snapshot').on('zero-history-changed.snapshot zero-content-updated.snapshot', () => {
+    _isSnapshotDirty = true;
+    revision++;
+    if (!_isOpen || !_currentModal?.isConnected || refreshFrame)
+        return;
+    refreshFrame = requestAnimationFrame(async () => {
+        refreshFrame = 0;
+        const request = revision;
+        if (!_isOpen)
+            return;
         PresetManager.invalidate();
-        const freshPreset = await PresetManager.load();
-        const listInfo = await PresetManager.listNames();
-        if (freshPreset) {
-            _currentPreset = freshPreset;
-            _currentModal.innerHTML = '';
-            buildModal(_currentModal, freshPreset, listInfo);
+        const fresh = await PresetManager.load();
+        if (request !== revision || !_isOpen || !fresh || !modal?.isConnected || modal.querySelector('.zero-confirm,.zero-other-snaps.selecting'))
+            return;
+        const content = modal.querySelector('.zero-content'), panel = content?.querySelector('.zero-panel.active');
+        if (!panel || fresh.name !== _lastRenderedPresetName) {
+            modal.replaceChildren();
+            buildModal(modal, fresh, PresetManager.listNamesSync());
+            _lastRenderedPresetName = fresh.name;
         }
-    }
+        else {
+            const top = content.scrollTop;
+            renderSnapshots(panel, fresh, modal, UiStateManager.get().snapshotViewMode === 'other' ? 'other' : 'local');
+            content.scrollTop = top;
+        }
+        _isSnapshotDirty = false;
+        _modalBuilt = true;
+    });
 });
