@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
+import { T as __xT } from "../textTable.js?v=1.1.20";
 const id = k => document.getElementById(k);
 const slot = k => `<span data-slot="${k}"></span>`;
 const action = (k, label, title = label) => `<button type="button" title="${title}" data-w="${k}">${label}</button>`;

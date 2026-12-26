@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
+import { T as __xT } from "../textTable.js?v=1.1.20";
 export const ALL_PRESETS = '@all';
 export const LOOSE_PRESETS = '@loose';
 export const FOLDERS_CHANGED = 'zero-preset-folders-changed';

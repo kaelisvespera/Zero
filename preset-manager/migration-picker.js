@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
-import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.19";
+import { T as __xT } from "../textTable.js?v=1.1.20";
+import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.20";
 export function createPickers(modal, inline = false, options = {}) {
     if (!inline && !options.card && touchLayout()) {
         return { attach(field) { touchChoices([field]); }, sync() { }, dismiss() { return false; } };
@@ -236,10 +236,10 @@ export function createPickers(modal, inline = false, options = {}) {
 }
 let choiceNumber = 0;
 const localMenus = new WeakMap();
-export function popupChoices(card, fields = card?.querySelectorAll('select')) {
+export function popupChoices(card, fields = card?.querySelectorAll('select'), touch = touchLayout()) {
     if (!card || !fields?.length)
         return;
-    if (touchLayout())
+    if (touch)
         return touchChoices(fields);
     let actions = localMenus.get(card);
     if (!actions) {

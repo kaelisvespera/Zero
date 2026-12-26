@@ -1,11 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
-import { GroupManager, SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.19";
-import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.19";
-import { readView } from "./migration.js?v=1.1.19";
-import { commitView } from "./pc-work.js?v=1.1.19";
-import { rowBlocks } from "./row-blocks.js?v=1.1.19";
-import { escapeHtml as h } from "./utils.js?v=1.1.19";
-import { overlayParent } from "./layers.js?v=1.1.19";
+import { T as __xT } from "../textTable.js?v=1.1.20";
+import { GroupManager, SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.20";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.20";
+import { readView } from "./migration.js?v=1.1.20";
+import { commitView } from "./pc-work.js?v=1.1.20";
+import { rowBlocks } from "./row-blocks.js?v=1.1.20";
+import { escapeHtml as h } from "./utils.js?v=1.1.20";
+import { overlayParent } from "./layers.js?v=1.1.20";
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const key = s => String(s?.identifier ?? s);
 const id = s => document.getElementById(s);
@@ -121,6 +121,7 @@ async function restoreSnapshot(name, snap) {
         view.groups = structuredClone(full.groups);
         await commitView(view, before);
         StitchOrigins.write(name, structuredClone(full.origins));
+        SnapshotManager.remember(name, snap);
         window.dispatchEvent(new CustomEvent('zero-snapshot-applied', { detail: { presetName: name } }));
     }
     if (UiStateManager.get().toastOnSnapshotSwitch)
@@ -133,7 +134,15 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
     sections.set(undefined, []);
     for (const row of rows)
         sections.get(row.group).push(row);
-    const snapshots = SnapshotManager.list(name);
+    const snapshots = history ? SnapshotManager.list(name) : [];
+    const lastApplied = history ? SnapshotManager.lastApplied(name) : null;
+    function snapshotRow(s, i) {
+        const applied = lastApplied && s.id === lastApplied;
+        return `<div class="lib-snap${applied ? ' is-last-applied' : ''}">
+            ${applied ? __xT("Vem3OwQ3-8ChgPlOMtqVK-W7CMno46UTrDx-8c5EPAJKBc0zjsav02AaHOaF9MoSMFAUpo5VzOZOqTyDmhxVjqOPrWzNLO1W4gCFlZQokOB0q0iQJlc") : ''}<b>${h(s.name)}</b>
+            <small>${new Date(s.ts).toLocaleString()}${__xT("3FDRl_lT")}${s.entries.length}${__xT("uwoJD-sx8db7sz")}${s.library ? __xT("763fCIvPyhr") : __xT("w3RiUpVCXwA") + (s.samplingParams || s.additionalParams ? __xT("M7yiG2No") : '')}</small>
+            ${btn('restore', __xT("BpOv90"), 'data-snap="' + i + '"')}</div>`;
+    }
     const rules = view.draft.target.extensions?.regex_scripts?.length || 0;
     const entry = r => `<div class="lib-entry"><button data-index="${r.index}" title="${h(r.name)}">${h(r.name)}<small>${h(r.p.content?.slice(0, 72) || '')}</small></button>
         ${origins[r.id] ? '<span class="lib-origin" title="' + h(origins[r.id].from) + '">' + h(String(origins[r.id].from || __xT("2idcjTF-")).split(/\s/)[0]) + '</span>' : ''}
@@ -160,7 +169,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
         ${btn('source', __xT("Uv_6KaWkPcz"), 'data-dest="source"') + btn('target', __xT("Uv_6KaWkP1z"), 'data-dest="target"') + btn('migrate', __xT("sO1XZ7mqnDOEy2"), 'data-migrate')}</header>
         <div class="lib-bar">${btn('tree', __xT("ncj5Pg6N9J9Ze2"), 'aria-pressed="' + !history + '"') + btn('history', __xT("KTFnlY_C3YA"), 'aria-pressed="' + history + '"')}
         <small>${rules}${__xT("f5Gfq0esQYpVRwo5L_S9XSIqIK1JT66x")}${history ? btn('snapshot', __xT("uNAS_Y_C3YA")) : btn('add', __xT("WlMXblrr5yhmhHHhFDx"))}</div>
-        <div class="pc-preview-list">` + (history ? snapshots.map((s, i) => `<div class="lib-snap"><b>${h(s.name)}</b><small>${new Date(s.ts).toLocaleString()}${__xT("3FDRl_lT")}${s.entries.length}${__xT("uwoJD-sx8db7sz")}${s.library ? __xT("763fCIvPyhr") : __xT("w3RiUpVCXwA") + (s.samplingParams ? __xT("M7yiG2No") : '')}</small>${btn('restore', __xT("BpOv90"), 'data-snap="' + i + '"')}</div>`).join('') || __xT("T3FkaP8IUNEknPq8NJ8VlrRbcZgxjz") :
+        <div class="pc-preview-list">` + (history ? snapshots.map(snapshotRow).join('') || __xT("T3FkaP8IUNEknPq8NJ8VlrRbcZgxjz") :
         Array.from(sections, ([g, items]) => !g && !items.length ? '' : `<details open data-group="${h(String(g?.id ?? ''))}" style="--lib-estimate:${36 + 46 * items.length}px"><summary><span class="lib-folder" aria-hidden="true"></span>${h(g?.name || __xT("NKklG9u4"))}${__xT("h13")}${items.length}${g ? btn('group', __xT("aPj"), __xT("VbxW0LUAlJCU6n0IHgTuFqNxoA7gUXdP7tMts2")) : ''}</summary>
         ${entries(items)}</details>`).join('') || __xT("MiRo4J87L0xmI-Eta8tOtpdqELIGn_BDUzDLu_q2XAJHTGafNdNGQK")) + '</div>';
     if (pending.length) {
@@ -215,7 +224,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
             if (op === 'return')
                 return preview.classList.remove('pc-open');
             if (op === 'rename')
-                return (await import("./manage.js?v=1.1.19")).handleRename(name);
+                return (await import("./manage.js?v=1.1.20")).handleRename(name);
             if (op === 'migrate')
                 return migrate(name);
             if (b.dataset.dest)
@@ -248,7 +257,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
             }
             const r = rows[Number(b.dataset.index)];
             if (r)
-                await (await import("./editor.js?v=1.1.19")).openQuickEditor(name, r.name, r.id, r.index);
+                await (await import("./editor.js?v=1.1.20")).openQuickEditor(name, r.name, r.id, r.index);
         }
         catch (err) {
             toastr.error(err.message);

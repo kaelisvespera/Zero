@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
+import { T as __xT } from "../textTable.js?v=1.1.20";
 export function literalMatches(text, needle) {
     if (!needle)
         return [];

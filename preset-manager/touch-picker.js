@@ -1,5 +1,6 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
-export const touchLayout = () => innerWidth < 800 || (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse) and (hover:none)').matches) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
+import { T as __xT } from "../textTable.js?v=1.1.20";
+export const touchLayout = () => innerWidth < 800 || touchDevice();
+export const touchDevice = () => (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse) and (hover:none)').matches) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const titles = {
     'stitch-preset-source': __xT("vLV5bqAiYPS-sz"), 'stitch-preset-target': __xT("iRhU5rfqu0M1NMr8"),

@@ -1,10 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.19";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.19";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.19";
-import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, LinkageManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.19";
-import { touchLayout } from "../preset-manager/touch-picker.js?v=1.1.19";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.19";
+import { T as __xT } from "../textTable.js?v=1.1.20";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.20";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.20";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.20";
+import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.20";
+import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.20";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.20";
+import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, showActions, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.20";
+let releaseViewport;
 let overlay = null;
 let _scrollSaveTimer = null;
 let searchQuery = '';
@@ -63,7 +65,7 @@ function showConfirm(modal, msg, onYes, requiresSetting = false) {
         onYes();
         return;
     }
-    const box = h('div', { class: 'zero-confirm' }, h('div', { class: 'zero-confirm-box' }, h('div', { class: 'zero-confirm-msg', html: msg.replace(/\n/g, '<br>') }), h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px' }, h('button', { class: 'zero-btn', text: __xT("kFmLF0"), onclick: (e) => { e.stopPropagation(); box.remove(); } }), h('button', { class: 'zero-btn primary', text: __xT("YhiGnK"), onclick: (e) => { e.stopPropagation(); box.remove(); onYes(); } }))));
+    const box = h('div', { class: 'zero-confirm' }, h('div', { class: 'zero-confirm-box' }, h('div', { class: 'zero-confirm-msg', text: msg, style: 'white-space:pre-line' }), h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px' }, h('button', { class: 'zero-btn', text: __xT("kFmLF0"), onclick: (e) => { e.stopPropagation(); box.remove(); } }), h('button', { class: 'zero-btn primary', text: __xT("YhiGnK"), onclick: (e) => { e.stopPropagation(); box.remove(); onYes(); } }))));
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     box.addEventListener('click', (e) => {
         if (e.target === box) {
@@ -123,7 +125,7 @@ export function markSnapshotDirty() {
     }
 }
 function getOffscreenTransform(state) {
-    const isDesktop = window.innerWidth >= 800;
+    const isDesktop = window.innerWidth >= 800 && !snapshotPhone();
     const winMode = state?.snapshotWindowMode || 'fixed';
     const isDesktopWindow = isDesktop && winMode !== 'fixed';
     const modalStyle = state?.snapshotModalStyle || 'center';
@@ -241,7 +243,7 @@ function applySnapshotModalGeometry(modalEl, overlayEl, state) {
     const modalStyle = state?.snapshotModalStyle || 'center';
     const scale = state?.snapshotModalScale || 80;
     const winMode = state?.snapshotWindowMode || 'fixed';
-    const isDesktop = window.innerWidth >= 800;
+    const isDesktop = window.innerWidth >= 800 && !onPhone(modalEl);
     const isDesktopFloating = isDesktop && winMode === 'floating';
     const floatingPos = (() => {
         try {
@@ -392,6 +394,23 @@ export function initSnapshotUI() {
         modal = document.createElement('div');
         modal.id = 'zero-modal';
         modal.className = 'zero-modal zero-modal-card';
+        modal.onkeydown = event => {
+            if (event.isComposing || event.defaultPrevented)
+                return;
+            const dialog = modal.querySelector('.zero-confirm:last-of-type');
+            if (!dialog)
+                return;
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                dialog.querySelector('.zero-confirm-btns button')?.click();
+            }
+            else if (event.key === 'Enter' && event.target.matches('.zero-name-dialog input')) {
+                event.preventDefault();
+                event.stopPropagation();
+                dialog.querySelector('.zero-btn.primary')?.click();
+            }
+        };
         overlay.appendChild(modal);
         const state = UiStateManager.get();
         applySnapshotModalGeometry(modal, overlay, state);
@@ -406,14 +425,14 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.19").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.20").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
 export function restoreSnapshotUI() {
     lastSnapshotRestoreTime = Date.now();
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.19").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.20").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     openUI();
@@ -430,15 +449,19 @@ export async function openUI() {
         searchDebounceTimer = null;
     }
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.19").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.20").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
-    mo.dataset.zeroSkin = ThemeManager.panelSkin(touchLayout());
+    const layout = snapshotPhone() ? 'phone' : 'desktop';
+    if (mo.dataset.snapshotLayout !== layout)
+        _isSnapshotDirty = true;
+    mo.dataset.snapshotLayout = layout;
+    mo.dataset.zeroSkin = ThemeManager.panelSkin(onPhone(mo));
     const state = UiStateManager.get();
     applySnapshotModalGeometry(mo, ov, state);
-    const isDesktop = window.innerWidth >= 800;
-    const isDesktopFloating = isDesktop && state.snapshotWindowMode === 'floating';
+    releaseViewport?.();
+    releaseViewport = bindSnapshotViewport(mo, ov);
     _isOpen = true;
     ov.style.display = 'flex';
     ov.classList.add('open');
@@ -485,6 +508,7 @@ export async function openUI() {
             }
             else {
                 syncModalDynamicState(mo, listInfo);
+                setupSwipeGestures(mo, ov, mo.querySelector('.zero-content'));
                 const stream = mo.querySelector('.zero-stream-btn');
                 if (stream && !stopStreamSync)
                     listenStream(stream, stream.updateState);
@@ -509,7 +533,7 @@ function syncModalDynamicState(modalEl, listInfo) {
         return (nativeSelect && nativeSelect.selectedIndex >= 0) ? nativeSelect.options[nativeSelect.selectedIndex].textContent.trim() : null;
     })();
     syncPresetFolderSelect(select, filteredNames, activeNativeName);
-    popupChoices(modalEl.querySelector('.zero-header'), [select]);
+    popupChoices(modalEl.querySelector('.zero-header'), [select], onPhone(modalEl));
     const streamBtn = modalEl.querySelector('.zero-stream-btn');
     if (streamBtn) {
         const isStreamOn = StreamManager.isStreamEnabled();
@@ -534,6 +558,10 @@ export function closeUI() {
         return;
     _lastToggleTime = now;
     PresetManager.flushNativeRender();
+    releaseViewport?.();
+    releaseViewport = null;
+    modal?.dismissActions?.();
+    modal?.clearSwipe?.();
     clearStreamSync();
     clearTimeout(searchDebounceTimer);
     clearTimeout(_scrollSaveTimer);
@@ -550,11 +578,11 @@ export function closeUI() {
             UiStateManager.saveScrollPos('snapshots', content.scrollTop);
             SillyTavern.getContext().saveSettingsDebounced();
         }
-        if (searchQuery || modal.querySelector('.zero-search-wrap.expanded,.zero-other-snaps.selecting,.zero-confirm'))
+        if (searchQuery || modal.querySelector('.zero-search-wrap.expanded,.zero-other-snaps.selecting,.zero-confirm,.zero-snap-undo'))
             _isSnapshotDirty = true;
         const state = UiStateManager.get();
         const winMode = state.snapshotWindowMode || 'fixed';
-        if (modal && window.innerWidth >= 800 && winMode === 'floating') {
+        if (modal && !onPhone(modal) && window.innerWidth >= 800 && winMode === 'floating') {
             const r = modal.getBoundingClientRect();
             try {
                 localStorage.setItem('zero_snapshot_floating_pos', JSON.stringify({
@@ -592,6 +620,8 @@ export function closeUI() {
 }
 const snapGlyph = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 function buildModal(modal, preset, listInfo) {
+    const phone = onPhone(modal);
+    modal.dismissActions = null;
     clearStreamSync();
     clearTimeout(_scrollSaveTimer);
     searchQuery = '';
@@ -676,7 +706,7 @@ function buildModal(modal, preset, listInfo) {
             triggerSearch('');
         }
     });
-    searchRow1.appendChild(searchBtn);
+    searchInput.setAttribute('aria-label', __xT("G_iUqWfgzQdENYF85bmQb8Vv"));
     searchRow1.appendChild(searchInput);
     searchRow1.appendChild(searchClear);
     searchWrap.appendChild(searchRow1);
@@ -684,11 +714,11 @@ function buildModal(modal, preset, listInfo) {
     function expandSearch() {
         searchWrap.classList.add('expanded');
         const header = modal.querySelector('.zero-header');
-        if (header)
+        if (header && !phone)
             header.classList.add('searching');
         searchBtn.innerHTML = snapGlyph('M21 12H3l7-7M3 12l7 7');
         searchBtn.title = __xT("kD8VWz");
-        setTimeout(() => searchInput.focus(), 50);
+        searchInput.focus({ preventScroll: true });
     }
     function collapseSearch() {
         searchWrap.classList.remove('expanded');
@@ -714,12 +744,16 @@ function buildModal(modal, preset, listInfo) {
         }, 300);
     });
     searchInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && !e.isComposing) {
+            e.stopPropagation();
             collapseSearch();
         }
     });
     const header = h('div', { class: 'zero-header' });
-    import("../preset-manager/window.js?v=1.1.19").then(({ WindowManager }) => {
+    searchBtn.classList.add('zero-snapshot-search');
+    import("../preset-manager/window.js?v=1.1.20").then(({ WindowManager }) => {
+        if (phone || !header.isConnected)
+            return;
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
         if (window.innerWidth >= 800 && winMode === 'floating') {
             WindowManager.makeOverlayDraggable(modal, header, () => {
@@ -760,10 +794,9 @@ function buildModal(modal, preset, listInfo) {
     const windowState = UiStateManager.get().windowState || {};
     const showWinModeBtn = windowState.showWinModeBtn !== false && UiStateManager.get().showWinModeBtn !== false;
     const showWinMinimizeBtn = windowState.showWinMinimizeBtn !== false && UiStateManager.get().showWinMinimizeBtn !== false;
-    const headerChildren = [
-        select
-    ];
-    if (window.innerWidth >= 800 && showWinModeBtn) {
+    const toolButtons = [];
+    let modeButton, minimizeButton;
+    if (!phone && showWinModeBtn) {
         const curWinMode = UiStateManager.get().snapshotWindowMode || 'fixed';
         const winModeIcons = {
             fixed: snapGlyph('M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5'),
@@ -777,7 +810,7 @@ function buildModal(modal, preset, listInfo) {
             docked_right: __xT("ARCmIYU76NzrzMyCDrYPBVK4b46EAY0pP0QMuKFmBoHRhhE47bq3QK"),
             docked_left: __xT("PwIlY6rJhI8585SkpanVbxkyvkIt4bk1bIuiCFZ2EsGH_ZMZMI8ZGatSnQr")
         };
-        headerChildren.push(h('button', {
+        modeButton = h('button', {
             class: 'zero-snapshot-win-mode-btn interactable',
             title: winModeTitles[curWinMode] || winModeTitles.fixed,
             html: winModeIcons[curWinMode] || winModeIcons.fixed,
@@ -786,12 +819,7 @@ function buildModal(modal, preset, listInfo) {
                 const curIdx = modeOrder.indexOf(curWinMode);
                 const nextMode = modeOrder[(curIdx + 1) % modeOrder.length];
                 UiStateManager.save({ snapshotWindowMode: nextMode });
-                const modeNames = {
-                    fixed: __xT("NbFGyPRQ5LTHc94X"),
-                    floating: __xT("w5oiQRZwJg9f-gQBAwZ"),
-                    docked_right: __xT("3hysTXvoOXLHc94X"),
-                    docked_left: __xT("XbCsTXvoOXLHc94X")
-                };
+                _isSnapshotDirty = true;
                 _lastToggleTime = 0;
                 closeUI();
                 setTimeout(() => {
@@ -799,20 +827,20 @@ function buildModal(modal, preset, listInfo) {
                     openUI();
                 }, 40);
             }
-        }));
+        });
     }
     if (showWinMinimizeBtn) {
-        headerChildren.push(h('button', {
+        minimizeButton = h('button', {
             class: 'zero-snapshot-min-btn interactable',
             title: __xT("AOzqoI6lEV0p9XjBGCmDVDlOIMW"),
             html: snapGlyph('M4 12h16'),
             onclick: () => {
                 minimizeSnapshotUI();
             }
-        }));
+        });
     }
     if (isOpLogEnabled) {
-        headerChildren.push(h('button', {
+        toolButtons.push(h('button', {
             class: 'zero-op-log-btn',
             title: __xT("M7l5vkkEzAR_ya6SWwUjCJGGbD8XFtWX19_vD-dM11K"),
             html: snapGlyph('M4 10a8 8 0 1 1 2 8M4 4v6h6m0-3v5l3 2'),
@@ -845,18 +873,20 @@ function buildModal(modal, preset, listInfo) {
             }
         }
         streamBtn.updateState = updateStreamBtnState;
-        listenStream(streamBtn, updateStreamBtnState);
-        headerChildren.push(streamBtn);
+        if (_isOpen)
+            listenStream(streamBtn, updateStreamBtnState);
+        toolButtons.push(streamBtn);
     }
-    headerChildren.push(h('button', {
+    toolButtons.unshift(h('button', {
         class: 'zero-manage-btn',
         title: __xT("1ab4eZfqu0PHjYHE"),
         html: snapGlyph('M3 5h5v5H3zM13 5h8M3 14h5v5H3zM13 14h8M13 19h8M13 10h8'),
         onclick: () => {
             closeUI();
-            import("../preset-manager/main.js?v=1.1.19").then(m => m.showPanel());
+            import("../preset-manager/main.js?v=1.1.20").then(m => m.showPanel());
         }
-    }), h('button', {
+    }));
+    toolButtons.push(h('button', {
         class: 'zero-save-btn',
         title: __xT("I1UwtLrDA5JxJDNCBhc"),
         html: snapGlyph('M4 3h13l4 4v14H3V3zM8 3v6h8V3M8 21v-8h8v8'),
@@ -868,6 +898,7 @@ function buildModal(modal, preset, listInfo) {
             btn.classList.add('processing');
             const ok = await PresetManager.save();
             if (ok) {
+                toastr.info(__xT("3Ozo_vmgv4Te0U7U4VTNzCLFO_Gxv0"));
                 btn.innerHTML = snapGlyph('M4 12l5 5L20 6');
                 btn.classList.add('zero-save-success');
                 setTimeout(() => {
@@ -880,14 +911,50 @@ function buildModal(modal, preset, listInfo) {
                 toastr.info(__xT("ytvJLHaMkk5WkFuq59KQOS2Ljp14X0"));
             }
         }
-    }), searchWrap, h('button', { class: 'zero-close-btn', title: __xT("dasKRJ_C3YA"), html: snapGlyph('M6 6l12 12M18 6 6 18'), onclick: closeUI }));
-    headerChildren.forEach(c => header.appendChild(c));
-    modal.appendChild(header);
-    popupChoices(header, [select]);
+    }));
+    if (phone && minimizeButton)
+        toolButtons.push(minimizeButton);
+    const labels = { 'zero-manage-btn': __xT("KJDGgLHsc9K"), 'zero-op-log-btn': __xT("o3BgK5E8xf1"), 'zero-stream-btn': __xT("g3It3rFq-VA"),
+        'zero-save-btn': __xT("I1UwtLrDA5JxJDNCBhc"), 'zero-snapshot-min-btn': __xT("Z0kUzN8h") };
+    for (const button of toolButtons) {
+        const label = labels[button.classList[0]];
+        button.dataset.tool = label;
+        button.setAttribute('aria-label', label);
+        button.type = 'button';
+    }
+    const store = h('div', { class: 'zero-tool-store', hidden: '' }, ...toolButtons);
+    const toolsButton = h('button', {
+        type: 'button', class: 'zero-snapshot-tools', title: __xT("JaACMJdxKwA"), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+        html: snapGlyph('M3 6h5m4 0h9M8 3v6M3 12h11m4 0h3m-7-3v6M3 18h4m4 0h10M7 15v6'),
+        onclick: () => {
+            const panel = modal.querySelector('.zero-panel');
+            const extra = [];
+            if (panel.scope === 'other' || (phone && modal.classList.contains('zero-short'))) {
+                const add = (text, icon, onclick) => extra.push(h('button', { type: 'button', title: text, html: snapGlyph(icon), onclick }));
+                add(__xT("PA5639_C3YA"), 'M12 4v16M4 12h16', panel.newSnapshot);
+                add(__xT("QCuuPqfU3fA"), 'M10 4h10v16H10M3 12h12m-5-5 5 5-5 5', () => showSnapshotMigrationModal(preset, null, modal));
+                add(__xT("0TtVZmHsc9K"), 'M3 6h7l2 2h9v12H3z', () => {
+                    if (panel.scope === 'other') {
+                        UiStateManager.save({ snapshotViewMode: 'local' });
+                        renderSnapshots(panel, preset, modal, 'local');
+                    }
+                    showSnapshotGroupManager(panel, preset, modal);
+                });
+            }
+            showActions(modal, toolsButton, __xT("JaACMJdxKwA"), [...toolButtons, ...extra], store);
+        }
+    });
+    const close = h('button', { type: 'button', class: 'zero-close-btn', title: __xT("dasKRJ_C3YA"), html: snapGlyph('M6 6l12 12M18 6 6 18'), onclick: closeUI });
+    if (phone)
+        phoneHeader(header, select, searchBtn, toolsButton, close, searchWrap);
+    else
+        desktopHeader(header, select, searchBtn, toolsButton, modeButton, minimizeButton, close, searchWrap);
+    modal.append(header, store);
+    popupChoices(header, [select], phone);
     const content = h('div', { class: 'zero-content' }, panel);
     modal.appendChild(content);
     panel.onkeydown = e => {
-        if (e.defaultPrevented || !e.target.matches('.zero-snap-header') || (e.key !== 'Enter' && e.key !== ' '))
+        if (e.defaultPrevented || !e.target.matches('.zero-snap-header,.zero-snap-group-header') || (e.key !== 'Enter' && e.key !== ' '))
             return;
         e.preventDefault();
         e.target.click();
@@ -906,19 +973,18 @@ function buildModal(modal, preset, listInfo) {
     if (top)
         requestAnimationFrame(() => { if (_isOpen && content.isConnected)
             content.scrollTop = top; });
-    setupSwipeGestures(modal, overlay, content);
+    if (_isOpen)
+        setupSwipeGestures(modal, overlay, content);
 }
 function setupSwipeGestures(modalEl, overlayEl, contentEl) {
     if (!modalEl)
         return;
     modalEl.querySelector('.zero-swipe-handle')?.remove();
+    modalEl.clearSwipe?.();
     const state = UiStateManager.get();
-    if (state.enableSwipeGestures === false) {
+    if (!onPhone(modalEl) || state.enableSwipeGestures === false) {
         return;
     }
-    const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 800;
-    if (!hasTouch)
-        return;
     let startX = 0;
     let startY = 0;
     let startTime = 0;
@@ -954,14 +1020,11 @@ function setupSwipeGestures(modalEl, overlayEl, contentEl) {
     };
     let activeScrollParent = null;
     const onTouchStart = (e) => {
-        if (e.touches.length !== 1)
+        if (e.touches.length !== 1 || modalEl.dismissActions)
             return;
         const t = e.touches[0];
         const target = e.target;
-        if (target.closest && target.closest('input, textarea, select, .zero-switch, .zero-slider, .zero-input, .zero-icon-btn, .zero-btn, .zero-range, .zero-group-mgr-drag, .dragging, .zero-confirm, .zero-preview-box')) {
-            return;
-        }
-        if (window.innerWidth >= 800 && state.snapshotWindowMode === 'floating') {
+        if (target.closest && target.closest('input, textarea, select, .zero-switch, .zero-slider, .zero-input, .zero-icon-btn, .zero-btn, .zero-range, .zero-group-mgr-drag, .dragging, .zero-snap-actions button, .zero-snap-selection, .zero-snapshot-toolbar button, .zero-actions-layer, .zero-confirm, .zero-preview-box')) {
             return;
         }
         startX = t.clientX;
@@ -1115,483 +1178,91 @@ function setupSwipeGestures(modalEl, overlayEl, contentEl) {
             isDraggingDismiss = false;
         }
     };
-    if (modalEl._zeroSwipeTouchStart) {
-        modalEl.removeEventListener('touchstart', modalEl._zeroSwipeTouchStart);
-        modalEl.removeEventListener('touchmove', modalEl._zeroSwipeTouchMove);
-        modalEl.removeEventListener('touchend', modalEl._zeroSwipeTouchEnd);
-        modalEl.removeEventListener('touchcancel', modalEl._zeroSwipeTouchEnd);
-    }
-    modalEl._zeroSwipeTouchStart = onTouchStart;
-    modalEl._zeroSwipeTouchMove = onTouchMove;
-    modalEl._zeroSwipeTouchEnd = onTouchEnd;
+    modalEl.clearSwipe = () => {
+        modalEl.removeEventListener('touchstart', onTouchStart);
+        modalEl.removeEventListener('touchmove', onTouchMove);
+        modalEl.removeEventListener('touchend', onTouchEnd);
+        modalEl.removeEventListener('touchcancel', onTouchEnd);
+        modalEl.clearSwipe = null;
+    };
     modalEl.addEventListener('touchstart', onTouchStart, { passive: true });
     modalEl.addEventListener('touchmove', onTouchMove, { passive: false });
     modalEl.addEventListener('touchend', onTouchEnd, { passive: true });
     modalEl.addEventListener('touchcancel', onTouchEnd, { passive: true });
 }
-function showLinkageManager(panel, preset, modal) {
-    const pName = preset.name;
-    const menuBox = h('div', { class: 'zero-confirm' });
-    const contentBox = h('div', { class: 'zero-confirm-box zero-group-mgr-box', style: 'max-width: 450px; height: 90vh; display: flex; flex-direction: column;' });
-    contentBox.appendChild(h('div', { class: 'zero-confirm-msg', text: __xT("0l-awQf7GPVHjYHE") }));
-    const tabContainer = h('div', { class: 'zero-tabs', style: 'margin-bottom: 12px; flex-shrink: 0;' });
-    const listTab = h('div', {
-        class: 'zero-tab active',
-        html: __xT("reSdsCJmTOb14ofbj7wa9L-7yrDFfAHcFfynMaJun59TBwJWBwijzbPj9jm4f5bkHXgPk41qe54p-vkSdLDK6rJPqpwsesSM"),
-        onclick: () => switchTab('list')
-    });
-    const createTab = h('div', {
-        class: 'zero-tab',
-        html: __xT("0vzALRtHuGrARBrx6HLLoHgsEajayssCq0GZbLOliADxAph2Pw_1dDk8OaPcIoyhey7PvZYIMupyE4cIKtV3A1xgo3CD4SfgJHRU951He0Ft46DDY3xms_4v"),
-        onclick: () => switchTab('create')
-    });
-    tabContainer.appendChild(listTab);
-    tabContainer.appendChild(createTab);
-    contentBox.appendChild(tabContainer);
-    const panelsContainer = h('div', { style: 'flex: 1; min-height: 0; display: flex; flex-direction: column;' });
-    const listPanel = h('div', { style: 'display: flex; flex-direction: column; height: 100%; min-height: 0;' });
-    const listContainer = h('div', { class: 'zero-group-mgr-list', style: 'overflow-y: auto; flex: 1; border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; background: rgba(0,0,0,0.15); padding: 8px;' });
-    listPanel.appendChild(listContainer);
-    let sourceSelect = null;
-    function renderList() {
-        listContainer.innerHTML = '';
-        const linkages = LinkageManager.get(pName);
-        if (linkages.length === 0) {
-            const emptyBtn = h('button', {
-                class: 'zero-btn primary',
-                style: 'margin-top: 12px; font-size: 12px;',
-                text: __xT("lFmXziosxVWG0mCtdxYtH2"),
-                onclick: () => switchTab('create')
-            });
-            const emptyContainer = h('div', { class: 'zero-empty', style: 'padding: 40px 0; display: flex; flex-direction: column; align-items: center; gap: 10px;' }, h('div', { text: __xT("jTaVdOf7GPWxhqQZ"), style: 'opacity: 0.5;' }), emptyBtn);
-            listContainer.appendChild(emptyContainer);
-            return;
-        }
-        const grouped = new Map();
-        linkages.forEach(l => {
-            if (!grouped.has(l.source))
-                grouped.set(l.source, []);
-            grouped.get(l.source).push(l.target);
-        });
-        grouped.forEach((targets, source) => {
-            const sourcePrompt = preset.prompts.find(p => p.identifier === source);
-            const sName = sourcePrompt ? (sourcePrompt.name || sourcePrompt.identifier) : source;
-            const card = h('div', {
-                style: 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; margin-bottom: 10px; overflow: hidden; display: flex; flex-direction: column;'
-            });
-            const chevron = h('i', { class: 'fa-solid fa-chevron-right', style: 'opacity: 0.5; font-size: 10px; transition: transform 0.2s; flex-shrink: 0;' });
-            const cardBody = h('div', { style: 'padding: 4px 6px; display: none; flex-direction: column; gap: 2px; border-top: 1px solid rgba(255,255,255,0.03);' });
-            const cardHeader = h('div', {
-                style: 'background: rgba(255,255,255,0.02); padding: 8px 12px; display: flex; align-items: center; gap: 8px; justify-content: space-between; cursor: pointer; user-select: none;',
-                onclick: (e) => {
-                    if (e.target.closest('.interactable'))
-                        return;
-                    const isCollapsed = cardBody.style.display === 'none';
-                    cardBody.style.display = isCollapsed ? 'flex' : 'none';
-                    chevron.style.transform = isCollapsed ? 'rotate(90deg)' : 'none';
-                }
-            }, h('div', { style: 'display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;' }, chevron, h('i', { class: 'fa-solid fa-code-fork', style: 'color: var(--SmartThemeQuoteColor); font-size: 12px;' }), h('span', { text: sName, style: 'font-weight: bold; font-size: 13px; color: var(--SmartThemeBodyColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;' })), h('span', {
-                class: 'interactable',
-                style: 'cursor: pointer; font-size: 11px; color: var(--SmartThemeQuoteColor); opacity: 0.8; padding: 2px 6px;',
-                text: __xT("phnF8K"),
-                onclick: (e) => {
-                    e.stopPropagation();
-                    sourceSelect.value = source;
-                    linkChoices?.sync();
-                    switchTab('create');
-                }
-            }));
-            card.appendChild(cardHeader);
-            targets.forEach(tgt => {
-                const targetPrompt = preset.prompts.find(p => p.identifier === tgt);
-                const tName = targetPrompt ? (targetPrompt.name || targetPrompt.identifier) : tgt;
-                const targetRow = h('div', {
-                    style: 'display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 4px; font-size: 12px; transition: background 0.15s;'
-                }, h('div', { style: 'display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;' }, h('i', { class: 'fa-solid fa-link', style: 'opacity: 0.4; font-size: 10px;' }), h('span', { text: tName, style: 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap;' })), h('i', {
-                    class: 'fa-solid fa-trash-can interactable',
-                    style: 'cursor: pointer; opacity: 0.4; transition: opacity 0.15s; font-size: 11px; padding: 2px 4px;',
-                    onclick: (e) => {
-                        e.stopPropagation();
-                        LinkageManager.remove(pName, source, tgt);
-                        renderList();
-                    }
-                }));
-                targetRow.addEventListener('mouseenter', () => {
-                    targetRow.style.background = 'rgba(255,255,255,0.04)';
-                    targetRow.querySelector('.fa-trash-can').style.opacity = '0.9';
-                });
-                targetRow.addEventListener('mouseleave', () => {
-                    targetRow.style.background = 'transparent';
-                    targetRow.querySelector('.fa-trash-can').style.opacity = '0.4';
-                });
-                cardBody.appendChild(targetRow);
-            });
-            card.appendChild(cardBody);
-            listContainer.appendChild(card);
-        });
-    }
-    const createPanel = h('div', { style: 'display: none; flex-direction: column; gap: 10px; height: 100%; min-height: 0;' });
-    sourceSelect = h('select', { class: 'zero-preset-select', style: 'width: 100%;' });
-    const targetContainer = h('div', {
-        style: 'flex: 1; overflow-y: auto; border: 1px solid rgba(255,255,255,0.06); padding: 4px; border-radius: 6px; background: rgba(0,0,0,0.15); display: flex; flex-direction: column; gap: 2px;'
-    });
-    preset.prompts.forEach(p => {
-        const name = p.name || p.identifier;
-        sourceSelect.appendChild(h('option', { value: p.identifier, text: name }));
-        const targetRow = h('label', { style: 'display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; padding: 6px 8px; border-radius: 4px; transition: background 0.15s, border-color 0.15s; border-left: 3px solid transparent;' }, h('input', { type: 'checkbox', class: 'zero-linkage-target-cb', value: p.identifier }), h('span', { text: name, style: 'overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;' }));
-        targetRow.querySelector('input').addEventListener('change', (e) => {
-            targetRow.style.borderLeftColor = e.target.checked ? 'var(--SmartThemeQuoteColor)' : 'transparent';
-            targetRow.style.background = e.target.checked ? 'rgba(123, 140, 222, 0.08)' : 'transparent';
-        });
-        targetRow.addEventListener('mouseenter', () => {
-            const input = targetRow.querySelector('input');
-            if (!input.disabled && !input.checked) {
-                targetRow.style.background = 'rgba(255,255,255,0.04)';
-            }
-        });
-        targetRow.addEventListener('mouseleave', () => {
-            const input = targetRow.querySelector('input');
-            if (!input.checked) {
-                targetRow.style.background = 'transparent';
-            }
-        });
-        targetContainer.appendChild(targetRow);
-    });
-    function updateTargetAvailability() {
-        const srcVal = sourceSelect.value;
-        const linkages = LinkageManager.get(pName);
-        const currentTargets = new Set(linkages.filter(l => l.source === srcVal).map(l => l.target));
-        const cbs = targetContainer.querySelectorAll('.zero-linkage-target-cb');
-        cbs.forEach(cb => {
-            const label = cb.closest('label');
-            if (cb.value === srcVal) {
-                cb.checked = false;
-                cb.disabled = true;
-                label.style.opacity = '0.2';
-                label.style.pointerEvents = 'none';
-                label.style.background = 'transparent';
-                label.style.borderLeftColor = 'transparent';
-            }
-            else {
-                cb.disabled = false;
-                label.style.opacity = '1';
-                label.style.pointerEvents = 'auto';
-                cb.checked = currentTargets.has(cb.value);
-                label.style.borderLeftColor = cb.checked ? 'var(--SmartThemeQuoteColor)' : 'transparent';
-                label.style.background = cb.checked ? 'rgba(123, 140, 222, 0.08)' : 'transparent';
-            }
-        });
-    }
-    sourceSelect.addEventListener('change', updateTargetAvailability);
-    setTimeout(updateTargetAvailability, 0);
-    let searchQuery = '';
-    let searchScopeName = true;
-    let searchScopeContent = true;
-    let searchDebounceTimer = null;
-    function filterTargets(query) {
-        const labels = targetContainer.querySelectorAll('label');
-        labels.forEach(label => {
-            const pId = label.querySelector('input').value;
-            const p = preset.prompts.find(x => x.identifier === pId);
-            if (!p) {
-                label.style.display = 'none';
-                return;
-            }
-            if (!query) {
-                label.style.display = 'flex';
-                return;
-            }
-            let matches = false;
-            if (searchScopeName) {
-                const name = (p.name || p.identifier || '').toLowerCase();
-                if (name.includes(query))
-                    matches = true;
-            }
-            if (searchScopeContent && !matches) {
-                const content = (p.content || '').toLowerCase();
-                if (content.includes(query))
-                    matches = true;
-            }
-            label.style.display = matches ? 'flex' : 'none';
-        });
-    }
-    function toggleAllTargets(check) {
-        const cbs = targetContainer.querySelectorAll('.zero-linkage-target-cb');
-        cbs.forEach(cb => {
-            const label = cb.closest('label');
-            if (!cb.disabled && label.style.display !== 'none') {
-                cb.checked = check;
-                label.style.borderLeftColor = check ? 'var(--SmartThemeQuoteColor)' : 'transparent';
-                label.style.background = check ? 'rgba(123, 140, 222, 0.08)' : 'transparent';
-            }
-        });
-    }
-    const sourceSection = h('div', {
-        style: 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;'
-    }, h('div', { style: 'display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--SmartThemeEmColor); font-weight: bold;' }, h('i', { class: 'fa-solid fa-arrow-turn-down', style: 'color: var(--SmartThemeQuoteColor);' }), h('span', { text: __xT("n3L1uzO_M4_SvIQhSqvdBmQS") })), sourceSelect);
-    const linkChoices = popupChoices(contentBox, [sourceSelect]);
-    const enableAnim = UiStateManager.get().searchBarAnimation !== false;
-    const searchWrap = h('div', { class: 'zero-search-wrap' + (enableAnim ? '' : ' no-animation') });
-    const searchRow1 = h('div', { class: 'zero-search-row1' });
-    const searchBtn = h('button', {
-        class: 'zero-search-btn',
-        title: __xT("a_gkt0"),
-        html: '<i class="fa-solid fa-magnifying-glass"></i>',
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            const isExpanded = searchWrap.classList.contains('expanded');
-            if (isExpanded) {
-                collapseSearch();
-            }
-            else {
-                expandSearch();
-            }
-        }
-    });
-    const searchInput = h('input', {
-        type: 'text',
-        class: 'zero-search-input',
-        placeholder: __xT("pneg8rYKjCLjhnzjKTKmrmNZejK"),
-        style: 'font-size: inherit !important;'
-    });
-    const searchClear = h('button', {
-        class: 'zero-search-clear',
-        title: __xT("OkjGjz"),
-        html: '<i class="fa-solid fa-xmark"></i>',
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            searchInput.value = '';
-            triggerSearch('');
-        }
-    });
-    searchRow1.appendChild(searchBtn);
-    searchRow1.appendChild(searchInput);
-    searchRow1.appendChild(searchClear);
-    let nameBtn = null;
-    let contentBtn = null;
-    let targetSection = null;
-    const searchRow2 = h('div', { class: 'zero-search-row2' }, h('span', { class: 'zero-search-opt-label', text: __xT("xULeRQ0DUx1jsz") }), h('button', {
-        class: 'zero-chip zero-search-opt-btn name-btn' + (searchScopeName ? ' active' : ''),
-        text: __xT("-uyl-0"),
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (searchScopeName && !searchScopeContent)
-                return;
-            searchScopeName = !searchScopeName;
-            if (nameBtn)
-                nameBtn.classList.toggle('active', searchScopeName);
-            triggerSearch(searchInput.value);
-        }
-    }), h('button', {
-        class: 'zero-chip zero-search-opt-btn content-btn' + (searchScopeContent ? ' active' : ''),
-        text: __xT("XuaU9K"),
-        onclick: (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (searchScopeContent && !searchScopeName)
-                return;
-            searchScopeContent = !searchScopeContent;
-            if (contentBtn)
-                contentBtn.classList.toggle('active', searchScopeContent);
-            triggerSearch(searchInput.value);
-        }
-    }));
-    searchWrap.appendChild(searchRow1);
-    searchWrap.appendChild(searchRow2);
-    nameBtn = searchRow2.querySelector('.name-btn');
-    contentBtn = searchRow2.querySelector('.content-btn');
-    function expandSearch() {
-        searchWrap.classList.add('expanded');
-        const titleEl = targetSection.querySelector('.target-title');
-        const actionsEl = targetSection.querySelector('.target-quick-actions');
-        if (enableAnim) {
-            if (titleEl) {
-                titleEl.style.opacity = '0';
-                setTimeout(() => { titleEl.style.display = 'none'; }, 200);
-            }
-            if (actionsEl) {
-                actionsEl.style.opacity = '0';
-                setTimeout(() => { actionsEl.style.display = 'none'; }, 200);
-            }
-        }
-        else {
-            if (titleEl)
-                titleEl.style.display = 'none';
-            if (actionsEl)
-                actionsEl.style.display = 'none';
-        }
-        searchBtn.innerHTML = '<i class="fa-solid fa-arrow-left"></i>';
-        searchBtn.title = __xT("kD8VWz");
-        setTimeout(() => searchInput.focus(), 50);
-    }
-    function collapseSearch() {
-        searchWrap.classList.remove('expanded');
-        const titleEl = targetSection.querySelector('.target-title');
-        const actionsEl = targetSection.querySelector('.target-quick-actions');
-        if (enableAnim) {
-            if (titleEl) {
-                titleEl.style.display = 'flex';
-                setTimeout(() => { titleEl.style.opacity = '1'; }, 50);
-            }
-            if (actionsEl) {
-                actionsEl.style.display = 'flex';
-                setTimeout(() => { actionsEl.style.opacity = '1'; }, 50);
-            }
-        }
-        else {
-            if (titleEl) {
-                titleEl.style.display = 'flex';
-                titleEl.style.opacity = '1';
-            }
-            if (actionsEl) {
-                actionsEl.style.display = 'flex';
-                actionsEl.style.opacity = '1';
-            }
-        }
-        searchBtn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i>';
-        searchBtn.title = __xT("a_gkt0");
-        searchInput.value = '';
-        triggerSearch('');
-    }
-    function triggerSearch(val) {
-        searchQuery = val.trim().toLowerCase();
-        filterTargets(searchQuery);
-    }
-    searchInput.addEventListener('input', () => {
-        clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(() => {
-            triggerSearch(searchInput.value);
-        }, 1000);
-    });
-    searchInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            collapseSearch();
-        }
-    });
-    targetSection = h('div', {
-        style: 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0;'
-    }, h('div', { style: 'display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; min-height: 28px; position: relative; overflow: hidden;' }, h('div', { class: 'target-title', style: 'display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--SmartThemeEmColor); font-weight: bold; transition: opacity 0.2s;' }, h('i', { class: 'fa-solid fa-list-check', style: 'color: var(--SmartThemeQuoteColor);' }), h('span', { text: __xT("n0tfuvJLttFijOrRYEsVWilvwU0") })), searchWrap, h('div', { class: 'target-quick-actions', style: 'display: flex; gap: 8px; font-size: 11px; align-items: center; transition: opacity 0.2s;' }, h('span', {
-        text: __xT("vNp5f2"),
-        class: 'interactable',
-        style: 'cursor: pointer; color: var(--SmartThemeQuoteColor);',
-        onclick: () => toggleAllTargets(true)
-    }), h('span', {
-        text: __xT("OkjP-z"),
-        class: 'interactable',
-        style: 'cursor: pointer; opacity: 0.6;',
-        onclick: () => toggleAllTargets(false)
-    }))), targetContainer);
-    const createForm = h('div', { style: 'display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0;' }, sourceSection, targetSection, h('button', {
-        class: 'zero-btn primary',
-        style: 'width: 100%; justify-content: center; flex-shrink: 0; padding: 8px 0; font-weight: bold;',
-        html: __xT("I-Sl22dw7N9pGXPdmj_kIX_76ChqhkErXVfPeOvI2SUiK_-f8DlK8WBAMBLqHfyz5A1MRhFLHwAV3tOZOrhSCFKGEx7NapN4EnM_M68Sj-pggmjTVrC1YCws_zc"),
-        onclick: () => {
-            const src = sourceSelect.value;
-            const cbs = targetContainer.querySelectorAll('.zero-linkage-target-cb');
-            const checkedTgts = [];
-            const uncheckedTgts = [];
-            cbs.forEach(cb => {
-                if (cb.disabled)
-                    return;
-                if (cb.checked) {
-                    checkedTgts.push(cb.value);
-                }
-                else {
-                    uncheckedTgts.push(cb.value);
-                }
-            });
-            let added = 0;
-            let removed = 0;
-            const currentLinkages = LinkageManager.get(pName);
-            checkedTgts.forEach(tgt => {
-                if (!currentLinkages.some(l => l.source === src && l.target === tgt)) {
-                    LinkageManager.add(pName, src, tgt);
-                    added++;
-                }
-            });
-            uncheckedTgts.forEach(tgt => {
-                if (currentLinkages.some(l => l.source === src && l.target === tgt)) {
-                    LinkageManager.remove(pName, src, tgt);
-                    removed++;
-                }
-            });
-            if (added > 0 || removed > 0) {
-                toastr.success(`${__xT("3Rzz6v1ZQYFaOhLjMe0FXgwqENvP0Rmx")}${added}${__xT("2QdWd3BdlLNW-Vb8")}${removed}${__xT("3Fx08S-T")}`);
-                switchTab('list');
-            }
-            else {
-                toastr.info(__xT("XDQ3Qo7LoX_ulsgku9A3S0gz"));
-            }
-        }
-    }));
-    createPanel.appendChild(createForm);
-    panelsContainer.appendChild(listPanel);
-    panelsContainer.appendChild(createPanel);
-    contentBox.appendChild(panelsContainer);
-    function switchTab(tabId) {
-        if (tabId === 'list') {
-            listTab.classList.add('active');
-            createTab.classList.remove('active');
-            listPanel.style.display = 'flex';
-            createPanel.style.display = 'none';
-            setTimeout(renderList, 0);
-        }
-        else {
-            listTab.classList.remove('active');
-            createTab.classList.add('active');
-            listPanel.style.display = 'none';
-            createPanel.style.display = 'flex';
-            setTimeout(updateTargetAvailability, 0);
-        }
-    }
-    renderList();
-    contentBox.appendChild(h('div', { class: 'zero-confirm-btns', style: 'margin-top:16px; flex-shrink: 0;' }, h('button', {
-        class: 'zero-btn',
-        text: __xT("rRFqj0"),
-        onclick: (e) => {
-            e.stopPropagation();
-            menuBox.remove();
-        }
-    })));
-    menuBox.appendChild(contentBox);
-    menuBox.addEventListener('pointerdown', (e) => e.stopPropagation());
-    menuBox.addEventListener('click', (e) => {
-        if (e.target === menuBox) {
-            e.stopPropagation();
-            menuBox.remove();
-        }
-    });
-    modal.appendChild(menuBox);
-}
 function renderSnapshots(panel, preset, modal, viewMode = 'local') {
+    modal.dismissActions?.();
+    modal.querySelector(':scope > .zero-snap-selection')?.remove();
+    panel.scope = viewMode;
+    panel.onclick = event => handleSnapshotClick(event, panel, preset, modal, viewMode);
     renderedSnapshotRevision = SnapshotManager.revision;
     _currentPreset = preset;
     _currentModal = modal;
     panel.innerHTML = '';
+    panel.appliedId = viewMode === 'local' ? SnapshotManager.lastApplied(preset.name) : null;
     const changeScope = mode => {
         if (viewMode === mode)
             return;
+        if (panel.parentElement?.scrollTop)
+            panel.parentElement.scrollTop = 0;
         UiStateManager.save({ snapshotViewMode: mode });
         renderSnapshots(panel, preset, modal, mode);
     };
-    const headerRow = h('div', { class: 'zero-snapshot-toolbar' }, h('div', { class: 'zero-snapshot-toolbar-main' }, h('div', { class: 'zero-snapshot-toolbar-scopes', role: 'group', 'aria-label': __xT("JaACMkFu04x") }, h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-pressed': String(viewMode === 'local'), text: __xT("SaA0lHvPyhr"), onclick: () => changeScope('local') }), h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-pressed': String(viewMode === 'other'), text: __xT("rTsYKHvPyhr"), onclick: () => changeScope('other') })), h('button', { type: 'button', class: 'zero-snapshot-toolbar-control zero-snapshot-toolbar-new', title: __xT("PA5639_C3YA"), html: __xT("q1G3YMpIRe9bSTNRXWRxy2vAKOYynBDhyfEpmHyaOZZM2SF6-2ZIt_K5sFYlRvOqHWRhWRfQe3NRh4WI4Xpt3625rh-I4xKTaA2ksjoOJ9TwlBnZ41BSKie_faqqMpVZJKTHrCZFg-363dWPEgLwm6A24uc-GV9CPoVKBgorEOqUTM1H1ks9j_Oqx0Bu6CX1ihpcTE4PwNAJSmmwYfursmac7UVeD6HFSieZ9BipcvFgGDTcnQi1d1TRvh0Of1Kd1kMjPWeaZ6ZXWyjVnRyuOTvLBBxpcDUx"), onclick: () => {
-            showPrompt(modal, __xT("JaACMkIXODb"), __xT("RGbFJklT") + formatDate(Date.now()), async (name) => {
-                await SnapshotManager.create(name, preset);
-                if (viewMode !== 'local')
-                    changeScope('local');
-                else
-                    renderSnapshots(panel, preset, modal, viewMode);
-            });
-        } })), h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': __xT("JaACMfIgCx1") }, viewMode === 'local' ? h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("JaACMkgl1DW"), 'aria-label': __xT("JaACMkgl1DW"), html: __xT("pjYLt4Vh90sR2vVinGduth9rxBLLmVcv2narPfBkbbzVk4G0mArDBC3oUAzsI7zcA-a7uk-K-jO5HTv6sAQEu3ATTi_IePyAT9mtAsyObkzrkNMZPrvN61VRuk0QUcPUlMuyQb1gqCss4-p__GwkPGsCQkWp5xsLF3Wx8pttst30petu2qIDm0"), onclick: () => showSnapshotGroupManager(panel, preset, modal) }) : null, h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("bq9_lO83N91"), text: __xT("SD-nVz"), onclick: () => showLinkageManager(panel, preset, modal) }), h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', title: __xT("QCuuPqfU3fA"), 'aria-label': __xT("QCuuPqfU3fA"), html: __xT("vuuKES4JcLmy00zgqtd_B9jay-Nwru_Dz6hY4pTK_-vd-Z3QaD9whVlosUKHQPtrN5YbhjUcuDxYrTwqFseX9UmMOAGVdOQdSzEtwIMRcpvflCMPMImUVdLI4Vg09TDPGyalg_Zu42FoXyxEJQI_GaVnx2H6n2uON4dcP-slLxZ6vY0BZfjR2IcbsBNL7TE73hDTrYGt"), onclick: () => showSnapshotMigrationModal(preset, null, modal) })));
+    const query = searchQuery.trim().toLowerCase();
+    const other = viewMode === 'other', phone = onPhone(modal);
+    panel.parentElement?.classList.toggle('other-scope', other);
+    const allSnaps = SnapshotManager.list();
+    let snaps = allSnaps.filter(s => (s.presetName !== preset.name) === other);
+    const localCount = other ? allSnaps.length - snaps.length : snaps.length;
+    const scope = (mode, name, n) => h('button', {
+        type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-label': name,
+        'aria-pressed': String(viewMode === mode), onclick: () => changeScope(mode)
+    }, name, h('small', { 'aria-hidden': 'true', text: n }));
+    const scopes = h('div', { class: 'zero-snapshot-toolbar-scopes', role: 'group', 'aria-label': __xT("JaACMkFu04x") }, scope('local', __xT("SaA0lHvPyhr"), localCount), scope('other', __xT("rTsYKHvPyhr"), allSnaps.length - localCount));
+    const main = h('div', { class: 'zero-snapshot-toolbar-main' }, scopes);
+    const headerRow = h('div', { class: 'zero-snapshot-toolbar' }, main);
+    panel.newSnapshot = () => showPrompt(modal, __xT("JaACMkIXODb"), __xT("RGbFJklT") + formatDate(Date.now()), async (name) => {
+        await SnapshotManager.create(name, preset);
+        if (!panel.isConnected)
+            return;
+        if (other)
+            changeScope('local');
+        else
+            renderSnapshots(panel, preset, modal, viewMode);
+    });
+    if (!other) {
+        const action = (title, label, icon, onclick) => h('button', {
+            type: 'button', class: 'zero-snapshot-toolbar-control', title, 'aria-label': title, html: snapGlyph(icon), onclick
+        }, label);
+        const actions = h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': __xT("JaACMfIgCx1") }, action(__xT("JaACMkgl1DW"), phone ? __xT("0TtVZmHsc9K") : __xT("OFEetz"), 'M3 6h7l2 2h9v12H3zM3 11h18', () => showSnapshotGroupManager(panel, preset, modal)), action(__xT("QCuuPqfU3fA"), phone ? __xT("QCuuPqfU3fA") : __xT("zJ8Z-0"), 'M10 4h10v16H10M3 12h12m-5-5 5 5-5 5', () => showSnapshotMigrationModal(preset, null, modal)));
+        if (phone)
+            headerRow.append(actions);
+        else
+            main.append(actions);
+        main.append(h('button', { type: 'button', class: 'zero-snapshot-toolbar-control zero-snapshot-toolbar-new',
+            title: __xT("PA5639_C3YA"), 'aria-label': __xT("PA5639_C3YA"), onclick: panel.newSnapshot }, h('span', { class: 'zero-snapshot-toolbar-new-label', text: __xT("Z_RPEz") })));
+    }
     panel.appendChild(headerRow);
-    const query = searchQuery ? searchQuery.trim().toLowerCase() : '';
-    let snaps = viewMode === 'local' ? SnapshotManager.list(preset.name) : SnapshotManager.list().filter(s => s.presetName !== preset.name);
     if (query) {
         snaps = snaps.filter(s => (s.name || '').toLowerCase().includes(query) ||
             (viewMode === 'other' && (s.presetName || '').toLowerCase().includes(query)));
+    }
+    if (viewMode === 'other') {
+        headerRow.classList.add('zero-other-toolbar');
+        const start = h('button', { type: 'button', class: 'zero-snapshot-toolbar-control zero-snap-batch', text: __xT("aTPhTlVl3_x") });
+        start.disabled = !snaps.length;
+        const actions = h('div', { class: 'zero-snapshot-toolbar-actions' });
+        main.append(actions);
+        const deletion = HistoryManager.pendingSnapshotDeletion;
+        if (deletion)
+            headerRow.appendChild(h('button', {
+                type: 'button', class: 'zero-snapshot-toolbar-control zero-snap-undo', text: __xT("xAwHR6Vl3_x"),
+                onclick: () => {
+                    if (panel.isConnected && deletion === HistoryManager.pendingSnapshotDeletion)
+                        HistoryManager.undo();
+                }
+            }));
+        actions.appendChild(start);
     }
     if (snaps.length === 0) {
         if (viewMode === 'local' && !query) {
@@ -1626,57 +1297,46 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
             }
             return rows;
         });
+        let appliedGroups;
         for (const snap of snaps) {
             const buckets = assigned.get(snap.id);
+            if (panel.appliedId && snap.id === panel.appliedId) {
+                appliedGroups = new Set(buckets || [ungroupedSnaps]);
+            }
             if (buckets)
                 for (const bucket of buckets)
                     bucket.push(snap);
             else
                 ungroupedSnaps.push(snap);
         }
-        sGroups.forEach((g, index) => {
-            const groupSnaps = grouped[index];
-            if (query && groupSnaps.length === 0)
+        function appendGroup(g, groupSnaps) {
+            if (query && !groupSnaps.length)
                 return;
             const collapsed = g.col;
-            const groupEl = h('div', { class: 'zero-group zero-snapshot-group', 'data-sgid': g.id }, h('div', { class: 'zero-group-header zero-snap-group-header', onclick: () => toggleSnapshotGroup(groupEl, preset.name, g.id) }, h('i', { class: 'fa-solid fa-chevron-down chevron' + (collapsed ? ' collapsed' : '') }), h('span', { class: 'zero-group-title', text: g.name }), h('span', { class: 'zero-group-count', text: `${groupSnaps.length}${__xT("VoVlK9_C3YA")}` })), h('div', { class: 'zero-group-body' + (collapsed ? ' collapsed' : '') }, h('div', { class: 'zero-group-inner zero-snap-group-inner', style: 'padding: 8px 10px 4px;' })));
+            const groupEl = h('div', { class: 'zero-group zero-snapshot-group', 'data-sgid': g.id }, h('div', { class: 'zero-group-header zero-snap-group-header', role: 'button', tabindex: 0, 'aria-expanded': String(!collapsed), onclick: () => toggleSnapshotGroup(groupEl, preset.name, g.id) }, h('i', { class: 'fa-solid fa-chevron-down chevron' + (collapsed ? ' collapsed' : '') }), h('span', { class: 'zero-group-title', text: g.name }), appliedGroups?.has(groupSnaps) ? h('span', { class: 'zero-snap-dot', role: 'img', 'aria-label': __xT("kunlzRI0X26W4gke2JjTRaSy"), title: __xT("kunlzRI0X26W4gke2JjTRaSy") }) : null, h('span', { class: 'zero-group-count', text: groupSnaps.length + __xT("WitCsz") })), h('div', { class: 'zero-group-body' + (collapsed ? ' collapsed' : '') }, h('div', { class: 'zero-group-inner zero-snap-group-inner', style: 'padding: 8px 10px 4px;' })));
             if (collapsed)
                 groupEl.pendingSnaps = groupSnaps;
-            panel.appendChild(groupEl);
-            if (!collapsed) {
-                const inner = groupEl.querySelector('.zero-snap-group-inner');
-                groupSnaps.forEach(snap => {
-                    inner.appendChild(buildSnapCard(snap, preset, panel, modal, viewMode));
-                });
-            }
-        });
-        if (ungroupedSnaps.length > 0) {
-            const hasGroups = sGroups.length > 0;
-            if (hasGroups) {
-                const collapsed = UiStateManager.get().ungroupedCol || false;
-                const groupEl = h('div', { class: 'zero-group zero-snapshot-group', 'data-sgid': '__ungrouped' }, h('div', { class: 'zero-group-header zero-snap-group-header', onclick: () => toggleSnapshotGroup(groupEl, preset.name, '__ungrouped') }, h('i', { class: 'fa-solid fa-chevron-down chevron' + (collapsed ? ' collapsed' : '') }), h('span', { class: 'zero-group-title', text: __xT("NKklG9u4") }), h('span', { class: 'zero-group-count', text: `${ungroupedSnaps.length}${__xT("VoVlK9_C3YA")}` })), h('div', { class: 'zero-group-body' + (collapsed ? ' collapsed' : '') }, h('div', { class: 'zero-group-inner zero-snap-group-inner', style: 'padding: 8px 10px 4px;' })));
-                if (collapsed)
-                    groupEl.pendingSnaps = ungroupedSnaps;
-                panel.appendChild(groupEl);
-                if (!collapsed) {
-                    const inner = groupEl.querySelector('.zero-snap-group-inner');
-                    ungroupedSnaps.forEach(snap => {
-                        inner.appendChild(buildSnapCard(snap, preset, panel, modal, viewMode));
-                    });
-                }
-            }
             else {
-                const container = h('div', { style: 'padding: 4px 2px 0;' });
-                ungroupedSnaps.forEach(snap => {
-                    container.appendChild(buildSnapCard(snap, preset, panel, modal, viewMode));
-                });
-                panel.appendChild(container);
+                const inner = groupEl.querySelector('.zero-snap-group-inner');
+                for (const snap of groupSnaps)
+                    inner.appendChild(buildSnapCard(snap, preset, panel));
             }
+            panel.appendChild(groupEl);
+        }
+        sGroups.forEach((g, index) => appendGroup(g, grouped[index]));
+        if (ungroupedSnaps.length && sGroups.length) {
+            appendGroup({ id: '__ungrouped', name: __xT("NKklG9u4"), col: UiStateManager.get().ungroupedCol }, ungroupedSnaps);
+        }
+        else if (ungroupedSnaps.length) {
+            const container = h('div', { style: 'padding: 4px 2px 0;' });
+            for (const snap of ungroupedSnaps)
+                container.appendChild(buildSnapCard(snap, preset, panel));
+            panel.appendChild(container);
         }
     }
     else {
         const container = h('div', { class: 'zero-other-snaps', style: 'padding: 4px 2px 0;' });
-        const cards = snaps.map(snap => buildSnapCard(snap, preset, panel, modal, viewMode));
+        const cards = snaps.map(snap => buildSnapCard(snap, preset, panel));
         for (const card of cards)
             container.appendChild(card);
         installSnapshotSelection(headerRow, container, cards, snaps, panel, preset, modal, !!query);
@@ -1688,7 +1348,8 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
     const selected = new Set();
     let active = false, last = -1;
     const control = (text, onclick) => h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', text, onclick });
-    const start = control(__xT("aTPhTlVl3_x"), () => setMode(true));
+    const start = actions.querySelector('.zero-snap-batch');
+    start.addEventListener('click', () => setMode(true));
     const count = h('span', { role: 'status' });
     const all = control('', () => {
         const on = selected.size !== snaps.length;
@@ -1696,12 +1357,12 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
         last = -1;
         update();
     });
-    const remove = control(__xT("WNWGjz"), () => {
+    const remove = control(__xT("V604ROVTnkz"), () => {
         if (!selected.size || modal.querySelector('.zero-confirm'))
             return;
         const picked = [...selected].map(i => snaps[i]);
         const full = picked.filter(s => s.library).length;
-        const preview = picked.slice(0, 4).map(s => esc(s.presetName) + ' / ' + esc(s.name)).join('\n');
+        const preview = picked.slice(0, 4).map(s => s.presetName + ' / ' + s.name).join('\n');
         const more = picked.length > 4 ? __xT("-yEDlSPykZz") + (picked.length - 4) + __xT("Wi0UJ2") : '';
         const warning = full ? __xT("vgdL2F5ZBImaG4b8") + full + __xT("cizQu8_SA0mBBjUPzVhOyg0e") : '';
         showConfirm(modal, __xT("-pgntXfL6xfGhSkYAMOuhK") + picked.length + __xT("uwGzXLi6Ev2dQ0") + warning + '\n' + preview + more + __xT("RACcePYOdoVkShp4gh4uupO35VdACQVhEoe7t2"), () => {
@@ -1709,7 +1370,7 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
                 return;
             try {
                 SnapshotManager.deleteOthers(preset.name, picked);
-                toastr.success(__xT("ITIPl-vikZz") + picked.length + __xT("-0BQAxHgYJaJdKo-cUVRXz"));
+                toastr.success(__xT("ITIPl-vikZz") + picked.length + __xT("23aMb0D7T6SwwhvzvJejGzTaVCORdK"));
             }
             catch (err) {
                 toastr.warning(err.message);
@@ -1723,8 +1384,11 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
     const cancel = control(__xT("kFmLF0"), () => setMode(false));
     const bar = h('div', { class: 'zero-snap-selection', role: 'group', 'aria-label': __xT("5bjKKRCz0XBaQdVm") }, all, count, cancel, remove);
     bar.hidden = true;
-    actions.appendChild(start);
-    header.appendChild(bar);
+    const phone = onPhone(modal);
+    if (!phone)
+        desktopSelection(header, bar);
+    const hint = h('span', { class: 'zero-selection-hint', text: __xT("aTPhTlHL8w1") });
+    header.querySelector('.zero-snapshot-toolbar-main').append(hint);
     function update() {
         count.textContent = __xT("2idx-_lT") + selected.size;
         all.textContent = selected.size === snaps.length ? __xT("ATapxG43nkz") : filtered ? __xT("Y6HhTxp9vCZ") : __xT("vNp5f2");
@@ -1743,6 +1407,12 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
         active = on;
         last = -1;
         selected.clear();
+        if (phone) {
+            if (on)
+                phoneSelection(modal, bar);
+            else
+                bar.remove();
+        }
         actions.hidden = on;
         bar.hidden = !on;
         container.classList.toggle('selecting', on);
@@ -1772,7 +1442,7 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
         event.preventDefault();
         event.stopPropagation();
         const i = Number(card.dataset.pickIndex), on = !selected.has(i);
-        const from = event.shiftKey && last >= 0 ? last : i;
+        const from = !phone && event.shiftKey && last >= 0 ? last : i;
         for (let k = Math.min(i, from); k <= Math.max(i, from); k++)
             mark(k, on);
         last = i;
@@ -1787,7 +1457,7 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
             e.stopPropagation();
             setMode(false);
         }
-        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+        else if (!phone && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
             e.preventDefault();
             e.stopPropagation();
             if (selected.size !== snaps.length)
@@ -1799,24 +1469,71 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
     container.addEventListener('keydown', keydown);
     bar.addEventListener('keydown', keydown);
 }
-function buildSnapCard(snap, preset, panel, modal, viewMode) {
-    const card = h('div', { class: 'zero-snap' });
-    const snapHeader = h('div', { class: 'zero-snap-header', role: 'button', tabindex: 0, 'aria-expanded': 'false' }, h('span', { class: 'zero-snap-name', text: snap.name }), h('span', { class: 'zero-snap-meta', text: `${snap.presetName}${__xT("3FDRl_lT")}${formatDate(snap.ts)}` }));
-    const body = h('div', { class: 'zero-snap-body' });
-    let expanded = false;
-    snapHeader.addEventListener('click', () => {
-        expanded = !expanded;
+let rowShell;
+function snapshotShell() {
+    if (rowShell)
+        return rowShell;
+    rowShell = h('div', { class: 'zero-snap' }, h('div', { class: 'zero-snap-header', role: 'button', tabindex: 0, 'aria-expanded': 'false' }, h('span', { class: 'zero-snap-line' }, h('span', { class: 'zero-snap-name' })), h('span', { class: 'zero-snap-meta' })), h('div', { class: 'zero-snap-actions' }, h('button', { type: 'button', title: __xT("_Nfn00"), 'data-snap-action': 'apply' }, h('span', { text: __xT("_Nfn00") })), h('button', { type: 'button', title: __xT("cAgT_fIgCx1"), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
+        'data-snap-action': 'more', 'aria-label': __xT("cAgT_fIgCx1") })), h('div', { class: 'zero-snap-body' }));
+    return rowShell;
+}
+function buildSnapCard(snap, preset, panel) {
+    const isOther = snap.presetName !== preset.name;
+    const card = snapshotShell().cloneNode(true);
+    const snapHeader = card.firstElementChild;
+    const line = snapHeader.firstElementChild;
+    line.firstElementChild.textContent = snap.name;
+    line.firstElementChild.title = snap.name;
+    const meta = (isOther ? snap.presetName + __xT("3FDRl_lT") : '') + formatDate(snap.ts) + (snap.library ? __xT("tBgubUdf-o2vhi4DWjx") : '');
+    snapHeader.lastElementChild.textContent = meta;
+    snapHeader.lastElementChild.title = meta;
+    if (panel.appliedId && snap.id === panel.appliedId) {
+        card.classList.add('is-last-applied');
+        line.append(h('span', { class: 'zero-snap-applied', text: __xT("-RQZ4rwD6D3"), title: __xT("7aMiGOTckX_DfJ7q_U5OtmHld1l6kz0uFzzsHb837-t00HsPJDhIe2") }));
+    }
+    card.snapshot = snap;
+    return card;
+}
+function handleSnapshotClick(event, panel, preset, modal, viewMode) {
+    const card = event.target.closest('.zero-snap');
+    if (!card?.snapshot || !card.isConnected)
+        return;
+    const snap = card.snapshot, isOther = snap.presetName !== preset.name;
+    const button = event.target.closest('button[data-snap-action]');
+    if (event.target.closest('.zero-snap-header')) {
+        const snapHeader = card.firstElementChild, body = card.lastElementChild;
+        const expanded = body.classList.toggle('expanded');
         snapHeader.setAttribute('aria-expanded', String(expanded));
-        body.classList.toggle('expanded', expanded);
         if (expanded) {
             body.innerHTML = '';
             renderSnapshotDiff(body, snap, preset);
         }
-    });
-    const isOther = snap.presetName !== preset.name;
-    const applyIcon = h('i', { class: 'fa-solid fa-check' });
-    const overwriteIcon = h('i', { class: 'fa-solid fa-sync' });
-    const btnRow = h('div', { class: 'zero-snap-actions' }, h('button', { class: 'zero-btn', title: __xT("_Nfn00"), onclick: () => {
+        return;
+    }
+    if (button) {
+        if (button.dataset.snapAction === 'more') {
+            const option = (key, title, text, path) => h('button', {
+                type: 'button', title, 'data-snap-action': key, html: snapGlyph(path),
+                onclick: e => perform(key, e.currentTarget)
+            }, text);
+            const items = [
+                isOther ? option('import', __xT("9tO2QZTqAkhSth3Jv6QZW_1A6z1"), __xT("q0ZqEnrDAt0iVYNCBhc"), 'M10 4h10v16H10M3 12h12m-5-5 5 5-5 5')
+                    : option('group', __xT("OFEetz"), __xT("npM_lpgl1DW"), 'M3 6h7l2 2h9v12H3zM3 11h18'),
+                option('rename', __xT("LLZroly-"), __xT("LLZroly-"), 'm16 4 4 4M4 20l5-1L21 7l-4-4L5 15z')
+            ];
+            if (!isOther)
+                items.push(option('overwrite', __xT("X9NO0z"), __xT("A5_CUETvopGbe2"), 'M4 3h13l4 4v14H3V3zM8 3v6h8V3M8 21v-8h8v8'));
+            items.push(option('delete', __xT("WNWGjz"), __xT("V604R9_C3YA"), 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7'));
+            showActions(modal, button, snap.name, items);
+        }
+        else
+            perform('apply', button);
+    }
+    function perform(action, button) {
+        if (!card.isConnected || !_isOpen)
+            return;
+        if (action === 'apply') {
+            const applyIcon = button.firstElementChild;
             if (isOther) {
                 showConfirm(modal, `${__xT("oB6zzzInS4QfQudWq0kvWK")}${snap.presetName}${__xT("p7O9LocsN3GYWfXm1VBCamWaWR1JvKRbsSouGMjrI-u-D2")}`, () => {
                     triggerIconAnimation(applyIcon, 'zero-anim-apply');
@@ -1838,6 +1555,7 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                                     }
                                     const newList = await PresetManager.listNames();
                                     modal.innerHTML = '';
+                                    UiStateManager.save({ snapshotViewMode: 'local' });
                                     buildModal(modal, nextPreset, newList);
                                     _lastRenderedPresetName = nextPreset.name;
                                 }
@@ -1859,16 +1577,11 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                 showConfirm(modal, `${__xT("Yr9oMMi6Ev2stz")}${snap.name}${__xT("oHoliuu_uDIotIaIY-9WcGj_qS9X9bEW")}`, async () => {
                     try {
                         triggerIconAnimation(applyIcon, 'zero-anim-apply');
-                        const startTime = Date.now();
                         await SnapshotManager.apply(snap, preset);
                         if (UiStateManager.get().toastOnSnapshotSwitch === true) {
                             toastr.success(`${__xT("3bCIeuETid89qJ3s")}${snap.name}${__xT("ar3")}`);
                         }
                         const p = await PresetManager.load();
-                        const elapsed = Date.now() - startTime;
-                        const delay = Math.max(0, 600 - elapsed);
-                        if (delay > 0)
-                            await new Promise(r => setTimeout(r, delay));
                         if (_isOpen && card.isConnected && p?.name === preset.name && !modal.querySelector('.zero-confirm'))
                             renderSnapshots(panel, p, modal, viewMode);
                     }
@@ -1878,45 +1591,44 @@ function buildSnapCard(snap, preset, panel, modal, viewMode) {
                     }
                 }, true);
             }
-        } }, applyIcon), !isOther ? h('button', { class: 'zero-btn', title: __xT("OFEetz"), html: '<i class="fa-solid fa-folder-open"></i>', onclick: () => showSnapshotGroupAssignMenu(modal, panel, preset, snap) }) : null, isOther ? h('button', { class: 'zero-btn', title: __xT("9tO2QZTqAkhSth3Jv6QZW_1A6z1"), html: '<i class="fa-solid fa-file-import"></i>', onclick: () => showSnapshotMigrationModal(preset, snap, modal) }) : null, h('button', { class: 'zero-btn', title: __xT("LLZroly-"), html: '<i class="fa-solid fa-pen"></i>', onclick: () => {
+        }
+        else if (action === 'group') {
+            showSnapshotGroupAssignMenu(modal, panel, preset, snap);
+        }
+        else if (action === 'import') {
+            showSnapshotMigrationModal(preset, snap, modal);
+        }
+        else if (action === 'rename') {
             showPrompt(modal, __xT("00IZoxNU"), snap.name, (n) => {
                 SnapshotManager.rename(snap.id, n);
                 renderSnapshots(panel, preset, modal, viewMode);
             });
-        } }));
-    if (!isOther) {
-        btnRow.appendChild(h('button', { class: 'zero-btn', title: __xT("X9NO0z"), onclick: () => {
-                showConfirm(modal, `${__xT("80fNoWYN4EGMhLnKJ_TE9J-dYYK")}${snap.name}${__xT("-zOxd2")}`, async () => {
-                    try {
-                        triggerIconAnimation(overwriteIcon, 'zero-anim-overwrite');
-                        const startTime = Date.now();
-                        await SnapshotManager.overwrite(snap.id, preset);
-                        if (UiStateManager.get().toastOnSnapshotOverwrite === true) {
-                            toastr.success(`${__xT("RGbFJ6Tl")}${snap.name}${__xT("tXEn3IycW9x")}`);
-                        }
-                        const elapsed = Date.now() - startTime;
-                        const delay = Math.max(0, 600 - elapsed);
-                        if (delay > 0)
-                            await new Promise(r => setTimeout(r, delay));
+        }
+        else if (action === 'overwrite' && !isOther) {
+            const overwriteIcon = button.firstElementChild;
+            showConfirm(modal, `${__xT("80fNoWYN4EGMhLnKJ_TE9J-dYYK")}${snap.name}${__xT("-zOxd2")}`, async () => {
+                try {
+                    triggerIconAnimation(overwriteIcon, 'zero-anim-overwrite');
+                    await SnapshotManager.overwrite(snap.id, preset);
+                    if (UiStateManager.get().toastOnSnapshotOverwrite === true) {
+                        toastr.success(`${__xT("RGbFJ6Tl")}${snap.name}${__xT("tXEn3IycW9x")}`);
+                    }
+                    if (_isOpen && card.isConnected)
                         renderSnapshots(panel, preset, modal, viewMode);
-                    }
-                    catch (e) {
-                        toastr.error(__xT("KvUYUFHZAAh"));
-                        console.error(e);
-                    }
-                }, true);
-            } }, overwriteIcon));
-    }
-    btnRow.appendChild(h('button', { class: 'zero-btn', title: __xT("WNWGjz"), html: '<i class="fa-solid fa-trash"></i>', onclick: () => {
+                }
+                catch (e) {
+                    toastr.error(__xT("KvUYUFHZAAh"));
+                    console.error(e);
+                }
+            }, true);
+        }
+        else if (action === 'delete') {
             showConfirm(modal, `${__xT("urq8TLi6Ev2stz")}${snap.name}${__xT("-zOxd2")}`, () => {
                 SnapshotManager.delete(snap.id);
                 renderSnapshots(panel, preset, modal, viewMode);
             });
-        } }));
-    card.appendChild(snapHeader);
-    card.appendChild(btnRow);
-    card.appendChild(body);
-    return card;
+        }
+    }
 }
 function toggleSnapshotGroup(groupEl, presetName, sgid) {
     const header = groupEl.querySelector('.zero-group-header');
@@ -1925,6 +1637,7 @@ function toggleSnapshotGroup(groupEl, presetName, sgid) {
     const chevron = header.querySelector('.chevron');
     const isExpanding = body.classList.contains('collapsed');
     const willCollapse = !isExpanding;
+    header.setAttribute('aria-expanded', String(isExpanding));
     body.classList.toggle('collapsed', willCollapse);
     chevron?.classList.toggle('collapsed', willCollapse);
     if (sgid !== '__ungrouped') {
@@ -1944,6 +1657,7 @@ function toggleSnapshotGroup(groupEl, presetName, sgid) {
                     const otherSgid = otherGroup.dataset.sgid;
                     if (otherBody && !otherBody.classList.contains('collapsed')) {
                         otherBody.classList.add('collapsed');
+                        otherGroup.querySelector('.zero-group-header')?.setAttribute('aria-expanded', 'false');
                         if (otherChevron)
                             otherChevron.classList.add('collapsed');
                         if (otherSgid === '__ungrouped') {
@@ -1964,7 +1678,7 @@ function toggleSnapshotGroup(groupEl, presetName, sgid) {
             const groupSnaps = groupEl.pendingSnaps || [];
             delete groupEl.pendingSnaps;
             groupSnaps.forEach(snap => {
-                inner.appendChild(buildSnapCard(snap, preset, panel, modal, 'local'));
+                inner.appendChild(buildSnapCard(snap, preset, panel));
             });
         }
     }
@@ -2100,10 +1814,9 @@ function showSnapshotGroupAssignMenu(modal, panel, preset, snap) {
     const menuContent = h('div', { class: 'zero-confirm-box zero-menu-box' }, h('div', { class: 'zero-confirm-msg', text: `${__xT("0USoNLi6Ev2stz")}${snap.name}${__xT("ar3")}` }));
     menuItems.forEach(item => {
         menuContent.appendChild(h('button', {
-            class: 'zero-menu-item',
-            html: `<i class="fa-solid ${item.icon}"></i> ${item.label}`,
+            type: 'button', class: 'zero-menu-item',
             onclick: (e) => { e.stopPropagation(); menuBox.remove(); item.action(); }
-        }));
+        }, h('i', { class: 'fa-solid ' + item.icon, 'aria-hidden': 'true' }), ' ' + item.label));
     });
     menuContent.appendChild(h('div', { class: 'zero-confirm-btns', style: 'margin-top:12px' }, h('button', { class: 'zero-btn', text: __xT("kFmLF0"), onclick: (e) => { e.stopPropagation(); menuBox.remove(); } })));
     menuBox.appendChild(menuContent);
@@ -2144,7 +1857,7 @@ function renderSnapshotDiff(container, snap, preset) {
         return `<div class="${cls}"><span class="zero-diff-name">${esc(d.name)}</span><div>${statusHTML}</div></div>`;
     }).join('');
     container.innerHTML = html;
-    if (snap.samplingParams) {
+    if (snap.samplingParams || snap.additionalParams) {
         const paramsDivider = h('div', { style: 'margin: 12px 10px 6px; border-top: 1px dashed rgba(255,255,255,0.06);' });
         container.appendChild(paramsDivider);
         const labels = {
@@ -2536,7 +2249,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
     let selectedSnapshotObj = null;
     let mappingResult = null;
     let manualMappings = new Map();
-    let saveLinkages = new Map();
+    let saveMappings = new Map();
     let newEntriesState = localStorage.getItem('zero_migration_new_entries_state') || 'default';
     let newEntriesCustomStates = new Map();
     let sourcePrompts = [];
@@ -2577,7 +2290,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                         nameText = `${m.snapEntry.n || m.snapEntry.id}${__xT("3FDkUSlT")}${m.targetPrompt.name || m.targetPrompt.identifier}`;
                     }
                     else if (m.type === 'name' || m.type === 'manual_link') {
-                        matchTypeLabel = m.type === 'name' ? __xT("tlvIPuPNUkA") : __xT("bq9_laVec40");
+                        matchTypeLabel = m.type === 'name' ? __xT("tlvIPuPNUkA") : __xT("eh-_laVec40");
                         nameText = `${m.snapEntry.n || m.snapEntry.id}${__xT("3FDkUSlT")}${m.targetPrompt.name || m.targetPrompt.identifier}`;
                     }
                     else {
@@ -2753,9 +2466,9 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                     });
                     let selectVal = manualMappings.get(se.id) || '';
                     const linkChk = h('input', { type: 'checkbox' });
-                    linkChk.checked = saveLinkages.get(se.id) !== false;
+                    linkChk.checked = saveMappings.get(se.id) !== false;
                     linkChk.addEventListener('change', () => {
-                        saveLinkages.set(se.id, linkChk.checked);
+                        saveMappings.set(se.id, linkChk.checked);
                     });
                     const linkSw = h('label', { class: 'zero-switch' }, linkChk, h('span', { class: 'zero-slider' }));
                     const compareBtn = h('button', { class: 'zero-btn sm', style: 'display:none; padding:2px 8px; font-size:11px;', text: __xT("nlNw4dd3efr") });
@@ -2929,7 +2642,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
         const showParams = !decouple && (snapId === '__all_snaps_and_groups' || (!snapId.startsWith('__')));
         paramsRow.style.display = showParams ? 'flex' : 'none';
         manualMappings.clear();
-        saveLinkages.clear();
+        saveMappings.clear();
         newEntriesCustomStates.clear();
         renderMappingUI();
     }
@@ -2981,7 +2694,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
         }
         const newManualLinks = {};
         for (const [snapEntryId, targetId] of manualMappings.entries()) {
-            if (targetId && saveLinkages.get(snapEntryId) !== false) {
+            if (targetId && saveMappings.get(snapEntryId) !== false) {
                 newManualLinks[snapEntryId] = targetId;
             }
         }
@@ -3049,7 +2762,6 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                         SnapshotGroupManager.migrate(currentSourcePreset, preset.name, snapshotIdMap);
                         GroupManager.migrate(currentSourcePreset, preset.name, promptIdMap);
                         HiddenManager.migrate(currentSourcePreset, preset.name, promptIdMap);
-                        LinkageManager.migrate(currentSourcePreset, preset.name, promptIdMap);
                         if (applyToggles) {
                             const resolvedToggles = new Map();
                             preset.prompts.forEach(p => {
@@ -3073,6 +2785,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                                 resolvedToggles.set(p.identifier, isEnabled);
                             });
                             await PresetManager.batchToggleMap(resolvedToggles);
+                            SnapshotManager.remember(preset.name, null);
                         }
                         toastr.success(__xT("qbkw9Y4rPReej_qyCBQv9OJDeCe73auhg_6foX1gSGEdD2"));
                     }
@@ -3135,6 +2848,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
                     const p = await PresetManager.load();
                     const panel = overlay.querySelector('.zero-panel.active');
                     if (panel) {
+                        UiStateManager.save({ snapshotViewMode: 'local' });
                         renderSnapshots(panel, p || preset, modal, 'local');
                     }
                 }

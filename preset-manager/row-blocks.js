@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.19";
+import { T as __xT } from "../textTable.js?v=1.1.20";
 export function rowBlocks(rows, height, phoneHeight = 0) {
     if (!document.getElementById('zero-preset-manager-panel')?.classList.contains('zero-pc'))
         height = phoneHeight;

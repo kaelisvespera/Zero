@@ -1,11 +1,11 @@
-import { T as __xT, R as __xR } from "./textTable.js?v=1.1.19";
-import { watchBaselines } from "./preset-manager/baseline.js?v=1.1.19";
-import { installNativePresetFolders } from "./preset-manager/native-preset-folders.js?v=1.1.19";
-import { FOLDERS_CHANGED, bindPresetFolderLifecycle } from "./preset-manager/preset-folders.js?v=1.1.19";
-import { openUI, toggleUI, initSnapshotUI, markSnapshotDirty, flushToggles } from "./qr-snapshot/ui.js?v=1.1.19";
-import { preloadOpenai, PresetManager, UiStateManager, StreamManager } from "./qr-snapshot/state.js?v=1.1.19";
-import { init as initPresetManager, injectExtensionButton, invalidatePresetViews } from "./preset-manager/main.js?v=1.1.19";
-import { ThemeManager, applyScrollbarVisibility } from "./preset-manager/theme.js?v=1.1.19";
+import { T as __xT, R as __xR } from "./textTable.js?v=1.1.20";
+import { watchBaselines } from "./preset-manager/baseline.js?v=1.1.20";
+import { installNativePresetFolders } from "./preset-manager/native-preset-folders.js?v=1.1.20";
+import { FOLDERS_CHANGED, bindPresetFolderLifecycle } from "./preset-manager/preset-folders.js?v=1.1.20";
+import { openUI, toggleUI, initSnapshotUI, markSnapshotDirty, flushToggles } from "./qr-snapshot/ui.js?v=1.1.20";
+import { preloadOpenai, PresetManager, UiStateManager, StreamManager } from "./qr-snapshot/state.js?v=1.1.20";
+import { init as initPresetManager, injectExtensionButton, invalidatePresetViews } from "./preset-manager/main.js?v=1.1.20";
+import { ThemeManager, applyScrollbarVisibility } from "./preset-manager/theme.js?v=1.1.20";
 const MODULE_NAME = 'zero';
 const BTN_ID = 'zero-preset-btn';
 const ctx = SillyTavern.getContext();
@@ -55,7 +55,7 @@ async function triggerApiConfigLinkage(presetName) {
     const rawPreset = String(presetName).trim();
     const cleanPreset = rawPreset.replace(__xR("4fGLJb8xmdbxsz", ""), '').trim();
     const linkages = ctx.extensionSettings[MODULE_NAME]?.linkages || {};
-    let targetApiConfig = linkages[rawPreset] || linkages[cleanPreset];
+    let targetApiConfig = [linkages[rawPreset], linkages[cleanPreset]].find(name => typeof name === 'string' && name);
     if (targetApiConfig) {
         console.log(`${__xT("OItEqPnG6AGtmT7G_K18NzgLLflKThlYdvkq7urqKIqa1Rrdk-4X5z4tzjy2Ol95dhyzHbLkfPEJRtZuFhoKU4l2WuFTDJrBVOI6odVJCLfD20")}${targetApiConfig}"`);
     }
@@ -177,7 +177,8 @@ window.Zero = {
         }
         return { names: [], active: '' };
     },
-    getLinkages: () => ctx.extensionSettings[MODULE_NAME]?.linkages || {},
+    getLinkages: () => Object.fromEntries(Object.entries(ctx.extensionSettings[MODULE_NAME]?.linkages || {})
+        .filter(([, name]) => typeof name === 'string' && name)),
     setLinkage: (presetName, apiConfigName) => {
         if (!ctx.extensionSettings[MODULE_NAME].linkages) {
             ctx.extensionSettings[MODULE_NAME].linkages = {};
@@ -199,9 +200,12 @@ for (const type of new Set([event_types.PRESET_RENAMED, event_types.PRESET_RENAM
     eventSource.on(type, e => {
         if (e?.apiId !== 'openai' || !e.oldName || !e.newName || e.oldName === e.newName)
             return;
-        const saved = SillyTavern.getContext().extensionSettings.zero?.stitchOrigins;
-        if (saved && Object.hasOwn(saved, e.oldName))
+        const settings = SillyTavern.getContext().extensionSettings.zero;
+        if (Object.hasOwn(settings?.stitchOrigins ?? {}, e.oldName) ||
+            Object.hasOwn(settings?.appliedSnapshots ?? {}, e.oldName) ||
+            settings?.snapshots?.some(s => s.presetName === e.oldName)) {
             PresetManager.renameSettings(e.oldName, e.newName);
+        }
     });
 }
 installNativePresetFolders(ctx);
@@ -309,7 +313,7 @@ export async function registerZeroSlashCommands() {
             aliases: ['zero-presets', 'zeropreset', 'zero-preset-manager'],
             helpString: __xT("07XXTC8ACYCU6JcI5ObY7_O35Vdg4MIM9ZELTK"),
             callback: async () => {
-                const { showPanel } = await import("./preset-manager/main.js?v=1.1.19");
+                const { showPanel } = await import("./preset-manager/main.js?v=1.1.20");
                 showPanel();
                 return '';
             },
@@ -330,7 +334,7 @@ export async function registerZeroSlashCommands() {
             aliases: ['zerostream', 'zero-streaming'],
             helpString: __xT("4N4-RBq2hhpm4GzpL9Hk21EI8hSvPKVca4eiugtSbJasOHDW94izz24j9Bs_f51kWQgnk4hqTs4w-LwSrnCf6Rk3l22caCel"),
             callback: async (args) => {
-                const { StreamManager } = await import("./qr-snapshot/state.js?v=1.1.19");
+                const { StreamManager } = await import("./qr-snapshot/state.js?v=1.1.20");
                 const rawArg = typeof args === 'string' ? args : (args?.unnamed || '');
                 const arg = String(rawArg).trim().toLowerCase();
                 let target = undefined;
