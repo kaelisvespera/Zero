@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.20";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.20";
+import { T as __xT } from "../textTable.js?v=1.1.21";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.21";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -499,7 +499,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.20").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
@@ -872,6 +872,69 @@ export const SnapshotManager = {
             snap.name = newName;
             saveSnapshots();
         }
+    },
+    saveSwitches(snap, original, changes) {
+        const belongs = () => getSettings().snapshots?.includes(snap);
+        if (!belongs() || snap.entries !== original)
+            throw Error(__xT("2-AkbtWJstbDjSVxVt97SE-AmqAls4gYv4jLQ2BY"));
+        if (!changes.size)
+            return;
+        const byId = new Set();
+        const entries = original.map(entry => {
+            const id = String(entry.id);
+            byId.add(id);
+            const patch = changes.get(id);
+            return patch ? { ...entry, e: patch.enabled } : entry;
+        });
+        for (const [id, patch] of changes) {
+            if (!byId.has(id))
+                entries.push({ id: patch.identifier, n: patch.name, e: patch.enabled });
+        }
+        const before = { entries: original, ts: snap.ts };
+        const after = { entries, ts: Date.now() };
+        if (snap.library?.preset) {
+            const saved = snap.library.preset, target = structuredClone(saved);
+            const order = presetOrderIds(target);
+            const matched = new Set();
+            for (let i = 0; i < (order?.length ?? 0); i++) {
+                const slot = order[i];
+                const id = String(slot?.identifier ?? slot), patch = changes.get(id);
+                if (!patch)
+                    continue;
+                if (typeof slot === 'object')
+                    slot.enabled = patch.enabled;
+                else
+                    order[i] = { identifier: slot, enabled: patch.enabled };
+                matched.add(id);
+            }
+            for (const p of target.prompts || []) {
+                const id = String(p.identifier), patch = changes.get(id);
+                if (!patch)
+                    continue;
+                if (Object.hasOwn(p, 'enabled') || !order)
+                    p.enabled = patch.enabled;
+                if (!order)
+                    matched.add(id);
+            }
+            if (matched.size !== changes.size)
+                throw Error(__xT("-OS2SxNMtdlXtFdTh6j-_AXO2T3Y23riDMW"));
+            before.library = snap.library;
+            after.library = { ...snap.library, preset: target };
+        }
+        const commit = (from, to) => {
+            if (!belongs() || snap.entries !== from.entries || (from.library && snap.library !== from.library))
+                throw Error(__xT("7gq7YQmK3joJk0ohc-pS8-njLvWAK0"));
+            Object.assign(snap, to);
+            try {
+                saveSnapshots();
+            }
+            catch (err) {
+                Object.assign(snap, from);
+                throw err;
+            }
+        };
+        commit(before, after);
+        HistoryManager.recordCopy(redo => redo ? commit(before, after) : commit(after, before));
     },
     async overwrite(id, preset) {
         HistoryManager.record();

@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.20";
-import { presetOrderIds, readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.20";
+import { T as __xT } from "../textTable.js?v=1.1.21";
+import { presetOrderIds, readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.21";
 const idOf = row => typeof row === 'object' ? row?.identifier : row;
 export function prepareTarget(saved, manager, shared) {
     const target = structuredClone(saved);

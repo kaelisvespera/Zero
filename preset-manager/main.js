@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.20";
-import { rememberPreset } from "./baseline.js?v=1.1.20";
-import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.20";
-import { PresetManager, HistoryManager, UiStateManager } from "../qr-snapshot/state.js?v=1.1.20";
-import { syncTheme } from "./utils.js?v=1.1.20";
-import { ThemeManager, BUILTIN_THEMES, applyScrollbarVisibility } from "./theme.js?v=1.1.20";
-import { mountLayers, raisePanel, lowerPanel } from "./layers.js?v=1.1.20";
-import { initDesktop, prepareDesktopStyles } from "./desktop.js?v=1.1.20";
-import { WindowManager } from "./window.js?v=1.1.20";
+import { T as __xT } from "../textTable.js?v=1.1.21";
+import { rememberPreset } from "./baseline.js?v=1.1.21";
+import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.21";
+import { PresetManager, HistoryManager, UiStateManager } from "../qr-snapshot/state.js?v=1.1.21";
+import { syncTheme } from "./utils.js?v=1.1.21";
+import { ThemeManager, BUILTIN_THEMES, applyScrollbarVisibility } from "./theme.js?v=1.1.21";
+import { mountLayers, raisePanel, lowerPanel } from "./layers.js?v=1.1.21";
+import { initDesktop, prepareDesktopStyles } from "./desktop.js?v=1.1.21";
+import { WindowManager } from "./window.js?v=1.1.21";
 let _contrast = null;
 let _stitch = null;
 let _manage = null;
@@ -81,15 +81,15 @@ export function applyAvoidStatusbar() {
 }
 async function loadModules() {
     return modulesPending ??= Promise.all([
-        import("./contrast.js?v=1.1.20"),
-        import("./stitch.js?v=1.1.20"),
-        import("./manage.js?v=1.1.20"),
-        import("./checker.js?v=1.1.20"),
-        import("./editor.js?v=1.1.20"),
-        import("./regex-tab.js?v=1.1.20"),
-        import("./find-replace.js?v=1.1.20"),
-        import("./regex-lab.js?v=1.1.20"),
-        import("./drag.js?v=1.1.20"),
+        import("./contrast.js?v=1.1.21"),
+        import("./stitch.js?v=1.1.21"),
+        import("./manage.js?v=1.1.21"),
+        import("./checker.js?v=1.1.21"),
+        import("./editor.js?v=1.1.21"),
+        import("./regex-tab.js?v=1.1.21"),
+        import("./find-replace.js?v=1.1.21"),
+        import("./regex-lab.js?v=1.1.21"),
+        import("./drag.js?v=1.1.21"),
     ]).then(modules => { [_contrast, _stitch, _manage, _checker, _editor, _regex] = modules; })
         .catch(error => { modulesPending = undefined; throw error; });
 }
@@ -803,7 +803,7 @@ function ensurePanel() {
         $('#zero-setting-win-show-mode-btn').prop('checked', checked);
         ws.showWinModeBtn = checked;
         UiStateManager.save({ showWinModeBtn: checked, windowState: ws });
-        import("./window.js?v=1.1.20").then(m => m.WindowManager.applyWindowMode());
+        import("./window.js?v=1.1.21").then(m => m.WindowManager.applyWindowMode());
         toastr.success(checked ? __xT("3OGp2rJ4ONVMjXy9cfFoGji67qLjdz") : __xT("3OouezzxONVMjXy9cfFoGji67qLjdz"));
     });
     $settingsTab.on('change', '#zero-setting-ui-show-win-min-btn', function () {
@@ -813,13 +813,13 @@ function ensurePanel() {
         $('#zero-setting-win-show-min-btn').prop('checked', checked);
         ws.showWinMinimizeBtn = checked;
         UiStateManager.save({ showWinMinimizeBtn: checked, windowState: ws });
-        import("./window.js?v=1.1.20").then(m => m.WindowManager.applyWindowMode());
+        import("./window.js?v=1.1.21").then(m => m.WindowManager.applyWindowMode());
         toastr.success(checked ? __xT("8gFPgc5rur3499IitlhwscfFc_P0Yv0ms21") : __xT("8ga5y2Sdur3499IitlhwscfFc_P0Yv0ms21"));
     });
     $settingsTab.on('change', '#zero-setting-ui-ball-autohide', function () {
         const checked = $(this).is(':checked');
         UiStateManager.save({ enableBallAutoHide: checked });
-        import("./floating-ball.js?v=1.1.20").then(m => m.FloatingBall.updateAutoHideState()).catch(() => { });
+        import("./floating-ball.js?v=1.1.21").then(m => m.FloatingBall.updateAutoHideState()).catch(() => { });
         toastr.success(checked ? __xT("W7BkoseKMDq0aaxd-EqBnf6ncgj") : __xT("W7wFQ7BXMDq0aaxd-EqBnf6ncgj"));
     });
     $settingsTab.on('change', '#zero-setting-ui-show-stream-btn', function () {
@@ -1109,7 +1109,7 @@ function ensurePanel() {
     $('#contrast-standalone-regex').on('click', async () => {
         const nameA = $('#contrast-preset-a').val();
         const nameB = $('#contrast-preset-b').val();
-        const { showStandaloneRegexManagerModal } = await import("./utils.js?v=1.1.20");
+        const { showStandaloneRegexManagerModal } = await import("./utils.js?v=1.1.21");
         showStandaloneRegexManagerModal(nameA, nameB, () => _contrast.performAutoMatch(true));
     });
     const autoMigrateInit = UiStateManager.get().autoMigrateBoundRegex !== false;
@@ -1506,7 +1506,7 @@ function ensurePanel() {
         }
         const items = selectedIndexes.map(idx => window.zero_stitch_promptsA[idx]);
         const nameA = $('#stitch-preset-source').val();
-        const { showCollectModal } = await import("./utils.js?v=1.1.20");
+        const { showCollectModal } = await import("./utils.js?v=1.1.21");
         await showCollectModal(items, nameA || window.zero_stitch_sourceName);
         $('.stitch-item-cb').prop('checked', false).first().trigger('change');
         _stitch.resetStitchBatchMode();
@@ -1581,7 +1581,7 @@ function ensurePanel() {
         if (!pA)
             return;
         const nameA = $('#stitch-preset-source').val();
-        const { showCollectModal } = await import("./utils.js?v=1.1.20");
+        const { showCollectModal } = await import("./utils.js?v=1.1.21");
         await showCollectModal(pA, nameA);
     });
     document.getElementById('stitch-list').addEventListener('contextmenu', e => {
@@ -1853,12 +1853,12 @@ export function init() {
             const pm = ctx.getPresetManager ? ctx.getPresetManager('openai') : null;
             const presetName = pm ? pm.getSelectedPresetName() : '';
             if (!presetName) {
-                import("./utils.js?v=1.1.20").then(m => m.syncBoundRegexOnPromptToggle(null)).catch(() => { });
+                import("./utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(null)).catch(() => { });
                 return;
             }
             const presetObj = pm.getCompletionPresetByName(presetName);
             if (!presetObj || !Array.isArray(presetObj.prompts)) {
-                import("./utils.js?v=1.1.20").then(m => m.syncBoundRegexOnPromptToggle(null)).catch(() => { });
+                import("./utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(null)).catch(() => { });
                 return;
             }
             let promptId = $el.closest('[data-id]').data('id') ||
@@ -1873,24 +1873,24 @@ export function init() {
                     promptId = matched.identifier;
             }
             if (promptId) {
-                import("../qr-snapshot/state.js?v=1.1.20").then(({ resolvePromptConstraints, PresetManager }) => {
+                import("../qr-snapshot/state.js?v=1.1.21").then(({ resolvePromptConstraints, PresetManager }) => {
                     const resolvedMap = resolvePromptConstraints(presetName, new Map([[promptId, enabled]]), presetObj.prompts);
                     if (resolvedMap.size > 1) {
                         PresetManager.batchToggleMap(resolvedMap).catch(() => { });
                     }
                     else {
-                        import("./utils.js?v=1.1.20").then(m => m.syncBoundRegexOnPromptToggle(resolvedMap, presetName)).catch(() => { });
+                        import("./utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(resolvedMap, presetName)).catch(() => { });
                     }
                 }).catch(() => {
-                    import("./utils.js?v=1.1.20").then(m => m.syncBoundRegexOnPromptToggle(null, presetName)).catch(() => { });
+                    import("./utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(null, presetName)).catch(() => { });
                 });
             }
             else {
-                import("./utils.js?v=1.1.20").then(m => m.syncBoundRegexOnPromptToggle(null, presetName)).catch(() => { });
+                import("./utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(null, presetName)).catch(() => { });
             }
         }
         catch (e) {
-            import("./utils.js?v=1.1.20").then(m => m.syncBoundRegexOnPromptToggle(null)).catch(() => { });
+            import("./utils.js?v=1.1.21").then(m => m.syncBoundRegexOnPromptToggle(null)).catch(() => { });
         }
     });
 }
@@ -1921,7 +1921,7 @@ export function resetPreferences() {
 export function renderSettingsTab() {
     const panel = document.getElementById('zero-tab-settings');
     if (panel && !panel.querySelector('.zero-update-notes')) {
-        panel.insertAdjacentHTML("beforeend", __xT("cvZlwsOfjdHYTfON_JHsgwZEpeCYUHAOK0DzmDxtI3x_fRSTQe8rcZFomxGeUzslWD89OnMS5BaD9_cuBPlMr91HYhqza96Sp2GBRa4pk_UaOOZOjQduXDDocQjk8eaepQmbisK5MnrLk69tfbfLqz5VpBtbgma-YNtpdRKhJpCua8FGJlw5KwpOEPIRFEn60nvhHVtQ8TuDWKw-I5pNnI8vgyLkO1sRodH8Sde21_D0gH17pyD2TwKNSoeS-zaUtoJdRaWwsZQp_Hr-DGKq3VzU24M4vLNm6j5Qn--3A1ELlo2UVqXqG7DSiXUv2pgcejuWaxwZu4pHMBh3l_R6krLU072zsBiCc8HxMVV7fhU3DDYo_QH8n2Q3pQ6IpVrrJIN5fQzXZfKQ7kdG39JIZ4OG-v2wPEirC1kV9U-rLMW66hNpeK7h12AnjO3vj6JGGAfESwQTjv-NtJCRYFoQMw8AVzsQ60eaX04s9ydJyN6EtwcN1fJ23sZBWd6b3hzq692_B6_3IJKVnv4ca2JLZ_xweGPl8tZVAu2dPAxc_XWpr59Uct5Xk7sA9efSPBxtFNIezeRaqaFZ8qHeXbtW0U6f9Jgu-mynCS29USSDcFQwJqs8p_DStDcbVR6BANxf14ufCeJ75NFH100DdMGiBqLWZBLTOVufrwGVCmg1bkz38N5O90XUa_MB_dgvzslNA-SLOj76iLjaDkXkm9g9XJtUFxEzA0KMt6xsPJVULZp7UID3zMbgFkyKvPi6cazR_jj5CSpXvK6oD4zHmuSK822dclGBjseh5zImWcG4flvJCO4aeSSViYxWsd9Von4ur-CqN7oi2vUGPGCdhmCqn8qsIwrGZyMozbx_po6Yw32pUKzWuPaTaILtf52ZppSBdyVHeh_97hS5VS3hWIw_FnTDmsYywCBQipDIFPRAwSfojP9Le2nWbYtBl2LVsYGAnBXObzBmbxfiLC81rza2l94tvy1dQZsJ8h0cTLjK0cNfBvpqod8AtfOKGBXN47i-SRwEPxY3rioxQYvd8m07fWnF0KZJw8PKlGomWSIxKlm5gIbio-ovdLPWmjLy824nchy-02YPENTCepFBdLy7Ut6KhbJKpK-vPJfZ7NhOwbAuRKhbePuD38uuEb-FT2Y-1aTJaEay_TEfd5fU_he_HDJdOuA2YDUtiX3XefbjdmNlzmpbwfua-PYZodnYtdMbpjq2BmNcVwfDcHGNAxwJj0uCosySIrHZTQZyPYI19Fs5HFx7fw0A1hfAJcZi9TTaf7GJ0BiPaK4lD6DvlSWhD8hIlt-7ORd4K7GL4ssmxIWBZB6nnNfbYQH5Rd7DRHvyigF9n2ebx58z_9HxUKKrpZtj47dpuWWV7chzcjNZth3iZwBeqKCuPJN9Xjh8qAx69nJsShZyzC8m7IgfExqGXLvcoCLuCPLJ8cTTNbp4RfWQGmEM5QEkllddAzhxW5FHJVIfwJTLD-qQMHaTtn26Maq2D8e6SELrDkFODGyk3zq6bglPmyAa-_rLdmGGlxHOCuOd5dygPDZkdlUKIQYRstuGzJ15h4tQ-NJO3Goyke1plVN3oKdmfERTGqayMVxSm_gyNWCjNv8l86MG4wmKsUvdv92zICn9zOWyPqAwxedDZICt_WF4T_AbZ4-oHW4dzRcOUuqIGIY5DpeMTcxT9tecxhqmM96xpdE9otox5Goem5mru8JFgaLTmxczFJrcyekTjuq-JQHln0gpTL1KIgNvH8q4g4AMjz1NKMjIEy6MTGwueQSO1Euwa1Ur4qzkRGufQiPaPqjyaw90FP4Dy0_9JK0ASMRwzOYnma4ViaTDm3dVsXnN_f58Z6VFybsW_frNx--ZI4nWBHmValuNIWx7393GsJ3CM6PVJ8xF_gpM8U1hkRY15pJM8mt8SrrQ--ib7RTH0FuFt1gOHuL7YSRlECHwppBDLcD-PKSyHqbI8t5AJcaLhcdo1_bWbariozDmefIGrBMuGEnFGupi6T0EYWajYA3taSGFWsTKp2DfCgxolQI0p2HMZGj2sUo4UZDJHFmUkvucAkQfymlBEAnrjXJ4rrA3C8mc-a0jP8m2-8C4OW0i7vrikR1XIkT9JUJEVWrNNbFQ9x1_acg7aIxxYf36-c1HhakAjp8RidOBnfQrU3tO1ggajNLBrOIMAGALbkmKVesHKWY2hNhyhmEp2tdmZYFOiix9xYf_lLYi-WocdHlfo6u5QMskz-AjcjAZevYZDZvtvzD2ZRTx4cPMJjnN61cwDvt3_G167QVU4ROLCWsA7wROclcpQOnJ8fYpNDMMVpmJHAQqqc9WfJF_OzfwviGoWemEpXsXk4lETqE-nMLwrJaTsFCpu9709Su6FLeORG9_rNenw10uhVZY-K-GnPdXJjNvThzXks_oPWG0hSu9HV5Csn78DB0gMbvQDDxc3lckN3XyMCUfxlpPThE7Fejnt_d-Hjv6fwtyYjrcUNDqsgMBKRFkU6HOUr2z3yutphm2DrtwDOMbHO9MMxPFykPjYQl75Ou39lX0s38Ww8SibzGfQecU00tJhC8dRxsPVLl8q7ITzh7fW08YE2i1wfcVtmV-RjT_LQoGy8h3ER5EtAVg2G7CX380ngnf6LfC-1UOoRs0j_HzKotxlKLhw-M2AuRP_iUoCYH7TDVjV6eSM6JY3p4hCWUviofXMPWF_nJH_B6kckS6ZIdRiwlbVcefeQHi9KTY4preIQbUK-52hILa_MImu4f9TQpCFJ6hm2A1ytHr3wIbP1Bl3CMCEtfjt65LUX5Fx7vpwEwcxUsS3BVJa0uE-wjzGdGsV1ztji1gIGSYU8THxRtZE7t-iH8FY5wzYvr3IQwqP8BStgKGg8VDgn06F7OaZDS2dhCTbjv6z7T_H5ePvFURPuBfsORNRH3MNbjlvnqEryOVe-dEQ870oOnWX6h8-9CwMb1ozOH08eEt9B_JLTNywhgpsCZL414zoC9yrmcLPkg8bpc-wTl45plI08XlkxdTJUjW4G8S7jdmDRXiWL5FQ4arcF08nuuoJ6lvPYUq1h9lI6TLuknB0y5KhguJ0JheLm93Ajv2I_BIOYV-wEhmaYp9rD4Fa3DTVI8RhvptoaCHiaAOXji916Is3HqX5k1EhOzib-tRY0JeL10"));
+        panel.insertAdjacentHTML("beforeend", __xT("GePjiNQXggdOjre6IXIsX-gnca2t8fGDLGdXuYhimLKFOZ2t1iIRWl2-1C8Xq-duBrUrtS7go5cA6GFbJCX8JUJJPFw_J5_eVOAW68SkK3IQcVP2ucIN7pPS8tRY6FVdIWMgIgLUYh59cvWz1xsx-wNY7FfmJsyoih0krM9-xtf3G_xBiHHD_bGR8fxppiPqLuTakK4Bvt833t1jFVoo-bOv8PKRC0h3ypoD72ara_lvEb21_t9ulLqRfrTfoEi3s7q-f9EZCsClacz2dvkBev8aTQLbJy0TFg64ieOX7K1oOIIsgss_33d57xeg7ivJ8EXd7wd2tS_05KU-a0a4IbT2v_ae0EJHXq4tflcf3vMSJW-R1iAZ-IHFAm1hotuWcQtcHOp-7-9607DPhIxndBGjdAe7KYHMW2lkprND7qstuSlBrBRtllrx29HP1oal7Gl4QBxY7KpZpXhoGyxwaSbdq-lCtpRTbov3x1r4gM3jC1_D6Qiu2oLaRxg5qxIMe0iVFsoYYJVNW59Xp8IVhDdEp3sRujQKY1gHtibioSmuVJfqWhQpzzfpgBT4JT9scCaUl2uuubZA926L6vw6d717QeLizs8tEPSJKSfAkBPgDKVwOSDw5Vz43lrgdu4mcVw7sHSwhYpmqzuUGBoSHM34teTtc87wdVIiUzdZcr2dDx6dGrvYydDYPJpHFjQ7rO0OL_86cl8Eutoy7jBaHakcNSNaGEe0G9CCweqqdrdBh2EtN1kV6MMNb7R0ixAXwcsGVR3PVMNEdy9yBSnYsSxiO-JpVDonX-jmUmixE4oJZyS5EUkq24iZkPy9vcMS5ru0Y6k3BsSBDQ56ME7RWsirqdUn_xataJG6TnnzN-sMATs_x-EfgNdItm9dPXGhUzY0m4vFrWbHqroX_22sBpYKy3wQouZjs8_yvt3VFxhHa4xV4bQaOA1QAOLA9hfqI_nCOc3VAGMZHoxfieSLIqB1oOk_So0Wj3fhDyEwCbtsK2H3zh6OzxR4vMZj8SBF_RvVCEJWWnBgzfLPfObgP1-bb6Vf7oXVq9X5HCdr5HC8U4yupfmrc7LMIXI2QO1q06nSkUYfcPEpnM1GgBL8uuIiHfEZCwyDcuroguacTCnfnpDrIXNKzgftGQiRBEQw-ayLajebY_jsazKMWqvRwfu30obRM6hug9WxY5HULPYMAnDRuRO14Qd0VRX9PhxGBzpP4P2KtH8XJmdq85srTqukbqlIgQZyIl9llmktWBadRmTxqv_4P24rQwCW3rT55p8_u4I52bwuDajPnmgK6Z4fHOQ-OzO2dbUJRG4Rq4pIazRUOnW_npYj1ox4xYKlzkVzA7qg6t0jRYHAu8A5GtiOH1OOBlqWfs9HPmb4JANgggtjLaisXVsk806hiqUqC0a8i0JcJwwEAK7Dig4hP8AKWjMEWWqHPnYZD1pK7J4JICs0wpGt-5Reus6Nj_Jamqr_cK5ENerT2uLVpQk9gbrNcv4ALSKWcEWP97FiLX9ayP7OI_Zqai33jvj4-NRczP65lJqqlbBqclU0UCQuwjXpENjXgKtN1iPo5yyHl4ZwCRAWVcEQagHauhbMJtfomIKvPSNV5UyK2uBJpSKhtmVZfBPhcd_jgB9Z8g7cdAWWG30sgz0aCZh87g6fZBmxlPNbc2k-xa5sw3z6FoPxEQaNZ9yAhMJXZS7u0SXiT6VEVw3KSBZJBYEHOmyY2QxILvLbLCsMYpYKcbXPfp1QnZRdPMboIhgQCqmDh2Puo3JiKSkmfUEeNfiltAUNn3WM18-GYSw4PLONgx1Jdq5PnlXvaUTIp_lmZhXafJa3fbmjDcDhpMJlaOvzR82oWX2RpVl8WBMhzmLl3A0PlHbp2iZBGtQVBRvk2vSy9sOcpgTMCdgX_q9VjH1HZ09jrkEXbOQK-GuN7aJ5PjSpCFQsvFYP0gBqLy-O9kpVw5pGu_PHIh2gstfeRt_K5g4iz__6_Js44KIa8CwVm9eMSNUeg6PkBlVmBNs-NUSar3xkvsRyJRZ5FWyAn4Wk2PM4x6rU_BAjZJkBhdqUhVG7xIDNmyx__o4Kf6G8xP-PhsxNlPauTtZn8v6-RlQHcs2zPmPp9vyBMz4DruWFKjB2_NBv5Sg2pPZ0Kn76rpUtaVgEgS5bfYpxDA1SQ8N7ybfNJAO9K8t3-SMs_DahKDBrru5qIHTarht1KXU79C8B0nqrgzFxHUcXPcta5H-7eEh3B_SVzu7Iz3YpHJkqkvbrnCPPeNp-NEPRJZxsKqZicVMy_-SS9_dfZZrSOS2CrvV4Q_QPjypk8bozCWixCQMbRGEcXAKQcxPnXAy1xqvtbxMG2BcNcgePpohM3dMUcCiCAFvhq40Ser47GAYm-F1JNRA2NOp15YFO8-WOd4gFW_LV34IZuuxvb5Lw9zeMAfWoVkI8BooVa9WNtvoM_5cIuYnBqYsLoikuhCIvsuJ4Zwe0iRXYTxdCgUSaVlUZU0KLlgUUK8UwlJe_WDYuyiuAnjLJAbFTBD-ersNhYWEMlUfUAQKZ-u6b-c-MHjGKuiSxxEyzIyQwRK39dJY0nPRt5V-NaXXHiL5Q7Jh6NW3CE_ep75xY1fEFjN7dTpbcJleuyiRO9nHBKbpd2TidXI7YIIRLFItT4TjJthTl9CpPJnGXZ32o2SGxnatIY0LVvc_7SFreuyvMYlcAtVai3hYd2lWF0lHtZtHWe9_fKvIqepr1LLpEV7mu83XwVcX7XxTo88QtB66LKdqwgOUJiPzqplodNIFN5ItUi-fHujQsXOKddi71G2ArKSUsB5t7ZveBhFm-nNll9amnbyl5e2ykGTdi6UcG4hxcdssVur7M65hTbgzdrJS5ZE22xIRRHxiBN4xrYT6xLylIPuaHJBLycdcOqWx_B5znoD6237ObnOuji0Bgbv9L365JmJpd201gyvuInQT29I19enZCYAklFdizt_Qgpbd7p840iPtImpB0Wum-z527E9VUawG4hiMK2IzJ6mJZHxhiR-l2y7EWowRyNEmTYM_dstzt2PrggEIVwvq71pLGbyHP4q-q5UIBENcC1_mW9Jaro_yjiVVkCBJKZU90ijc2xaDn_VfXMgRCN-WgRxjOxaEkc5fRFmVCGx53arCIDrDZfnxlL7zNIUuPtZjMVjo_7nJQqIA"));
     }
     const isDecouple = UiStateManager.get().decoupleJailbreak === true;
     $(`input[name="zero-setting-decouple"][value="${isDecouple}"]`).prop('checked', true);

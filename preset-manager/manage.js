@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.20";
-import { popupChoices } from "./migration-picker.js?v=1.1.20";
-import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.20";
-import { ALL_PRESETS, LOOSE_PRESETS, bucketPresets, getPresetFolders, movePresets, removePresetFolder, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.20";
-import { PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.20";
-import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.20";
-import { populatePresetSelects, getPresetsList } from "./main.js?v=1.1.20";
+import { T as __xT } from "../textTable.js?v=1.1.21";
+import { popupChoices } from "./migration-picker.js?v=1.1.21";
+import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.21";
+import { ALL_PRESETS, LOOSE_PRESETS, bucketPresets, getPresetFolders, movePresets, removePresetFolder, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.21";
+import { PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.21";
+import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.21";
+import { populatePresetSelects, getPresetsList } from "./main.js?v=1.1.21";
 let activeFilter = ALL_PRESETS;
 let renderTicket = 0;
 const desktop = () => document.getElementById('zero-preset-manager-panel')?.classList.contains('zero-pc');
@@ -421,7 +421,7 @@ export async function createBook(name, source) {
     const pm = SillyTavern.getContext().getPresetManager('openai');
     if (freeName(name, new Set(namesOf(pm).map(n => n.toLowerCase()))) !== name)
         throw Error(__xT("6ynpJKB_ajLjhkWIuhw4pB-6gn1"));
-    const view = source && (await import("./migration.js?v=1.1.20")).readView(pm, source);
+    const view = source && (await import("./migration.js?v=1.1.21")).readView(pm, source);
     const data = view ? view.draft.target : { prompts: [], prompt_order: [{ character_id: 100001, order: [] }], extensions: { regex_scripts: [] } };
     HistoryManager.record();
     await addPreset(pm, name, data);
@@ -459,7 +459,7 @@ export async function handleBatchImport(files) {
             toastr.error((files.length - added.length) + __xT("-0BQAUIDnxj9AxvOwIIGlz"));
         return;
     }
-    const { overlayParent } = await import("./layers.js?v=1.1.20");
+    const { overlayParent } = await import("./layers.js?v=1.1.21");
     const root = document.createElement('div');
     root.id = 'zero-library-report';
     root.className = 'zero-pc-overlay';

@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.20";
+import { T as __xT } from "../textTable.js?v=1.1.21";
 export const touchLayout = () => innerWidth < 800 || touchDevice();
 export const touchDevice = () => (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse) and (hover:none)').matches) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

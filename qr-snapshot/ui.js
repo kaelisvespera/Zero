@@ -1,11 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.20";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.20";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.20";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.20";
-import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.20";
-import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.20";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.20";
-import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, showActions, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.20";
+import { T as __xT } from "../textTable.js?v=1.1.21";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.21";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.21";
+import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.21";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.21";
+import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager, StreamManager } from "./state.js?v=1.1.21";
+import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.21";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.21";
+import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.21";
 let releaseViewport;
 let overlay = null;
 let _scrollSaveTimer = null;
@@ -74,17 +75,6 @@ function showConfirm(modal, msg, onYes, requiresSetting = false) {
         }
     });
     modal.appendChild(box);
-}
-function triggerIconAnimation(iconEl, className) {
-    if (!iconEl)
-        return;
-    iconEl.classList.remove(className);
-    void iconEl.offsetWidth;
-    iconEl.classList.add(className);
-    iconEl.addEventListener('animationend', function handler() {
-        iconEl.classList.remove(className);
-        iconEl.removeEventListener('animationend', handler);
-    });
 }
 function showPrompt(modal, msg, defaultVal, onOk) {
     const input = h('input', { class: 'zero-input', type: 'text', value: defaultVal || '' });
@@ -425,14 +415,14 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.20").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.21").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
 export function restoreSnapshotUI() {
     lastSnapshotRestoreTime = Date.now();
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.20").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.21").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     openUI();
@@ -449,7 +439,7 @@ export async function openUI() {
         searchDebounceTimer = null;
     }
     UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.20").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.21").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
@@ -552,6 +542,7 @@ export function toggleUI(forceState) {
     }
 }
 export function closeUI() {
+    closeSnapshotEditor(undefined, true);
     disableClickOutside();
     const now = Date.now();
     if (now - _lastToggleTime < 150 && !_isOpen)
@@ -560,7 +551,6 @@ export function closeUI() {
     PresetManager.flushNativeRender();
     releaseViewport?.();
     releaseViewport = null;
-    modal?.dismissActions?.();
     modal?.clearSwipe?.();
     clearStreamSync();
     clearTimeout(searchDebounceTimer);
@@ -620,8 +610,8 @@ export function closeUI() {
 }
 const snapGlyph = path => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 function buildModal(modal, preset, listInfo) {
+    closeSnapshotEditor();
     const phone = onPhone(modal);
-    modal.dismissActions = null;
     clearStreamSync();
     clearTimeout(_scrollSaveTimer);
     searchQuery = '';
@@ -714,7 +704,7 @@ function buildModal(modal, preset, listInfo) {
     function expandSearch() {
         searchWrap.classList.add('expanded');
         const header = modal.querySelector('.zero-header');
-        if (header && !phone)
+        if (header)
             header.classList.add('searching');
         searchBtn.innerHTML = snapGlyph('M21 12H3l7-7M3 12l7 7');
         searchBtn.title = __xT("kD8VWz");
@@ -751,7 +741,7 @@ function buildModal(modal, preset, listInfo) {
     });
     const header = h('div', { class: 'zero-header' });
     searchBtn.classList.add('zero-snapshot-search');
-    import("../preset-manager/window.js?v=1.1.20").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.21").then(({ WindowManager }) => {
         if (phone || !header.isConnected)
             return;
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
@@ -794,7 +784,7 @@ function buildModal(modal, preset, listInfo) {
     const windowState = UiStateManager.get().windowState || {};
     const showWinModeBtn = windowState.showWinModeBtn !== false && UiStateManager.get().showWinModeBtn !== false;
     const showWinMinimizeBtn = windowState.showWinMinimizeBtn !== false && UiStateManager.get().showWinMinimizeBtn !== false;
-    const toolButtons = [];
+    const headerButtons = [];
     let modeButton, minimizeButton;
     if (!phone && showWinModeBtn) {
         const curWinMode = UiStateManager.get().snapshotWindowMode || 'fixed';
@@ -840,7 +830,7 @@ function buildModal(modal, preset, listInfo) {
         });
     }
     if (isOpLogEnabled) {
-        toolButtons.push(h('button', {
+        headerButtons.push(h('button', {
             class: 'zero-op-log-btn',
             title: __xT("M7l5vkkEzAR_ya6SWwUjCJGGbD8XFtWX19_vD-dM11K"),
             html: snapGlyph('M4 10a8 8 0 1 1 2 8M4 4v6h6m0-3v5l3 2'),
@@ -875,18 +865,18 @@ function buildModal(modal, preset, listInfo) {
         streamBtn.updateState = updateStreamBtnState;
         if (_isOpen)
             listenStream(streamBtn, updateStreamBtnState);
-        toolButtons.push(streamBtn);
+        headerButtons.push(streamBtn);
     }
-    toolButtons.unshift(h('button', {
+    headerButtons.push(h('button', {
         class: 'zero-manage-btn',
         title: __xT("1ab4eZfqu0PHjYHE"),
         html: snapGlyph('M3 5h5v5H3zM13 5h8M3 14h5v5H3zM13 14h8M13 19h8M13 10h8'),
         onclick: () => {
             closeUI();
-            import("../preset-manager/main.js?v=1.1.20").then(m => m.showPanel());
+            import("../preset-manager/main.js?v=1.1.21").then(m => m.showPanel());
         }
     }));
-    toolButtons.push(h('button', {
+    headerButtons.push(h('button', {
         class: 'zero-save-btn',
         title: __xT("I1UwtLrDA5JxJDNCBhc"),
         html: snapGlyph('M4 3h13l4 4v14H3V3zM8 3v6h8V3M8 21v-8h8v8'),
@@ -912,49 +902,21 @@ function buildModal(modal, preset, listInfo) {
             }
         }
     }));
-    if (phone && minimizeButton)
-        toolButtons.push(minimizeButton);
-    const labels = { 'zero-manage-btn': __xT("KJDGgLHsc9K"), 'zero-op-log-btn': __xT("o3BgK5E8xf1"), 'zero-stream-btn': __xT("g3It3rFq-VA"),
-        'zero-save-btn': __xT("I1UwtLrDA5JxJDNCBhc"), 'zero-snapshot-min-btn': __xT("Z0kUzN8h") };
-    for (const button of toolButtons) {
-        const label = labels[button.classList[0]];
-        button.dataset.tool = label;
-        button.setAttribute('aria-label', label);
+    for (const button of headerButtons) {
         button.type = 'button';
+        button.setAttribute('aria-label', button.title);
     }
-    const store = h('div', { class: 'zero-tool-store', hidden: '' }, ...toolButtons);
-    const toolsButton = h('button', {
-        type: 'button', class: 'zero-snapshot-tools', title: __xT("JaACMJdxKwA"), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
-        html: snapGlyph('M3 6h5m4 0h9M8 3v6M3 12h11m4 0h3m-7-3v6M3 18h4m4 0h10M7 15v6'),
-        onclick: () => {
-            const panel = modal.querySelector('.zero-panel');
-            const extra = [];
-            if (panel.scope === 'other' || (phone && modal.classList.contains('zero-short'))) {
-                const add = (text, icon, onclick) => extra.push(h('button', { type: 'button', title: text, html: snapGlyph(icon), onclick }));
-                add(__xT("PA5639_C3YA"), 'M12 4v16M4 12h16', panel.newSnapshot);
-                add(__xT("QCuuPqfU3fA"), 'M10 4h10v16H10M3 12h12m-5-5 5 5-5 5', () => showSnapshotMigrationModal(preset, null, modal));
-                add(__xT("0TtVZmHsc9K"), 'M3 6h7l2 2h9v12H3z', () => {
-                    if (panel.scope === 'other') {
-                        UiStateManager.save({ snapshotViewMode: 'local' });
-                        renderSnapshots(panel, preset, modal, 'local');
-                    }
-                    showSnapshotGroupManager(panel, preset, modal);
-                });
-            }
-            showActions(modal, toolsButton, __xT("JaACMJdxKwA"), [...toolButtons, ...extra], store);
-        }
-    });
     const close = h('button', { type: 'button', class: 'zero-close-btn', title: __xT("dasKRJ_C3YA"), html: snapGlyph('M6 6l12 12M18 6 6 18'), onclick: closeUI });
     if (phone)
-        phoneHeader(header, select, searchBtn, toolsButton, close, searchWrap);
+        phoneHeader(header, select, searchBtn, headerButtons, minimizeButton, close, searchWrap);
     else
-        desktopHeader(header, select, searchBtn, toolsButton, modeButton, minimizeButton, close, searchWrap);
-    modal.append(header, store);
+        desktopHeader(header, select, searchBtn, headerButtons, modeButton, minimizeButton, close, searchWrap);
+    modal.append(header);
     popupChoices(header, [select], phone);
     const content = h('div', { class: 'zero-content' }, panel);
     modal.appendChild(content);
     panel.onkeydown = e => {
-        if (e.defaultPrevented || !e.target.matches('.zero-snap-header,.zero-snap-group-header') || (e.key !== 'Enter' && e.key !== ' '))
+        if (e.defaultPrevented || !e.target.matches('.zero-snap-group-header') || (e.key !== 'Enter' && e.key !== ' '))
             return;
         e.preventDefault();
         e.target.click();
@@ -969,9 +931,9 @@ function buildModal(modal, preset, listInfo) {
             SillyTavern.getContext().saveSettingsDebounced();
         }, 400);
     };
-    const top = UiStateManager.getScrollPos('snapshots');
+    const top = (!_lastRenderedPresetName || _lastRenderedPresetName === preset.name) && UiStateManager.getScrollPos('snapshots');
     if (top)
-        requestAnimationFrame(() => { if (_isOpen && content.isConnected)
+        requestAnimationFrame(() => { if (_isOpen && content.isConnected && !panel.editor)
             content.scrollTop = top; });
     if (_isOpen)
         setupSwipeGestures(modal, overlay, content);
@@ -1020,11 +982,11 @@ function setupSwipeGestures(modalEl, overlayEl, contentEl) {
     };
     let activeScrollParent = null;
     const onTouchStart = (e) => {
-        if (e.touches.length !== 1 || modalEl.dismissActions)
+        if (e.touches.length !== 1)
             return;
         const t = e.touches[0];
         const target = e.target;
-        if (target.closest && target.closest('input, textarea, select, .zero-switch, .zero-slider, .zero-input, .zero-icon-btn, .zero-btn, .zero-range, .zero-group-mgr-drag, .dragging, .zero-snap-actions button, .zero-snap-selection, .zero-snapshot-toolbar button, .zero-actions-layer, .zero-confirm, .zero-preview-box')) {
+        if (target.closest && target.closest('input, textarea, select, .zero-switch, .zero-slider, .zero-input, .zero-icon-btn, .zero-btn, .zero-range, .zero-group-mgr-drag, .dragging, .zero-snap-actions button, .zero-snap-editor, .zero-snap-selection, .zero-snapshot-toolbar button, .zero-confirm, .zero-preview-box')) {
             return;
         }
         startX = t.clientX;
@@ -1191,9 +1153,8 @@ function setupSwipeGestures(modalEl, overlayEl, contentEl) {
     modalEl.addEventListener('touchcancel', onTouchEnd, { passive: true });
 }
 function renderSnapshots(panel, preset, modal, viewMode = 'local') {
-    modal.dismissActions?.();
+    closeSnapshotEditor(panel);
     modal.querySelector(':scope > .zero-snap-selection')?.remove();
-    panel.scope = viewMode;
     panel.onclick = event => handleSnapshotClick(event, panel, preset, modal, viewMode);
     renderedSnapshotRevision = SnapshotManager.revision;
     _currentPreset = preset;
@@ -1208,6 +1169,29 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
         UiStateManager.save({ snapshotViewMode: mode });
         renderSnapshots(panel, preset, modal, mode);
     };
+    const followCurrent = () => {
+        const select = modal.querySelector('.zero-preset-select');
+        if (select?.disabled)
+            return;
+        const host = window.SillyTavern?.getContext?.()?.getPresetManager?.('openai');
+        const name = host?.getSelectedPresetName?.() || PresetManager.listNamesSync().active;
+        if (name === preset.name) {
+            if (select?.value !== name)
+                syncModalDynamicState(modal);
+            return changeScope('local');
+        }
+        const info = PresetManager.listNamesSync();
+        const fresh = PresetManager.loadSync({ updateCache: false });
+        if (!fresh || fresh.name !== info.active)
+            return toastr.warning(__xT("0XbZbzZZeeFxPsSChhdwqdK-1wLI4ndmKr2kZK"));
+        modal.querySelector('.zero-header')?.dismissPicker?.();
+        UiStateManager.save({ snapshotViewMode: 'local' });
+        modal.replaceChildren();
+        buildModal(modal, fresh, info);
+        _lastRenderedPresetName = fresh.name;
+        _isSnapshotDirty = false;
+        _modalBuilt = true;
+    };
     const query = searchQuery.trim().toLowerCase();
     const other = viewMode === 'other', phone = onPhone(modal);
     panel.parentElement?.classList.toggle('other-scope', other);
@@ -1216,13 +1200,16 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
     const localCount = other ? allSnaps.length - snaps.length : snaps.length;
     const scope = (mode, name, n) => h('button', {
         type: 'button', class: 'zero-snapshot-toolbar-control', 'aria-label': name,
-        'aria-pressed': String(viewMode === mode), onclick: () => changeScope(mode)
+        'aria-pressed': String(viewMode === mode), onclick: () => mode === 'local' ? followCurrent() : changeScope(mode)
     }, name, h('small', { 'aria-hidden': 'true', text: n }));
     const scopes = h('div', { class: 'zero-snapshot-toolbar-scopes', role: 'group', 'aria-label': __xT("JaACMkFu04x") }, scope('local', __xT("SaA0lHvPyhr"), localCount), scope('other', __xT("rTsYKHvPyhr"), allSnaps.length - localCount));
     const main = h('div', { class: 'zero-snapshot-toolbar-main' }, scopes);
     const headerRow = h('div', { class: 'zero-snapshot-toolbar' }, main);
-    panel.newSnapshot = () => showPrompt(modal, __xT("JaACMkIXODb"), __xT("RGbFJklT") + formatDate(Date.now()), async (name) => {
-        await SnapshotManager.create(name, preset);
+    const newSnapshot = () => showPrompt(modal, __xT("JaACMkIXODb"), __xT("RGbFJklT") + formatDate(Date.now()), async (name) => {
+        const current = PresetManager.loadSync({ updateCache: false });
+        if (!current || current.name !== preset.name)
+            return toastr.warning(__xT("9nDZC7WJ_m8lGRLo6kvZDfBA6VrnHOtru3F_QNmk"));
+        await SnapshotManager.create(name, current);
         if (!panel.isConnected)
             return;
         if (other)
@@ -1230,18 +1217,24 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
         else
             renderSnapshots(panel, preset, modal, viewMode);
     });
-    if (!other) {
-        const action = (title, label, icon, onclick) => h('button', {
-            type: 'button', class: 'zero-snapshot-toolbar-control', title, 'aria-label': title, html: snapGlyph(icon), onclick
-        }, label);
-        const actions = h('div', { class: 'zero-snapshot-toolbar-actions', role: 'group', 'aria-label': __xT("JaACMfIgCx1") }, action(__xT("JaACMkgl1DW"), phone ? __xT("0TtVZmHsc9K") : __xT("OFEetz"), 'M3 6h7l2 2h9v12H3zM3 11h18', () => showSnapshotGroupManager(panel, preset, modal)), action(__xT("QCuuPqfU3fA"), phone ? __xT("QCuuPqfU3fA") : __xT("zJ8Z-0"), 'M10 4h10v16H10M3 12h12m-5-5 5 5-5 5', () => showSnapshotMigrationModal(preset, null, modal)));
-        if (phone)
-            headerRow.append(actions);
-        else
-            main.append(actions);
-        main.append(h('button', { type: 'button', class: 'zero-snapshot-toolbar-control zero-snapshot-toolbar-new',
-            title: __xT("PA5639_C3YA"), 'aria-label': __xT("PA5639_C3YA"), onclick: panel.newSnapshot }, h('span', { class: 'zero-snapshot-toolbar-new-label', text: __xT("Z_RPEz") })));
-    }
+    const action = (title, label, icon, onclick) => h('button', {
+        type: 'button', class: 'zero-snapshot-toolbar-control', title, 'aria-label': title, html: snapGlyph(icon), onclick
+    }, label);
+    const actions = h('div', { class: 'zero-snapshot-toolbar-actions zero-snapshot-secondary', role: 'group', 'aria-label': __xT("JaACMfIgCx1") }, action(__xT("JaACMkgl1DW"), phone ? __xT("0TtVZmHsc9K") : __xT("OFEetz"), 'M3 6h7l2 2h9v12H3zM3 11h18', () => {
+        if (other)
+            changeScope('local');
+        showSnapshotGroupManager(panel, preset, modal);
+    }), action(__xT("QCuuPqfU3fA"), phone ? __xT("QCuuPqfU3fA") : __xT("zJ8Z-0"), 'M10 4h10v16H10M3 12h12m-5-5 5 5-5 5', () => showSnapshotMigrationModal(preset, null, modal)));
+    const create = h('button', { type: 'button', class: 'zero-snapshot-toolbar-control zero-snapshot-toolbar-new',
+        title: __xT("PA5639_C3YA"), 'aria-label': __xT("PA5639_C3YA"), onclick: newSnapshot }, h('span', { class: 'zero-snapshot-toolbar-new-label', text: __xT("PA5639_C3YA") }));
+    if (phone || other)
+        headerRow.append(actions);
+    else
+        main.append(actions);
+    if (other)
+        actions.append(create);
+    else
+        main.append(create);
     panel.appendChild(headerRow);
     if (query) {
         snaps = snaps.filter(s => (s.name || '').toLowerCase().includes(query) ||
@@ -1344,7 +1337,7 @@ function renderSnapshots(panel, preset, modal, viewMode = 'local') {
     }
 }
 function installSnapshotSelection(header, container, cards, snaps, panel, preset, modal, filtered) {
-    const actions = header.querySelector('.zero-snapshot-toolbar-actions');
+    const actions = header.querySelector('.zero-snapshot-toolbar-main .zero-snapshot-toolbar-actions');
     const selected = new Set();
     let active = false, last = -1;
     const control = (text, onclick) => h('button', { type: 'button', class: 'zero-snapshot-toolbar-control', text, onclick });
@@ -1404,6 +1397,8 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
         cards[i].setAttribute('aria-checked', String(on));
     }
     function setMode(on) {
+        if (on)
+            closeSnapshotEditor(panel, true);
         active = on;
         last = -1;
         selected.clear();
@@ -1469,24 +1464,36 @@ function installSnapshotSelection(header, container, cards, snaps, panel, preset
     container.addEventListener('keydown', keydown);
     bar.addEventListener('keydown', keydown);
 }
-let rowShell;
-function snapshotShell() {
-    if (rowShell)
-        return rowShell;
-    rowShell = h('div', { class: 'zero-snap' }, h('div', { class: 'zero-snap-header', role: 'button', tabindex: 0, 'aria-expanded': 'false' }, h('span', { class: 'zero-snap-line' }, h('span', { class: 'zero-snap-name' })), h('span', { class: 'zero-snap-meta' })), h('div', { class: 'zero-snap-actions' }, h('button', { type: 'button', title: __xT("_Nfn00"), 'data-snap-action': 'apply' }, h('span', { text: __xT("_Nfn00") })), h('button', { type: 'button', title: __xT("cAgT_fIgCx1"), 'aria-haspopup': 'dialog', 'aria-expanded': 'false',
-        'data-snap-action': 'more', 'aria-label': __xT("cAgT_fIgCx1") })), h('div', { class: 'zero-snap-body' }));
-    return rowShell;
+let localRow, otherRow;
+function snapshotShell(other) {
+    const cached = other ? otherRow : localRow;
+    if (cached)
+        return cached;
+    const action = (key, label, title = label) => h('button', {
+        type: 'button', title, 'data-snap-action': key, text: label
+    });
+    const row = h('div', { class: 'zero-snap' }, h('button', { type: 'button', class: 'zero-snap-header', 'aria-expanded': 'false' }, h('span', { class: 'zero-snap-line' }, h('span', { class: 'zero-snap-name' })), h('span', { class: 'zero-snap-meta' })), h('div', { class: 'zero-snap-actions' }, action('apply', __xT("_Nfn00")), other ? action('import', __xT("zJcoV0"), __xT("9tO2QZTqAkhSth3Jv6QZW_1A6z1")) : action('group', __xT("OFEetz")), action('rename', __xT("LLZroly-")), other ? null : action('overwrite', __xT("X9NO0z"), __xT("A5_CUETvopGbe2")), action('delete', __xT("WNWGjz"))));
+    if (other)
+        otherRow = row;
+    else
+        localRow = row;
+    return row;
+}
+function updateSnapMeta(header, snap, isOther) {
+    const meta = (isOther ? snap.presetName + __xT("3FDRl_lT") : '') + formatDate(snap.ts) + (snap.library ? __xT("tBgubUdf-o2vhi4DWjx") : '');
+    header.lastElementChild.textContent = meta;
+    header.lastElementChild.title = meta;
 }
 function buildSnapCard(snap, preset, panel) {
     const isOther = snap.presetName !== preset.name;
-    const card = snapshotShell().cloneNode(true);
+    const card = snapshotShell(isOther).cloneNode(true);
     const snapHeader = card.firstElementChild;
     const line = snapHeader.firstElementChild;
     line.firstElementChild.textContent = snap.name;
     line.firstElementChild.title = snap.name;
-    const meta = (isOther ? snap.presetName + __xT("3FDRl_lT") : '') + formatDate(snap.ts) + (snap.library ? __xT("tBgubUdf-o2vhi4DWjx") : '');
-    snapHeader.lastElementChild.textContent = meta;
-    snapHeader.lastElementChild.title = meta;
+    updateSnapMeta(snapHeader, snap, isOther);
+    if (pendingEdits(snap))
+        card.classList.add('has-edits');
     if (panel.appliedId && snap.id === panel.appliedId) {
         card.classList.add('is-last-applied');
         line.append(h('span', { class: 'zero-snap-applied', text: __xT("-RQZ4rwD6D3"), title: __xT("7aMiGOTckX_DfJ7q_U5OtmHld1l6kz0uFzzsHb837-t00HsPJDhIe2") }));
@@ -1495,139 +1502,120 @@ function buildSnapCard(snap, preset, panel) {
     return card;
 }
 function handleSnapshotClick(event, panel, preset, modal, viewMode) {
+    if (event.target.closest('.zero-snap-editor'))
+        return;
     const card = event.target.closest('.zero-snap');
     if (!card?.snapshot || !card.isConnected)
         return;
     const snap = card.snapshot, isOther = snap.presetName !== preset.name;
+    const expand = () => toggleSnapshotEditor(card, panel, h, esc, () => {
+        renderedSnapshotRevision = SnapshotManager.revision;
+        updateSnapMeta(card.firstElementChild, snap, isOther);
+    });
+    if (_isOpen && event.target.closest('.zero-snap-header'))
+        return expand();
     const button = event.target.closest('button[data-snap-action]');
-    if (event.target.closest('.zero-snap-header')) {
-        const snapHeader = card.firstElementChild, body = card.lastElementChild;
-        const expanded = body.classList.toggle('expanded');
-        snapHeader.setAttribute('aria-expanded', String(expanded));
-        if (expanded) {
-            body.innerHTML = '';
-            renderSnapshotDiff(body, snap, preset);
-        }
+    if (!button || !_isOpen)
         return;
+    const action = button.dataset.snapAction;
+    if (['apply', 'overwrite', 'import'].includes(action) && pendingEdits(snap)) {
+        if (panel.editor?.card !== card)
+            expand();
+        return toastr.warning(__xT("JVZOaMXOJThREmXZgVLtzBiLifQBD7UgETy5fFByL2s_Hz"));
     }
-    if (button) {
-        if (button.dataset.snapAction === 'more') {
-            const option = (key, title, text, path) => h('button', {
-                type: 'button', title, 'data-snap-action': key, html: snapGlyph(path),
-                onclick: e => perform(key, e.currentTarget)
-            }, text);
-            const items = [
-                isOther ? option('import', __xT("9tO2QZTqAkhSth3Jv6QZW_1A6z1"), __xT("q0ZqEnrDAt0iVYNCBhc"), 'M10 4h10v16H10M3 12h12m-5-5 5 5-5 5')
-                    : option('group', __xT("OFEetz"), __xT("npM_lpgl1DW"), 'M3 6h7l2 2h9v12H3zM3 11h18'),
-                option('rename', __xT("LLZroly-"), __xT("LLZroly-"), 'm16 4 4 4M4 20l5-1L21 7l-4-4L5 15z')
-            ];
-            if (!isOther)
-                items.push(option('overwrite', __xT("X9NO0z"), __xT("A5_CUETvopGbe2"), 'M4 3h13l4 4v14H3V3zM8 3v6h8V3M8 21v-8h8v8'));
-            items.push(option('delete', __xT("WNWGjz"), __xT("V604R9_C3YA"), 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7'));
-            showActions(modal, button, snap.name, items);
-        }
-        else
-            perform('apply', button);
-    }
-    function perform(action, button) {
-        if (!card.isConnected || !_isOpen)
-            return;
-        if (action === 'apply') {
-            const applyIcon = button.firstElementChild;
-            if (isOther) {
-                showConfirm(modal, `${__xT("oB6zzzInS4QfQudWq0kvWK")}${snap.presetName}${__xT("p7O9LocsN3GYWfXm1VBCamWaWR1JvKRbsSouGMjrI-u-D2")}`, () => {
-                    triggerIconAnimation(applyIcon, 'zero-anim-apply');
-                    setTimeout(() => {
-                        const contentEl = modal.querySelector('.zero-content');
-                        if (contentEl)
-                            contentEl.innerHTML = __xT("dr7aLkQPnaVZWS2txdZEMHHhS1mSSbRYuTdX_1UKTKEFE_XwixzDAKtxIyzU7KNJWbMkC1FN1CvwxNl42o93Wpjo_dfeC_xUO60lsJRQZdb8BqcTMfFphzheoJoPMtfkryZ0V-fmjdtCgssAt_tk0q3CCebXPfj0KLZucnAs4woiFX1j4VwjQEifUrZNKWhuUg9JU2bZlAhqht07c78F3zpascvwt6G_g925U3cuhArv2HsxHeA63bKTWs0N0c426j_n9VAdtqICHXEe5eJyKsCqU3JCTQPWjoZP3toMxVPzMrCmcLMbQ3eOpVg5UjoWT0HTA19DEf72ptWZRE42X-64XewUrL2BBB0EdhzzNzBPmluaIb__G7A4JPagjHOndRmUWOeARU4eQiQ_uCEpT-EymDWVOU3lVCUR_SZhz-UnBRTI2QkqoVbCGV7UuK");
-                        requestAnimationFrame(() => {
-                            setTimeout(async () => {
-                                try {
-                                    if (!await PresetManager.switchPreset(snap.presetName))
-                                        throw new Error('Preset switch not confirmed');
-                                    const nextPreset = await PresetManager.load();
-                                    if (nextPreset?.name !== snap.presetName)
-                                        throw new Error('Snapshot target mismatch');
-                                    await SnapshotManager.apply(snap, nextPreset);
-                                    if (UiStateManager.get().toastOnSnapshotSwitch === true) {
-                                        toastr.success(`${__xT("3bCIeuETid89qJ3s")}${snap.name}${__xT("ar3")}`);
-                                    }
-                                    const newList = await PresetManager.listNames();
+    if (action === 'apply') {
+        if (isOther) {
+            showConfirm(modal, `${__xT("oB6zzzInS4QfQudWq0kvWK")}${snap.presetName}${__xT("p7O9LocsN3GYWfXm1VBCamWaWR1JvKRbsSouGMjrI-u-D2")}`, () => {
+                setTimeout(() => {
+                    const contentEl = modal.querySelector('.zero-content');
+                    if (contentEl)
+                        contentEl.innerHTML = __xT("dr7aLkQPnaVZWS2txdZEMHHhS1mSSbRYuTdX_1UKTKEFE_XwixzDAKtxIyzU7KNJWbMkC1FN1CvwxNl42o93Wpjo_dfeC_xUO60lsJRQZdb8BqcTMfFphzheoJoPMtfkryZ0V-fmjdtCgssAt_tk0q3CCebXPfj0KLZucnAs4woiFX1j4VwjQEifUrZNKWhuUg9JU2bZlAhqht07c78F3zpascvwt6G_g925U3cuhArv2HsxHeA63bKTWs0N0c426j_n9VAdtqICHXEe5eJyKsCqU3JCTQPWjoZP3toMxVPzMrCmcLMbQ3eOpVg5UjoWT0HTA19DEf72ptWZRE42X-64XewUrL2BBB0EdhzzNzBPmluaIb__G7A4JPagjHOndRmUWOeARU4eQiQ_uCEpT-EymDWVOU3lVCUR_SZhz-UnBRTI2QkqoVbCGV7UuK");
+                    requestAnimationFrame(() => {
+                        setTimeout(async () => {
+                            try {
+                                if (!await PresetManager.switchPreset(snap.presetName))
+                                    throw new Error('Preset switch not confirmed');
+                                const nextPreset = await PresetManager.load();
+                                if (nextPreset?.name !== snap.presetName)
+                                    throw new Error('Snapshot target mismatch');
+                                await SnapshotManager.apply(snap, nextPreset);
+                                if (UiStateManager.get().toastOnSnapshotSwitch === true) {
+                                    toastr.success(`${__xT("3bCIeuETid89qJ3s")}${snap.name}${__xT("ar3")}`);
+                                }
+                                const newList = await PresetManager.listNames();
+                                modal.innerHTML = '';
+                                UiStateManager.save({ snapshotViewMode: 'local' });
+                                buildModal(modal, nextPreset, newList);
+                                _lastRenderedPresetName = nextPreset.name;
+                            }
+                            catch (e) {
+                                toastr.error(__xT("zDJqJmmJIVwh0VBe0vx1jCx3Zlvc0tyw"));
+                                console.error(e);
+                                const current = await PresetManager.load();
+                                if (current && modal.isConnected) {
                                     modal.innerHTML = '';
-                                    UiStateManager.save({ snapshotViewMode: 'local' });
-                                    buildModal(modal, nextPreset, newList);
-                                    _lastRenderedPresetName = nextPreset.name;
+                                    buildModal(modal, current, PresetManager.listNamesSync());
                                 }
-                                catch (e) {
-                                    toastr.error(__xT("zDJqJmmJIVwh0VBe0vx1jCx3Zlvc0tyw"));
-                                    console.error(e);
-                                    const current = await PresetManager.load();
-                                    if (current && modal.isConnected) {
-                                        modal.innerHTML = '';
-                                        buildModal(modal, current, PresetManager.listNamesSync());
-                                    }
-                                }
-                            }, 10);
-                        });
-                    }, 400);
-                }, true);
-            }
-            else {
-                showConfirm(modal, `${__xT("Yr9oMMi6Ev2stz")}${snap.name}${__xT("oHoliuu_uDIotIaIY-9WcGj_qS9X9bEW")}`, async () => {
-                    try {
-                        triggerIconAnimation(applyIcon, 'zero-anim-apply');
-                        await SnapshotManager.apply(snap, preset);
-                        if (UiStateManager.get().toastOnSnapshotSwitch === true) {
-                            toastr.success(`${__xT("3bCIeuETid89qJ3s")}${snap.name}${__xT("ar3")}`);
-                        }
-                        const p = await PresetManager.load();
-                        if (_isOpen && card.isConnected && p?.name === preset.name && !modal.querySelector('.zero-confirm'))
-                            renderSnapshots(panel, p, modal, viewMode);
-                    }
-                    catch (e) {
-                        toastr.error(__xT("36Q_UuHZAAh"));
-                        console.error(e);
-                    }
-                }, true);
-            }
+                            }
+                        }, 10);
+                    });
+                }, 400);
+            }, true);
         }
-        else if (action === 'group') {
-            showSnapshotGroupAssignMenu(modal, panel, preset, snap);
-        }
-        else if (action === 'import') {
-            showSnapshotMigrationModal(preset, snap, modal);
-        }
-        else if (action === 'rename') {
-            showPrompt(modal, __xT("00IZoxNU"), snap.name, (n) => {
-                SnapshotManager.rename(snap.id, n);
-                renderSnapshots(panel, preset, modal, viewMode);
-            });
-        }
-        else if (action === 'overwrite' && !isOther) {
-            const overwriteIcon = button.firstElementChild;
-            showConfirm(modal, `${__xT("80fNoWYN4EGMhLnKJ_TE9J-dYYK")}${snap.name}${__xT("-zOxd2")}`, async () => {
+        else {
+            showConfirm(modal, `${__xT("Yr9oMMi6Ev2stz")}${snap.name}${__xT("oHoliuu_uDIotIaIY-9WcGj_qS9X9bEW")}`, async () => {
                 try {
-                    triggerIconAnimation(overwriteIcon, 'zero-anim-overwrite');
-                    await SnapshotManager.overwrite(snap.id, preset);
-                    if (UiStateManager.get().toastOnSnapshotOverwrite === true) {
-                        toastr.success(`${__xT("RGbFJ6Tl")}${snap.name}${__xT("tXEn3IycW9x")}`);
+                    await SnapshotManager.apply(snap, preset);
+                    if (UiStateManager.get().toastOnSnapshotSwitch === true) {
+                        toastr.success(`${__xT("3bCIeuETid89qJ3s")}${snap.name}${__xT("ar3")}`);
                     }
-                    if (_isOpen && card.isConnected)
-                        renderSnapshots(panel, preset, modal, viewMode);
+                    const p = await PresetManager.load();
+                    if (_isOpen && card.isConnected && p?.name === preset.name && !modal.querySelector('.zero-confirm'))
+                        renderSnapshots(panel, p, modal, viewMode);
                 }
                 catch (e) {
-                    toastr.error(__xT("KvUYUFHZAAh"));
+                    toastr.error(__xT("36Q_UuHZAAh"));
                     console.error(e);
                 }
             }, true);
         }
-        else if (action === 'delete') {
-            showConfirm(modal, `${__xT("urq8TLi6Ev2stz")}${snap.name}${__xT("-zOxd2")}`, () => {
-                SnapshotManager.delete(snap.id);
-                renderSnapshots(panel, preset, modal, viewMode);
-            });
-        }
+    }
+    else if (action === 'group') {
+        showSnapshotGroupAssignMenu(modal, panel, preset, snap);
+    }
+    else if (action === 'import') {
+        showSnapshotMigrationModal(preset, snap, modal);
+    }
+    else if (action === 'rename') {
+        showPrompt(modal, __xT("00IZoxNU"), snap.name, (n) => {
+            SnapshotManager.rename(snap.id, n);
+            renderSnapshots(panel, preset, modal, viewMode);
+        });
+    }
+    else if (action === 'overwrite' && !isOther) {
+        showConfirm(modal, `${__xT("80fNoWYN4EGMhLnKJ_TE9J-dYYK")}${snap.name}${__xT("-zOxd2")}`, async () => {
+            try {
+                const latest = PresetManager.loadSync({ updateCache: false });
+                if (!latest || latest.name !== snap.presetName)
+                    return toastr.warning(__xT("9nDZC7WJ_m8lGRLo6kvZDfBA6VrnHOtru3F_QNmk"));
+                await SnapshotManager.overwrite(snap.id, latest);
+                if (UiStateManager.get().toastOnSnapshotOverwrite === true) {
+                    toastr.success(`${__xT("RGbFJ6Tl")}${snap.name}${__xT("tXEn3IycW9x")}`);
+                }
+                if (_isOpen && card.isConnected)
+                    renderSnapshots(panel, preset, modal, viewMode);
+            }
+            catch (e) {
+                toastr.error(__xT("KvUYUFHZAAh"));
+                console.error(e);
+            }
+        }, true);
+    }
+    else if (action === 'delete') {
+        showConfirm(modal, `${__xT("urq8TLi6Ev2stz")}${snap.name}${__xT("-zOxd2")}`, () => {
+            SnapshotManager.delete(snap.id);
+            renderSnapshots(panel, preset, modal, viewMode);
+        });
     }
 }
 function toggleSnapshotGroup(groupEl, presetName, sgid) {
@@ -1637,6 +1625,8 @@ function toggleSnapshotGroup(groupEl, presetName, sgid) {
     const chevron = header.querySelector('.chevron');
     const isExpanding = body.classList.contains('collapsed');
     const willCollapse = !isExpanding;
+    if (willCollapse && groupEl.classList.contains('editing-snapshot'))
+        closeSnapshotEditor();
     header.setAttribute('aria-expanded', String(isExpanding));
     body.classList.toggle('collapsed', willCollapse);
     chevron?.classList.toggle('collapsed', willCollapse);
@@ -1656,6 +1646,8 @@ function toggleSnapshotGroup(groupEl, presetName, sgid) {
                     const otherChevron = otherGroup.querySelector('.zero-group-header .chevron');
                     const otherSgid = otherGroup.dataset.sgid;
                     if (otherBody && !otherBody.classList.contains('collapsed')) {
+                        if (otherGroup.classList.contains('editing-snapshot'))
+                            closeSnapshotEditor();
                         otherBody.classList.add('collapsed');
                         otherGroup.querySelector('.zero-group-header')?.setAttribute('aria-expanded', 'false');
                         if (otherChevron)
@@ -1828,54 +1820,6 @@ function showSnapshotGroupAssignMenu(modal, panel, preset, snap) {
         }
     });
     modal.appendChild(menuBox);
-}
-function renderSnapshotDiff(container, snap, preset) {
-    const diffs = SnapshotManager.diff(snap, preset);
-    const html = diffs.map(d => {
-        let cls = 'zero-diff-item';
-        let statusHTML = '';
-        if (d.type === 'changed') {
-            cls += ' changed';
-            statusHTML = `<span class="zero-diff-status off">${d.curEnabled ? 'ON' : 'OFF'}${__xT("-ye79qWajV4z_PzuXw9s5Aa_R47G-1fzX2nuQ3wG-lotTjdeaGwywmdWx0GoaRWVIA-u1C93dNWDZ35lP5cGVpCl3bOp44RJEpg4_8RYrjRiL1A3KclKo0JvwIbUIwcS9gRPdOXRh4mPonc7nCeACG1fMv1ACZu-2sYiYuQ7cD-gD-daZ-Y2_v-fXnu87hPSCZhSsc6sf9lwnVH97P2tMx9iklvlgzdcx3rpyK")}${d.snapEnabled ? 'ON' : 'OFF'}</span>`;
-        }
-        else if (d.type === 'missing') {
-            cls += ' missing';
-            statusHTML = __xT("0vzULetHueruRrBxGHL0oWXs5Tjyy98CfzG_bL4l3bDUAOK2cw_-dD48e6ZXIGEhSoiXvZYI4Rh1EZzIl7V6A1AgN3Dz4Bj1EvGuUn0HtKam4kfD4QKZCzx_");
-        }
-        else if (d.type === 'new') {
-            cls += ' new-entry';
-            if (d.curEnabled) {
-                statusHTML = __xT("Hwqrjym5_YhuWEIV6-4BygQYdIy9c7Xhvd94WL-N_Bs9OOJcx66o_MiU2AbLhoeMeSv93r_7Zjg-YqUU8vLI9zwCQJJv3LNea7-8Q3iHZA2lOA62e_CW7xAI0dLxARiBBX0CwYPSr0GNPCW-cY-np4DMmIWjePnR7OYyOL4xGh9-8kD647mVubJw8Z9QW3V0S6zyyQVTuG536HOPZ8wo5_EHa_BtGtavSE0FZcZDnDmbX0HJL6aWy9dL_j8wuZTjtAzPHr00hZCX9yqckdW4DY03wcN7yeETKlfT6pRPo9wBlTX9sFA5-ROfbo6uizC2lwhQkji68ZecWp2dt17bAKmzJlpL9nPteVQ5b0");
-            }
-            else {
-                statusHTML = __xT("cAmPSQF5ikv-CNYBISjLZAs7gQnOMTgRIHVt3yI4vQ_jUnnq2o-9v4DAZSlFUkf0uBuT-Ij17S0r7L_QOFQcW_tZV4LGLUK8yCDe0hk_LgGwYS-K-eXJe2");
-            }
-        }
-        else {
-            statusHTML = `<span class="zero-diff-status">${d.snapEnabled ? 'ON' : 'OFF'}</span>`;
-        }
-        return `<div class="${cls}"><span class="zero-diff-name">${esc(d.name)}</span><div>${statusHTML}</div></div>`;
-    }).join('');
-    container.innerHTML = html;
-    if (snap.samplingParams || snap.additionalParams) {
-        const paramsDivider = h('div', { style: 'margin: 12px 10px 6px; border-top: 1px dashed rgba(255,255,255,0.06);' });
-        container.appendChild(paramsDivider);
-        const labels = {
-            temp_openai: __xT("EkJQEz"), top_p_openai: 'Top P', top_k_openai: 'Top K',
-            min_p_openai: 'Min P', top_a_openai: 'Top A', repetition_penalty_openai: __xT("oDH0_JPSD91"),
-            freq_pen_openai: __xT("_DDEMYPSD91"), pres_pen_openai: __xT("T6__NYPSD91"),
-            custom_include_body: __xT("0lFXDF_J4B1"), custom_exclude_body: __xT("_bh4RF_J4B1"), custom_include_headers: __xT("cE3mx_Sdz4b")
-        };
-        for (const [name, values] of [[__xT("z9Hq44ONXC3"), snap.samplingParams], [__xT("2JePlVONXC3"), snap.additionalParams]]) {
-            const rows = Object.entries(values || {}).filter(([, v]) => v != null && String(v).trim());
-            if (!rows.length)
-                continue;
-            const section = h('details', {}, h('summary', { text: name }));
-            for (const [key, value] of rows)
-                section.appendChild(h('div', { class: 'zero-diff-row' }, h('span', { text: labels[key] || key }), h('span', { text: String(value), style: 'white-space:pre-wrap; overflow-wrap:anywhere; min-width:0;' })));
-            container.appendChild(section);
-        }
-    }
 }
 function findMostSimilarPresetWithSnapshots(currentPresetName) {
     const allSnaps = SnapshotManager.list();
@@ -2982,6 +2926,8 @@ $(window).off('zero-history-changed.snapshot zero-content-updated.snapshot').on(
         if (request !== revision || !_isOpen || !fresh || !modal?.isConnected || modal.querySelector('.zero-confirm,.zero-other-snaps.selecting'))
             return;
         const content = modal.querySelector('.zero-content'), panel = content?.querySelector('.zero-panel.active');
+        if (panel?.editor && fresh.name === _lastRenderedPresetName && renderedSnapshotRevision === SnapshotManager.revision)
+            return;
         if (!panel || fresh.name !== _lastRenderedPresetName) {
             modal.replaceChildren();
             buildModal(modal, fresh, PresetManager.listNamesSync());

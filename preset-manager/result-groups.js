@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.20";
-import { GroupManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.20";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.20";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.20";
+import { T as __xT } from "../textTable.js?v=1.1.21";
+import { GroupManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.21";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.21";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.21";
 function catalog(name, prefix) {
     const pm = SillyTavern.getContext().getPresetManager('openai');
     const manager = pm.getSelectedPresetName() === name ? PresetManager.getPromptManager() : null;
