@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.24";
 export const BUILTIN_THEMES = {
     follow: {
         id: 'follow',
@@ -201,7 +201,7 @@ export const ThemeManager = {
         const fontInput = settings.fontFamily || 'inherit';
         const fontSize = settings.fontSize || '14px';
         const scope = `.zero-overlay, .zero-modal, .zero-modal-card, .zero-modal-content, .zero-confirm, .zero-preview-box, .zero-multiselect-bar, #zero-preset-manager-panel, #zero-quick-editor, #comparison-overlay, #move-modal, #links-manager-modal, #standalone-regex-manager-modal, #zero-contrast-summary-modal, #zero-op-log-modal, #zero-var-rename-modal, #zero-batch-var-modal, #zero-batch-entry-var-modal, #zero-replace-confirm-modal`;
-        const modalTargets = `.zero-modal, .zero-modal-card, .zero-modal-content, #zero-preset-manager-panel, #comparison-overlay, #zero-quick-editor, #links-manager-modal, #standalone-regex-manager-modal, #zero-contrast-summary-modal, #move-modal, #zero-op-log-modal`;
+        const modalTargets = `.zero-modal, .zero-modal-card, .zero-modal-content, #zero-preset-manager-panel, #comparison-overlay, #zero-quick-editor, #links-manager-modal, #standalone-regex-manager-modal, #zero-contrast-summary-modal, #move-modal`;
         let css = '';
         const { imports, fontFamily, fontWeight } = this.parseCustomFont(fontInput);
         if (imports.length > 0) {

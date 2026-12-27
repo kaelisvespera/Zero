@@ -1,0 +1,89 @@
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { escapeHtml as esc } from "./utils.js?v=1.1.24";
+import { touchChoices } from "./touch-picker.js?v=1.1.24";
+import { overlayParent } from "./layers.js?v=1.1.24";
+export { esc };
+export const chevron = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>';
+export const empty = text => `<div class="empty-state">${esc(text)}</div>`;
+export const caption = (name, sub = '') => `<span class="row-main"><span class="row-title">${esc(name)}</span>${sub ? `<span class="row-sub">${esc(sub)}</span>` : ''}</span>`;
+export const head = (name, extra = '') => `<div class="panel-head"><h2 class="panel-title">${esc(name)}</h2>${extra}</div>`;
+export const more = label => `${__xT("uMQzhhumaCFV-5G4eT4GaHATYfme4JwhZL7pDeJQGMmZA3W5X8shXjsLSYrb_PyUSIVdaB69EIt3f5xlW582JWNF0utZ7kBudQsHdHGKdbHDtahE2OQZROuu9Pr4UgmSLI07V61u_u7spfGeCZkPwqcy9fudW07Do7EfMMfXVTtxkGG6zXxoqGtG")}${label}" title="${label}${__xT("EboeFOoUnLBMSw0hwokqvOBNq-BZFrdZCwr")}`;
+export const options = (data, selected) => data.map(([k, label]) => `<option value="${esc(k)}"${k === selected ? ' selected' : ''}>${esc(label)}</option>`).join('');
+export const segments = (key, items, value) => `<div class="segmented">${items.map(([k, t]) => `<button type="button" class="seg-btn${value === k ? ' is-active' : ''}" data-${key}="${k}" aria-pressed="${value === k}">${esc(t)}</button>`).join('')}</div>`;
+export function selectSegment(button) {
+    for (const el of button.parentElement.children) {
+        el.classList.toggle('is-active', el === button);
+        el.setAttribute('aria-pressed', String(el === button));
+    }
+}
+export function search(input, fn, signal) {
+    let frame = 0;
+    const cancel = () => cancelAnimationFrame(frame);
+    input.oninput = () => { cancel(); frame = requestAnimationFrame(() => fn(input.value.trim().toLowerCase())); };
+    signal.addEventListener('abort', cancel, { once: true });
+}
+export function buckets(view) {
+    const byGroup = new Map(view.groups.map(g => [g, { id: g.id, name: g.name, rows: [] }]));
+    const loose = { name: __xT("NKklG9u4"), rows: [] };
+    for (const row of view.rows)
+        (byGroup.get(row.group) ?? loose).rows.push(row);
+    return [...byGroup.values(), loose].filter(g => g.rows.length);
+}
+export function installSheet(page) {
+    const { signal, mobile, root } = page;
+    let overlay, owner, dispose;
+    function close(restore = true) {
+        if (!overlay)
+            return;
+        const from = owner;
+        overlay.remove();
+        overlay = null;
+        dispose?.();
+        dispose = null;
+        if (restore)
+            queueMicrotask(() => { if (!signal.aborted && from?.isConnected)
+                from.focus({ preventScroll: true }); });
+    }
+    signal.addEventListener('abort', () => close(false), { once: true });
+    page.dismiss = close;
+    page.dialog = () => overlay;
+    page.sheet = (title, body, actions = '', onClose) => {
+        close(false);
+        owner = document.activeElement;
+        dispose = onClose;
+        overlay = document.createElement('div');
+        overlay.id = 'zero-overview-sheet';
+        overlay.className = 'z4-ui';
+        overlay.dataset.mode = root.dataset.mode;
+        overlay.style.setProperty('--z4-size', root.style.getPropertyValue('--z4-size'));
+        overlay.innerHTML = `<section class="zero-modal-card dialog-card" role="dialog" aria-modal="true" aria-labelledby="z4-caption">
+            <div class="sheet-handle"></div>
+            <div class="dialog-head"><h2 class="dialog-title" id="z4-caption">${esc(title)}${__xT("n_Mcek42RaP0c_n2Xs4JDccUEjTd7Imcqu_JSFJtE-GDD_HQScQ9XbXKn-lye9m8A8DxDXqgUZ1L7y9DSag-I8pxNfRymcGxH4P1B1lH9BcBMLmNDnwWSntBNCBzJGxt0hBamdhLOeo9UEJgPWoZMxYGoX2Szl89uywP2hj-bTLohS1jrCKkkOvqnTUGWMIfpKLs0ojQYuvCNQFH9Vu2KEiZaP3RNLm07SVFSdDkgbfb6B5ChpJ9At6hF1xKH7mNW4DNUQO-YpkuoMO-sY357BBgc28Uv0")}${body}</div><div class="dialog-foot">${actions}</div>
+        </section>`;
+        overlayParent().append(overlay);
+        const back = overlay.querySelector('[data-back]');
+        back.onclick = () => { if (page.mayLeave()) {
+            close();
+            page.resume();
+        } };
+        overlay.onkeydown = e => {
+            if (e.key !== 'Tab' || e.target.closest('#zero-touch-options'))
+                return;
+            const fields = overlay.querySelectorAll('button:enabled:not([hidden]),input:enabled,textarea,select:not([inert]),summary');
+            const last = fields[fields.length - 1];
+            if (e.shiftKey && e.target === back) {
+                e.preventDefault();
+                last.focus();
+            }
+            else if (!e.shiftKey && e.target === last) {
+                e.preventDefault();
+                back.focus();
+            }
+        };
+        if (mobile)
+            touchChoices(overlay.querySelectorAll('select'));
+        else
+            back.focus({ preventScroll: true });
+        return overlay;
+    };
+}

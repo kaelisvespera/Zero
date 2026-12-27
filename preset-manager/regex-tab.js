@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { scopeBar, searchBox } from "./catalog.js?v=1.1.23";
-import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.23";
-import { escapeHtml, getPresetRegexScripts, migrateBoundRegexes, showBindPromptToRegexModal } from "./utils.js?v=1.1.23";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.23";
-import { rowBlocks } from "./row-blocks.js?v=1.1.23";
-import { testRule } from "./regex-lab.js?v=1.1.23";
-import { readView } from "./migration.js?v=1.1.23";
-import { commitView } from "./pc-work.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { scopeBar, searchBox } from "./catalog.js?v=1.1.24";
+import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.24";
+import { escapeHtml, getPresetRegexScripts, migrateBoundRegexes, showBindPromptToRegexModal } from "./utils.js?v=1.1.24";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.24";
+import { rowBlocks } from "./row-blocks.js?v=1.1.24";
+import { testRule } from "./regex-lab.js?v=1.1.24";
+import { readView } from "./migration.js?v=1.1.24";
+import { commitView } from "./pc-work.js?v=1.1.24";
 function ruleFilters(list) {
     if (list.filters)
         return list.filters;
@@ -24,8 +24,43 @@ function ruleFilters(list) {
     head.className = 'zc-mobile-title';
     head.innerHTML = __xT("wO445_VeZQJK-jlnp0kXA9AMh_JVXAn3gLF3tXrY4Ef4k_PRh5kRysXICCuBaUgQTs6xuNPZmlMSkvWTuY-ninPsgxdquClVduP5Tqc2kTCiwdXkjQh5_WyhFUfVitcJxJAQZyDN3OhpmFgZcCnI5_L4OcHwM7V2AYOaiqGWa7tCXZJuWgUPXhzGNgZ2ed1jzmhM4nCOiKRFDsM0zbjFtsCXa2xB2JAbUGZXXXG5XsfBIzOv");
     head.lastChild.onclick = () => document.getElementById('zr-new')?.click();
-    document.getElementById('zero-tab-regex').prepend(head);
-    let entries = [], blocks = [];
+    const tab = document.getElementById('zero-tab-regex');
+    const batch = document.createElement('button');
+    batch.type = 'button';
+    batch.id = 'zc-rule-batch';
+    batch.setAttribute('aria-expanded', 'false');
+    batch.textContent = __xT("xULeRQ6NikDf2K");
+    batch.onclick = () => {
+        const open = tab.classList.toggle('zc-batch');
+        batch.setAttribute('aria-expanded', String(open));
+        scopeLabel();
+    };
+    head.insertBefore(batch, head.lastChild);
+    tab.prepend(head);
+    let entries = [], blocks = [], previousMarkup = '';
+    function paint(markup, keep, selected) {
+        const reuse = keep && markup === previousMarkup && entries[0]?.el.isConnected;
+        if (reuse) {
+            list.querySelector('.pc-current')?.classList.remove('pc-current');
+        }
+        else {
+            list.innerHTML = markup;
+            if (selected?.size)
+                for (const el of list.querySelectorAll('input'))
+                    el.checked = selected.has(el.value);
+        }
+        previousMarkup = markup.length <= 1024 * 1024 ? markup : '';
+    }
+    function scopeLabel() {
+        const filter = document.getElementById('regex-filter-select');
+        const label = filter.selectedOptions[0]?.textContent || __xT("vNFnf2");
+        const paired = document.getElementById('regex-preset-target').value;
+        const text = filter.value === 'all' || !paired ? __xT("xULeRQ6NikDf2K") : label + __xT("Wi-4b0");
+        batch.title = __xT("J26B01eqdo_sdjxonZ2") + (paired ? label : __xT("mHEnDWmFYPS-sz"));
+        batch.textContent = tab.classList.contains('zc-batch') ? __xT("1brq2JdxKwA") : text;
+        const caption = scopes.firstChild.firstChild;
+        caption.nodeValue = paired && filter.value === 'all' ? __xT("tAYOKRD7Vj-aNMr8") : __xT("vNFnf2");
+    }
     function apply() {
         const q = search.value.trim().toLowerCase();
         let on = 0, off = 0, n = 0;
@@ -46,19 +81,29 @@ function ruleFilters(list) {
             if (row.el.hidden !== hidden)
                 row.el.hidden = hidden;
         }
-        for (const block of blocks) {
-            const hidden = !block.querySelector('.zero-regex-row:not([hidden])');
-            if (block.hidden !== hidden)
-                block.hidden = hidden;
+        if (q || scopes.value !== 'all') {
+            for (const block of blocks) {
+                const hidden = !block.querySelector('.zero-regex-row:not([hidden])');
+                if (block.hidden !== hidden)
+                    block.hidden = hidden;
+            }
         }
+        else
+            for (const block of blocks)
+                if (block.hidden)
+                    block.hidden = false;
         empty.hidden = !entries.length || !!n;
         scopes.counts(on + off, on, off);
         list.dispatchEvent(new Event('zero-rule-filter'));
     }
-    return list.filters = { box, changed(i, enabled) {
+    return list.filters = { box, paint, invalidate() { previousMarkup = ''; }, changed(i, enabled) {
+            previousMarkup = '';
             entries[i].enabled = enabled;
             apply();
         }, load(items) {
+            if (!items.length)
+                previousMarkup = '';
+            scopeLabel();
             const rows = items.length ? list.querySelectorAll('.zero-regex-row') : [];
             entries = items.map(({ script }, i) => ({ script, el: rows[i], enabled: script.disabled !== true }));
             blocks = items.length ? list.querySelectorAll('.zero-row-block') : [];
@@ -66,7 +111,7 @@ function ruleFilters(list) {
         } };
 }
 let writing = false;
-async function writeRules(pm, name, update) {
+export async function writeRules(pm, name, update) {
     if (writing)
         throw Error(__xT("ujkyfAg4EvZCQDU9uPkFr0"));
     writing = true;
@@ -166,8 +211,6 @@ export async function renderRegexList(forceRefresh = false) {
     const keep = $list[0].dataset.pair === pair;
     const selected = keep ? new Set(Array.from($list[0].querySelectorAll('input:checked'), el => el.value)) : null;
     $list[0].dataset.pair = pair;
-    if (!srcName)
-        filters.load([]);
     const lab = document.getElementById('pc-regex-aside');
     const inline = () => !!lab && $list.closest('.zero-pc').width() >= 850;
     const last = lab?.querySelector('#pc-regex-work');
@@ -177,6 +220,7 @@ export async function renderRegexList(forceRefresh = false) {
     }
     if (!srcName) {
         $list.html(__xT("HsOg95iGguqV38aYdq0wFBrhr5jbXYt94tygYjk37C45Bsafcs35L9H2wYSlJMlfRz6_t0q-5Du7kMbFupacLm3C4HRewjFW36UqXvME7VOwwOZ_GUz7rx4gngsWL2LPakck0KOVa5OACat52rSCFHm4s6BHGtobyAgiJc17F4cLQEvtlQduUgAo_aQM3fDaiTmvDYEHzWO_QNnV37aIK5VJR_fAMAkkruXRCpva3n_1M_yCC60"));
+        filters.load([]);
         return;
     }
     try {
@@ -185,8 +229,8 @@ export async function renderRegexList(forceRefresh = false) {
             return;
         const srcPresetObj = pm.getCompletionPresetByName(srcName);
         if (!srcPresetObj) {
-            filters.load([]);
             $list.html(__xT("HsOg95iGguqV38aYdq0wFBrhr5jbXYt94tygYjk37C45Bsafcs35L9H2wYSlJMlfRz6_t0q-5Du7kMbFupacLm3C4HRewjFW36UqXvME7VOwwOZ_GUz7rx4gngsWL2LPakck0KOVa5OACat52rSCFHm4s6BHGtobyAgiJc17F4cLQEvtlQduUgAo_aQM3fDaiTmvDYEHzWO_QNnV37aIKe8T9voPiAkkruXRCpva3n_1M_yCC60"));
+            filters.load([]);
             return;
         }
         const listA = getPresetRegexScripts(srcPresetObj);
@@ -252,9 +296,7 @@ export async function renderRegexList(forceRefresh = false) {
                 filteredList.push({ script, key, inA, inB });
             }
         });
-        $list.empty();
         if (filteredList.length === 0) {
-            filters.load([]);
             let msg = `${__xT("Hm9LpTTl")}${escapeHtml(srcName)}${__xT("V9g-HtrrjOg6Vy5GcC1")}`;
             if (tgtName) {
                 if (_currentRegexFilter === 'onlyA')
@@ -265,6 +307,7 @@ export async function renderRegexList(forceRefresh = false) {
                     msg = __xT("yzdoWwpNZq69jhZHvPAk6QzAXCnuhmdMLw7WpLn6");
             }
             $list.html(`<p style="text-align: center; opacity: 0.5; font-size: 12px; margin-top: 20px;">${msg}</p>`);
+            filters.load([]);
             return;
         }
         const desktop = $list.closest('.zero-pc').length > 0;
@@ -333,10 +376,7 @@ export async function renderRegexList(forceRefresh = false) {
                 '</b><small>' + kind + __xT("3FDRl_lT") + desc + '</small></button>' + toggle + '</div>' +
                 '<div class="zero-regex-row-body" style="display:none"></div></div>';
         });
-        $list.html(rowBlocks(rowsHtml, 78, 72));
-        if (selected?.size)
-            for (const el of $list[0].querySelectorAll('input'))
-                el.checked = selected.has(el.value);
+        filters.paint(rowBlocks(rowsHtml, 78, 72), keep, selected);
         filters.load(filteredList);
         let openRow;
         $list.off('click.enableRule').on('click.enableRule', '[data-enable]', async function () {
@@ -396,6 +436,7 @@ export async function renderRegexList(forceRefresh = false) {
             }
             openRow = openRow === row ? null : row;
             if (openRow) {
+                filters.invalidate();
                 const body = openRow.querySelector('.zero-regex-row-body');
                 if (!body.childElementCount) {
                     const { script, details, inA } = filteredList[Number(openRow.dataset.index)];
@@ -499,6 +540,7 @@ export async function renderRegexList(forceRefresh = false) {
     catch (e) {
         console.error('[Zero] renderRegexList failed:', e);
         $list.html(__xT("7_MCV0K-fEdra2rENJ2ytpWokhAlsbFI2lNwbfVfff8dsSjLDauyOBt7SLgP_JJPX5rGRhoarEf_TJp3kaw9bguuT-DoikGfK2fFVjNcPnXqv1btieXe5YDSYt2IC7v4OjyPL5eMAj9_1lWs1_sMSDu5-iowVRhSDkXu_VUmr2YnEfZRu8QXpQ2SGnYdHFh1VA4ecn0mvlFgEh0iwLWKneRMkinjNewso-IJpsMNdLyoPwebJ5Sbedg-hH72EzM2DQODbeLGvdw5Xepg2ZdJIEuQonf6DDDGpz61eco8ftQYNVteuTKfDhiVk116yI03"));
+        filters.load([]);
     }
 }
 export function initRegexTab() {
@@ -555,18 +597,18 @@ export function initRegexTab() {
         });
     });
     $('#regex-select-range').off('click').on('click', function () {
-        const $checked = $('#regex-list .zero-regex-row:not([hidden]) .zero-regex-item-cb:checked');
-        if ($checked.length < 2) {
-            toastr.info(__xT("JT1enLVw7rXwqjFPZRk0ZZMMtoD8gTYQzjNNjdl8lB8bwHQFGY8UtB7v"));
-            return;
-        }
-        const boxes = Array.from(document.querySelectorAll('#regex-list .zero-regex-row:not([hidden]) .zero-regex-item-cb'));
-        const indexes = $checked.map(function () { return boxes.indexOf(this); }).get();
-        const start = Math.min(...indexes);
-        const end = Math.max(...indexes);
-        for (let i = start; i <= end; i++) {
-            $(boxes[i]).prop('checked', true);
-        }
+        const boxes = document.querySelectorAll('#regex-list .zero-regex-row:not([hidden]) .zero-regex-item-cb');
+        let first = -1, last = -1;
+        for (let i = 0; i < boxes.length; i++)
+            if (boxes[i].checked) {
+                if (first < 0)
+                    first = i;
+                last = i;
+            }
+        if (last <= first)
+            return toastr.info(__xT("JT1enLVw7rXwqjFPZRk0ZZMMtoD8gTYQzjNNjdl8lB8bwHQFGY8UtB7v"));
+        for (let i = first + 1; i < last; i++)
+            boxes[i].checked = true;
     });
     $('#zero-regex-all,#regex-migrate-selected-btn').off('click').on('click', function () {
         const ids = this.id === 'zero-regex-all' ? null : $('#regex-list .zero-regex-row:not([hidden]) .zero-regex-item-cb:checked').map((_, el) => el.value).get();

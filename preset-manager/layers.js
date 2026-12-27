@@ -1,5 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
 const dismiss = new Map(Object.entries({
+    'zero-overview-sheet': '[data-back]',
+    'zero-book-sheet': '[data-back]',
     'zero-library-form': '[data-lib=cancel]', 'zero-library-report': 'button',
     'zero-op-log-modal': '#close-zero-op-log-modal',
     'zero-quick-editor': '#close-quick-editor', 'comparison-overlay': '#close-comparison',

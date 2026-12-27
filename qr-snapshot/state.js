@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.24";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -22,6 +22,16 @@ function getSettings() {
 function saveSettings() {
     SillyTavern.getContext().saveSettingsDebounced();
 }
+export const PresetNotes = {
+    read() {
+        const rows = getSettings().presetNotes;
+        return new Map(Array.isArray(rows) ? rows : []);
+    },
+    write(notes) {
+        getSettings().presetNotes = [...notes];
+        saveSettings();
+    }
+};
 export const PresetStars = {
     read() {
         const list = getSettings().presetStars;
@@ -517,7 +527,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.23").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.24").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
@@ -547,6 +557,12 @@ export const PresetManager = {
         if (oldName !== newName && s.appliedSnapshots && Object.hasOwn(s.appliedSnapshots, oldName)) {
             setApplied(s, newName, s.appliedSnapshots[oldName]);
             delete s.appliedSnapshots[oldName];
+        }
+        const notes = PresetNotes.read();
+        if (notes.has(oldName) && newName !== oldName) {
+            notes.set(newName, notes.get(oldName));
+            notes.delete(oldName);
+            s.presetNotes = [...notes];
         }
         const stars = PresetStars.read();
         if (stars.delete(oldName))

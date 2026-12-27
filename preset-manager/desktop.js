@@ -1,16 +1,17 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { PresetStars } from "../qr-snapshot/state.js?v=1.1.23";
-import { scopeBar, searchBox } from "./catalog.js?v=1.1.23";
-import { rememberPreset } from "./baseline.js?v=1.1.23";
-import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.23";
-import { form, showTree } from "./library.js?v=1.1.23";
-import { setupStitch } from "./pc-stitch.js?v=1.1.23";
-import { initWorkbench } from "./workbench.js?v=1.1.23";
-import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.23";
-import { initMobile } from "./mobile.js?v=1.1.23";
-import { initLayout, applySize } from "./pc-layout.js?v=1.1.23";
-import { WindowManager } from "./window.js?v=1.1.23";
-import { escapeHtml as h } from "./utils.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { PresetStars } from "../qr-snapshot/state.js?v=1.1.24";
+import { scopeBar, searchBox } from "./catalog.js?v=1.1.24";
+import { rememberPreset } from "./baseline.js?v=1.1.24";
+import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.24";
+import { form, showTree } from "./library.js?v=1.1.24";
+import { setupStitch } from "./pc-stitch.js?v=1.1.24";
+import { initWorkbench } from "./workbench.js?v=1.1.24";
+import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.24";
+import { initMobile } from "./mobile.js?v=1.1.24";
+import { initLayout, applySize } from "./pc-layout.js?v=1.1.24";
+import { WindowManager } from "./window.js?v=1.1.24";
+import { escapeHtml as h } from "./utils.js?v=1.1.24";
+import { overlayParent } from "./layers.js?v=1.1.24";
 const byId = id => document.getElementById(id);
 const button = (id, label) => `<button type="button" class="z-desktop z-btn" id="${id}">${label}</button>`;
 function windowMenu(panel) {
@@ -74,6 +75,26 @@ function library(panel) {
     const allLabel = byId('manage-select-all').nextElementSibling;
     const pc = () => panel.classList.contains('zero-pc');
     const wide = () => panel.clientWidth >= 850;
+    const tab = byId('zero-tab-manage');
+    const batch = document.createElement('button');
+    batch.type = 'button';
+    batch.id = 'zc-books-batch';
+    byId('manage-folder-open-new').after(batch);
+    label.parentElement.classList.add('zc-select-books');
+    function setBatch(on) {
+        tab.classList.toggle('zc-batch', on);
+        batch.setAttribute('aria-pressed', String(on));
+        batch.textContent = on ? __xT("iNPapz") : __xT("FF_5f2");
+    }
+    setBatch(false);
+    batch.onclick = () => {
+        if (tab.classList.contains('zc-batch')) {
+            list.clearBooks?.();
+            setBatch(false);
+        }
+        else
+            setBatch(true);
+    };
     let selected, displayed, version = 0;
     const create = document.createElement('button');
     create.type = 'button';
@@ -103,13 +124,15 @@ function library(panel) {
                 marker.replaceWith(node);
             moved.clear();
             foot.remove();
+            if (list.querySelector('input:checked'))
+                setBatch(true);
         }
     }
     syncLibrary();
     panel.addEventListener('zero-layout', syncLibrary);
-    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.23")).createBook(value, source));
+    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.24")).createBook(value, source));
     create.onclick = () => make();
-    clear.onclick = async () => (await import("./manage.js?v=1.1.23")).clearBooks();
+    clear.onclick = async () => (await import("./manage.js?v=1.1.24")).clearBooks();
     copy.onclick = () => selected && make(selected);
     go.onclick = () => selected && assign(selected, 'target', true);
     function markPairs() {
@@ -122,7 +145,7 @@ function library(panel) {
         }
     }
     async function assign(name, side, open = false) {
-        const main = await import("./main.js?v=1.1.23");
+        const main = await import("./main.js?v=1.1.24");
         await main.populatePresetSelects();
         const field = $('#stitch-preset-' + side);
         if (!Array.from(field[0].options).some(o => o.value === name))
@@ -138,7 +161,7 @@ function library(panel) {
         if (open)
             $('.zero-tab-link[data-tab=stitch]').trigger('click');
     }
-    const migrate = async (name) => (await import("./migration.js?v=1.1.23")).openMigration(name);
+    const migrate = async (name) => (await import("./migration.js?v=1.1.24")).openMigration(name);
     function choose(row, force = false) {
         const name = row?.dataset.name;
         const prior = list.querySelector('.z-current');
@@ -177,7 +200,7 @@ function library(panel) {
         if (!scroller)
             preview.replaceChildren();
         try {
-            const { readView } = await import("./migration.js?v=1.1.23");
+            const { readView } = await import("./migration.js?v=1.1.24");
             if (ticket !== version)
                 return;
             const view = readView(SillyTavern.getContext().getPresetManager('openai'), name);
@@ -218,6 +241,7 @@ function library(panel) {
             if (!stars.delete(row.dataset.name))
                 stars.add(row.dataset.name);
             PresetStars.write(stars);
+            list.booksKey = null;
             button.setAttribute('aria-pressed', String(stars.has(row.dataset.name)));
             return refresh(false);
         }
@@ -225,6 +249,10 @@ function library(panel) {
             if (pc())
                 return open(row);
             return previewOnPhone(row, button);
+        }
+        if (!pc() && !tab.classList.contains('zc-batch') && !e.target.closest('button,input,label')) {
+            e.stopImmediatePropagation();
+            return previewOnPhone(row, row.querySelector('.zc-view'));
         }
         if (!pc() || e.target.closest('button,input,label,.zc-tree'))
             return;
@@ -247,45 +275,78 @@ function library(panel) {
         items.push({ label: __xT("tlPJlHvPyhr"), icon: 'copy', run: () => make(name) }, { label: __xT("ShOH3bIEn4K"), icon: 'scissors', run: () => assign(name, 'target', true) });
         if (row.dataset.name !== SillyTavern.getContext().getPresetManager('openai').getSelectedPresetName())
             items.push({ label: __xT("2ASHXoqVjXXyhw15"), icon: 'trash-can', danger: true,
-                run: async () => (await import("./manage.js?v=1.1.23")).handleBatchDelete([name]) });
+                run: async () => (await import("./manage.js?v=1.1.24")).handleBatchDelete([name]) });
         openContextMenu(e, items, row);
     });
     async function previewOnPhone(row, button) {
-        const visible = button.getAttribute('aria-expanded') === 'true';
-        button.setAttribute('aria-expanded', String(!visible));
-        row.querySelector('.zc-tree')?.remove();
-        if (visible)
+        if (byId('zero-book-sheet') || button.getAttribute('aria-expanded') === 'true')
             return;
+        button.setAttribute('aria-expanded', 'true');
         try {
-            const { readView } = await import("./migration.js?v=1.1.23");
-            if (!row.isConnected || pc() || button.getAttribute('aria-expanded') !== 'true')
+            const { readView } = await import("./migration.js?v=1.1.24");
+            if (!row.isConnected || pc() || byId('zero-book-sheet'))
                 return;
-            const { rows } = readView(SillyTavern.getContext().getPresetManager('openai'), row.dataset.name);
+            const name = row.dataset.name;
+            const { rows } = readView(SillyTavern.getContext().getPresetManager('openai'), name);
             const buckets = new Map();
             for (const r of rows) {
                 if (!buckets.has(r.group))
                     buckets.set(r.group, []);
                 buckets.get(r.group).push(r);
             }
-            const tree = document.createElement('div');
-            tree.className = 'zc-tree';
+            const shell = document.createElement('div');
+            shell.id = 'zero-book-sheet';
+            shell.className = 'zero-pc-overlay';
+            shell.innerHTML = __xT("wO4453HexXJJ-jJna0AQAmfh52Q7-iCuamFut3BYPEfok_SRh8k5y9pIPE6vaMOQRU6kuNSZLTUBkY3TQ9-UinVsgxdquDnVrFPLTJj2NaDPwwPkZghb_WNhSUfRi-AJn9kuZeGNGXhEmWJAEygZcYtVOr1HM7X2oYOEiJDWbttkXZyX6jHu-QjGPQZde2fdSv8m9x9ez0RSDW1nKhJhYTen024H2nWbUeZqXXD5KsjbIzOv") + __xT("zJa0AhQY82kWmcsxHRCF5w04CabNGd26beSZL-zJxBjHr2yU2VmdgtAQymxLHwu_hHK3ItI8utnMlxzsqjNSaW2E3MhF8MzzEZ2mL8jObntQlN0S5ewLC40_maXQaK3dG06U_-sPsvaqKDKluIUijTHFA4sXH6R4oSTe7QuDQDQn9E7RM__QJOqHf009sly3L167fwFI1ki7FfLV_yt_APKnFU-QtcsksKkDhUGgX_qqn6rmjKEsC13Ei4A") +
+                '<div class="zc-book-meta"><b>' + h(name) + '</b><small>' + buckets.size + __xT("uwz5Pesx8db7sz") + rows.length + __xT("5AqA58TybZjY9hov4Lj-Im-Gg98dLJkhwD3-Dt0WVcK") +
+                '<div class="zc-tree"></div></section>';
+            const tree = shell.querySelector('.zc-tree');
             if (!rows.length)
                 tree.textContent = __xT("XbyPCGHyF9x");
             for (const [group, items] of buckets) {
                 const part = document.createElement('details');
-                part.innerHTML = '<summary>' + h(group?.name || __xT("NKklG9u4")) + __xT("3FDRl_lT") + items.length + '</summary>';
+                part.innerHTML = '<summary><b>' + h(group?.name || __xT("NKklG9u4")) + '</b><small>' + items.length + __xT("xiRiz9u7ARor3eJ_3VYXII24gVkmxRgbzpfjUSYOqaq2TuGf3HNGQK");
                 part.ontoggle = () => {
                     if (!part.open || part.childElementCount > 1)
                         return;
-                    part.insertAdjacentHTML('beforeend', items.map(r => '<div><b>' + ((r.slot?.enabled ?? r.p.enabled ?? true) ? __xT("hEB") : __xT("BqK")) + '</b>' + h(r.name) + '</div>').join(''));
+                    const fragment = document.createDocumentFragment();
+                    for (const r of items) {
+                        const node = document.createElement('div');
+                        const enabled = r.slot?.enabled ?? r.p.enabled ?? true;
+                        node.innerHTML = '<b>' + h(r.name) + '</b><small' + (enabled ? ' class="is-on"' : '') + '>' + (enabled ? __xT("0NIjW2") : __xT("rRFqj0")) + '</small>';
+                        const content = String(r.p.content || '');
+                        const body = document.createElement('p');
+                        body.textContent = content.length > 160 ? content.slice(0, 160) + __xT("HP3") : content || __xT("cRsKZT--oY09Q0");
+                        node.append(body);
+                        if (content.length > 160) {
+                            const more = document.createElement('button');
+                            more.type = 'button';
+                            more.textContent = __xT("blfH3e43rv3");
+                            more.onclick = () => { body.textContent = content; more.remove(); };
+                            node.append(more);
+                        }
+                        fragment.append(node);
+                    }
+                    part.append(fragment);
                 };
                 tree.append(part);
             }
-            row.append(tree);
+            const close = shell.querySelector('[data-back]');
+            close.onclick = () => {
+                shell.remove();
+                button.setAttribute('aria-expanded', 'false');
+                if (button.isConnected)
+                    requestAnimationFrame(() => button.focus({ preventScroll: true }));
+            };
+            overlayParent().append(shell);
+            close.focus({ preventScroll: true });
         }
         catch (err) {
-            button.setAttribute('aria-expanded', 'false');
             toastr.warning(err.message);
+        }
+        finally {
+            if (!byId('zero-book-sheet'))
+                button.setAttribute('aria-expanded', 'false');
         }
     }
     let members = [];
@@ -344,8 +405,8 @@ function library(panel) {
         noResults.hidden = !!found || !members.some(m => m.star);
         label.textContent = desktop ? __xT("ZiQRyRQ29oBGS2KhVy6QsNUufSy17F2WoIK") : __xT("L3ttTkU_aqj");
         allLabel.textContent = desktop ? __xT("vNp5f2") : __xT("3r6eRGnmRBdCZz");
-        if (members.length)
-            import("./manage.js?v=1.1.23").then(m => m.updateManageSelection());
+        if (!force && members.length)
+            import("./manage.js?v=1.1.24").then(m => m.updateManageSelection());
         if (!desktop || wide())
             preview.classList.remove('pc-open');
         if (list.dataset.focusName) {
@@ -362,7 +423,9 @@ function library(panel) {
             inspect(selected);
     });
     panel.addEventListener('zero-layout', () => refresh(false));
-    new MutationObserver(() => refresh()).observe(list, { childList: true });
+    list.refreshBooks = refresh;
+    if (list.childElementCount)
+        refresh();
     window.addEventListener('zero-preset-saved', () => {
         if (selected && !byId('zero-tab-manage').classList.contains('zero-tab-inactive'))
             inspect(selected);
@@ -384,7 +447,7 @@ export function prepareDesktopStyles() {
         return styles;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./desktop.css?v=1.1.23', import.meta.url).href;
+    link.href = new URL('./desktop.css?v=1.1.24', import.meta.url).href;
     styles = new Promise(resolve => {
         link.onload = () => resolve(true);
         link.onerror = () => {
@@ -456,14 +519,14 @@ export function initDesktop(panel) {
     byId('zero-window-mode-btn').insertAdjacentHTML('beforebegin', button('zero-theme-shortcut', ''));
     initLayout(panel);
     initMobile(panel);
-    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.23")).openMigration();
+    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.24")).openMigration();
     byId('contrast-start').insertAdjacentHTML('beforebegin', button('contrast-standalone-regex', __xT("nl3CMGp5Jfj")) + __xT("xuQ0IxqWCT-YU5F8smK69XOmw9xxqONWKYVGOmAK6yQCn6AlXYgomVGdpj15tRuxADSQgbGtLiHogayYLtp1gIh2U2GxRHg7ui8pvpgyMtx2ixmGUuF1bOpRGpyGffHqQB2yEeFKImiE6fgDRKZT-ceigOxg-_pE9Ohv1SQqRzKafREddSHmhT1a9GUxdH6knK4Jk6hnTiSCJXdNHQbd71eaMmIsAbdVRLRbW3Mmm4kt6tnCUerDf3kGD1ZvV1mrMpZU_0pYBNICi1wijsgZT874-d_WL83q8z-OpdzX3djy-2Ag-uj"));
     byId('regex-migrate-selected-btn').insertAdjacentHTML('afterend', button('zero-regex-all', __xT("A-bY0KxJqvLsreX4FtsGbL5ZWjK")));
     byId('stitch-peek-search-toggle').insertAdjacentHTML('beforebegin', button('zero-only-stitched', __xT("zNQ2ZS4Xik2")));
     byId('zero-only-stitched').onclick = async function (e) {
         e.stopPropagation();
         this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true'));
-        await (await import("./stitch.js?v=1.1.23")).renderTargetBPeek();
+        await (await import("./stitch.js?v=1.1.24")).renderTargetBPeek();
     };
     byId('stitch-swap-btn').insertAdjacentHTML('beforebegin', button('zero-only-selected', __xT("dyyez6Oa")));
     byId('zero-only-selected').onclick = function () {

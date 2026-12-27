@@ -1,11 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { GroupManager, SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.23";
-import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.23";
-import { readView } from "./migration.js?v=1.1.23";
-import { commitView } from "./pc-work.js?v=1.1.23";
-import { rowBlocks } from "./row-blocks.js?v=1.1.23";
-import { escapeHtml as h } from "./utils.js?v=1.1.23";
-import { overlayParent } from "./layers.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { GroupManager, SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.24";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.24";
+import { readView } from "./migration.js?v=1.1.24";
+import { commitView } from "./pc-work.js?v=1.1.24";
+import { rowBlocks } from "./row-blocks.js?v=1.1.24";
+import { escapeHtml as h } from "./utils.js?v=1.1.24";
+import { overlayParent } from "./layers.js?v=1.1.24";
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const key = s => String(s?.identifier ?? s);
 const id = s => document.getElementById(s);
@@ -152,14 +152,14 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
     let remaining = 14;
     const entries = items => {
         if (rows.length < 90 || !window.IntersectionObserver)
-            return rowBlocks(items.map(entry), 46);
+            return rowBlocks(items.map(entry), 60);
         let result = '';
         for (let n = 0; n < items.length; n += 12) {
             const part = items.slice(n, n + 12);
             if (remaining > 0)
-                result += rowBlocks(part.map(entry), 46);
+                result += rowBlocks(part.map(entry), 60);
             else
-                result += '<div class="zero-row-block" data-page-index="' + (pending.push(part) - 1) + '" style="height:' + part.length * 46 + 'px"></div>';
+                result += '<div class="zero-row-block" data-page-index="' + (pending.push(part) - 1) + '" style="height:' + part.length * 60 + 'px"></div>';
             remaining -= part.length;
         }
         return result;
@@ -170,7 +170,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
         <div class="lib-bar">${btn('tree', __xT("ncj5Pg6N9J9Ze2"), 'aria-pressed="' + !history + '"') + btn('history', __xT("KTFnlY_C3YA"), 'aria-pressed="' + history + '"')}
         <small>${rules}${__xT("f5Gfq0esQYpVRwo5L_S9XSIqIK1JT66x")}${history ? btn('snapshot', __xT("uNAS_Y_C3YA")) : btn('add', __xT("WlMXblrr5yhmhHHhFDx"))}</div>
         <div class="pc-preview-list">` + (history ? snapshots.map(snapshotRow).join('') || __xT("T3FkaP8IUNEknPq8NJ8VlrRbcZgxjz") :
-        Array.from(sections, ([g, items]) => !g && !items.length ? '' : `<details open data-group="${h(String(g?.id ?? ''))}" style="--lib-estimate:${36 + 46 * items.length}px"><summary><span class="lib-folder" aria-hidden="true"></span>${h(g?.name || __xT("NKklG9u4"))}${__xT("h13")}${items.length}${g ? btn('group', __xT("aPj"), __xT("VbxW0LUAlJCU6n0IHgTuFqNxoA7gUXdP7tMts2")) : ''}</summary>
+        Array.from(sections, ([g, items]) => !g && !items.length ? '' : `<details open data-group="${h(String(g?.id ?? ''))}" style="--lib-estimate:${36 + 60 * items.length}px"><summary><span class="lib-folder" aria-hidden="true"></span>${h(g?.name || __xT("NKklG9u4"))}${__xT("h13")}${items.length}${g ? btn('group', __xT("aPj"), __xT("VbxW0LUAlJCU6n0IHgTuFqNxoA7gUXdP7tMts2")) : ''}</summary>
         ${entries(items)}</details>`).join('') || __xT("MiRo4J87L0xmI-Eta8tOtpdqELIGn_BDUzDLu_q2XAJHTGafNdNGQK")) + '</div>';
     if (pending.length) {
         const root = preview.querySelector('.pc-preview-list');
@@ -224,7 +224,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
             if (op === 'return')
                 return preview.classList.remove('pc-open');
             if (op === 'rename')
-                return (await import("./manage.js?v=1.1.23")).handleRename(name);
+                return (await import("./manage.js?v=1.1.24")).handleRename(name);
             if (op === 'migrate')
                 return migrate(name);
             if (b.dataset.dest)
@@ -257,7 +257,7 @@ export function showTree(preview, view, assign, migrate, redraw, history = false
             }
             const r = rows[Number(b.dataset.index)];
             if (r)
-                await (await import("./editor.js?v=1.1.23")).openQuickEditor(name, r.name, r.id, r.index);
+                await (await import("./editor.js?v=1.1.24")).openQuickEditor(name, r.name, r.id, r.index);
         }
         catch (err) {
             toastr.error(err.message);

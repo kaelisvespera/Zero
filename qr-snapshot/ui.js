@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.23";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.23";
-import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.23";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.23";
-import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager } from "./state.js?v=1.1.23";
-import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.23";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.23";
-import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.24";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.24";
+import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.24";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.24";
+import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager } from "./state.js?v=1.1.24";
+import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.24";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.24";
+import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.24";
 let releaseViewport;
 let overlay = null;
 let _scrollSaveTimer = null;
@@ -282,6 +282,8 @@ function applySnapshotModalGeometry(modalEl, overlayEl, state) {
     const winMode = state?.snapshotWindowMode || 'fixed';
     const isDesktop = window.innerWidth >= 800 && !onPhone(modalEl);
     const isDesktopFloating = isDesktop && winMode === 'floating';
+    const useDefault = modalStyle === 'center' && (!isDesktop || winMode === 'fixed') && state?.snapshotModalScale == null;
+    modalEl.classList.toggle('zero-default-size', useDefault);
     const floatingPos = (() => {
         try {
             return JSON.parse(localStorage.getItem('zero_snapshot_floating_pos') || localStorage.getItem('zero_snapshot_modal_pos') || 'null');
@@ -377,11 +379,12 @@ function applySnapshotModalGeometry(modalEl, overlayEl, state) {
         modalEl.style.bottom = 'auto';
         modalEl.style.margin = '0';
         if (modalStyle === 'center') {
-            modalEl.style.width = '92%';
-            modalEl.style.maxWidth = '520px';
-            modalEl.style.height = `${scale}vh`;
-            modalEl.style.maxHeight = '90vh';
-            modalEl.style.borderRadius = '14px';
+            const phone = useDefault && onPhone(modalEl);
+            modalEl.style.width = phone ? '100%' : '92%';
+            modalEl.style.maxWidth = useDefault ? (phone ? '100%' : '900px') : '520px';
+            modalEl.style.height = useDefault ? (phone ? '100%' : '94vh') : `${scale}vh`;
+            modalEl.style.maxHeight = useDefault ? (phone ? '100%' : '94vh') : '90vh';
+            modalEl.style.borderRadius = phone ? '0' : '14px';
         }
         else if (modalStyle === 'top') {
             modalEl.style.width = '100%';
@@ -453,7 +456,7 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.23").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.24").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
@@ -475,7 +478,7 @@ export async function openUI() {
     }
     if (UiStateManager.get().snapshotIsMinimized)
         UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.23").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.24").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
@@ -767,7 +770,7 @@ function buildModal(modal, preset, listInfo) {
     });
     const header = h('div', { class: 'zero-header' });
     searchBtn.classList.add('zero-snapshot-search');
-    import("../preset-manager/window.js?v=1.1.23").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.24").then(({ WindowManager }) => {
         if (phone || !header.isConnected)
             return;
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
@@ -890,7 +893,7 @@ function buildModal(modal, preset, listInfo) {
     const close = h('button', { type: 'button', class: 'zero-close-btn', title: __xT("dasKRJ_C3YA"), html: snapGlyph('M6 6l12 12M18 6 6 18'), onclick: closeUI });
     const back = h('button', { type: 'button', class: 'zero-snapshot-back', title: __xT("Pfi6gcfqu0PHjYHE"), html: snapGlyph('M20 12H4l7-7M4 12l7 7'), onclick: async () => {
             closeUI();
-            (await import("../preset-manager/main.js?v=1.1.23")).showPanel();
+            (await import("../preset-manager/main.js?v=1.1.24")).showPanel();
         } }, __xT("kD8VWz"));
     const caption = h('div', { class: 'zero-snapshot-caption' }, back, h('strong', { text: __xT("KJDGgY_C3YA") }));
     if (phone)
@@ -1693,11 +1696,18 @@ function showSnapshotGroupManager(panel, preset, modal, mode) {
             renderSnapshots(panel, preset, modal, mode); } });
     box.classList.add('zero-group-mgr-box');
     function browse(group, items) {
-        const rows = h('div', { class: 'zero-group-directory' });
+        const applied = SnapshotManager.lastApplied(pName);
+        const rows = h('div', { class: 'zero-group-directory' }, h('div', { class: 'zero-directory-info' }, h('span', { text: pName }), h('small', { text: items.length + __xT("WitCsz") })));
         if (!items.length)
             rows.append(h('p', { class: 'zero-empty', text: __xT("G0na001a0gNshPwPUYb") }));
-        for (const item of items)
-            rows.append(subject(formatDate(item.ts) + (pendingEdits(item) ? __xT("2Q55hRD7esrQk5k_") : ''), item.name));
+        for (const item of items) {
+            const line = h('div', { class: 'zero-directory-row' }, h('strong', { text: item.name }), h('time', { text: formatDate(item.ts) }));
+            if (applied === item.id)
+                line.append(h('span', { class: 'zero-snap-applied', text: __xT("-RQZ4rwD6D3") }));
+            if (pendingEdits(item))
+                line.append(h('span', { class: 'zero-pending', text: __xT("NKucAyF1") }));
+            rows.append(line);
+        }
         const { box: details } = sheet(menuBox, { title: group.name, body: rows, cancel: __xT("kD8VWz") });
         details.querySelector('.primary').remove();
         details.querySelector('.zero-confirm-btns').classList.add('single');
@@ -1736,6 +1746,7 @@ function showSnapshotGroupManager(panel, preset, modal, mode) {
             });
             row.addEventListener('drop', (e) => {
                 e.preventDefault();
+                const below = row.classList.contains('drag-over-bottom');
                 row.classList.remove('drag-over-top', 'drag-over-bottom');
                 const dragId = e.dataTransfer.getData('text/plain');
                 if (dragId && dragId !== g.id) {
@@ -1745,7 +1756,7 @@ function showSnapshotGroupManager(panel, preset, modal, mode) {
                         currentIds.splice(oldIndex, 1);
                         const adjustedNewIndex = currentIds.indexOf(g.id);
                         let insertIndex = adjustedNewIndex;
-                        if (row.classList.contains('drag-over-bottom')) {
+                        if (below) {
                             insertIndex += 1;
                         }
                         currentIds.splice(insertIndex, 0, dragId);
@@ -1755,7 +1766,7 @@ function showSnapshotGroupManager(panel, preset, modal, mode) {
                 }
             });
             const items = g.sids.map(id => byId.get(id)).filter(Boolean);
-            const view = h('button', { class: 'zero-group-view', type: 'button', onclick: () => browse(g, items) }, h('span', { class: 'zero-group-mgr-drag', html: snapGlyph('M3 6h7l2 2h9v12H3zM3 11h18') }), h('span', { class: 'zero-group-mgr-name', text: g.name }), h('small', { text: items.length + __xT("WitCsz") }));
+            const view = h('button', { class: 'zero-group-view', type: 'button', title: __xT("Xl07wxqrjIhaQdVm"), 'aria-label': __xT("HkMajCpzWe564pVTfcX9OGWi") + g.name, onclick: () => browse(g, items) }, h('span', { class: 'zero-group-mgr-drag', html: snapGlyph('M3 6h7l2 2h9v12H3zM3 11h18') }), h('span', { class: 'zero-group-mgr-name', text: g.name }), h('small', { text: items.length + __xT("WitCsz") }));
             row.append(view);
             const actions = h('div', { class: 'zero-group-mgr-actions' });
             actions.appendChild(h('button', {
@@ -1952,7 +1963,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
     menuBox.style.setProperty('height', '100vh', 'important');
     menuBox.style.setProperty('height', '100%', 'important');
     menuBox.style.setProperty('pointer-events', 'auto', 'important');
-    menuBox.style.setProperty('background', 'rgba(0, 0, 0, 0.65)', 'important');
+    menuBox.style.setProperty('background', 'rgba(14, 37, 51, 0.40)', 'important');
     menuBox.style.setProperty('display', 'flex', 'important');
     menuBox.style.setProperty('align-items', onPhone(modal) ? 'flex-end' : 'center', 'important');
     menuBox.style.setProperty('justify-content', 'center', 'important');
@@ -1995,17 +2006,17 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
     });
     const contentBox = h('div', {
         class: 'zero-confirm-box zero-migration-box',
-        style: 'width: 94%; max-width: 620px; height: min(82vh, 720px); max-height: calc(100vh - 32px); margin: auto; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,0.6); padding: 0;'
+        style: 'width: 94%; max-width: 620px; height: auto; max-height: calc(100vh - 32px); max-height: min(90dvh, 720px); margin: auto; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; border-radius: 12px; box-shadow: 0 10px 32px rgba(5,22,34,.22); padding: 0;'
     }, headerRow, descRow);
     const scrollContainer = h('div', {
         class: 'zero-migration-scroll',
-        style: 'overflow-y: auto; flex: 1; min-height: 0; padding: 12px 16px; margin: 0;'
+        style: 'overflow-y: auto; flex: 0 1 auto; min-height: 0; padding: 12px 16px; margin: 0;'
     });
     contentBox.appendChild(scrollContainer);
     const targetGroup = groupSelect(preset.name, '@source', true);
     const summary = h('div', { class: 'zero-sheet-stack zero-import-summary' }, subject(__xT("QCAxlJ_C3YA"), ''), field(__xT("JaACMkgl1DW"), targetGroup), h('small', { class: 'zero-copy-note' }));
     scrollContainer.append(summary);
-    const settingsSection = buildCollapsibleSection('settings', __xT("nTbHPUo8N91"), false);
+    const settingsSection = buildCollapsibleSection('settings', __xT("esHgm136Lo29Viy74kz"), false);
     scrollContainer.appendChild(settingsSection.container);
     let searchBtn = null;
     const searchInput = h('input', {
@@ -2187,6 +2198,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
     function updateSummary() {
         summary.hidden = !selectedSnapshotObj || String(selectedSnapshotObj.id).startsWith('__');
         summary.querySelector('strong').textContent = selectedSnapshotObj?.name || '';
+        summary.querySelector('.zero-sheet-subject small').textContent = __xT("lmPE4esx8db7sz") + (selectedSnapshotObj?.presetName || currentSourcePreset);
         summary.querySelector('label').hidden = !copyCheckbox.checked;
         summary.querySelector('.zero-copy-note').textContent = copyCheckbox.checked ? __xT("5l275xrknZ--FZbeQ_vcJyFDI3tUsC_-2KvT5wdHB49lk-c0") : __xT("GELbYAyDJ40Knokxwh7_s_hVVKJkKTHezHa4M_hOx5MYNrBLu-OmI28Mktr");
     }
@@ -2868,22 +2880,32 @@ export function openOpLogModal(presetName) {
         const entries = OpLogManager.get(presetName);
         const rows = document.createDocumentFragment();
         for (const item of entries) {
-            const row = h('article', {}, h('header', {}, h('strong', { text: item.typeText || __xT("Gk29sK") }), h('time', { text: formatDate(item.ts) })), h('b', { text: item.itemName || __xT("6JG4gdvPyhr") }));
-            if (item.detail)
-                row.append(h('p', { text: item.detail }));
-            const changes = h('details', {});
-            let count = 0;
-            for (const [key, label] of [['on', __xT("0NIjW2")], ['off', __xT("rRFqj0")]]) {
-                const names = item.itemsDetail?.[key];
-                if (!Array.isArray(names) || !names.length)
-                    continue;
-                count += names.length;
-                changes.append(h('p', { text: label + ' ' + names.length + __xT("3FxBOlll") + names.join(__xT("hr3")) }));
-            }
-            if (count) {
-                changes.prepend(h('summary', { text: __xT("oRh2qJOdxVERJKuNdxw8hK") + count + ')' }));
+            const title = h('span', {}, h('b', { text: item.itemName || __xT("6JG4gdvPyhr") }), h('span', { class: 'log-action', text: __xT("3FDRl_lT") + (item.typeText || __xT("Gk29sK")) }));
+            const row = h('article', {}, h('div', { class: 'log-main' }, title, h('time', { text: formatDate(item.ts) })));
+            const sets = ['on', 'off'].filter(key => Array.isArray(item.itemsDetail?.[key]) && item.itemsDetail[key].length);
+            const note = item.detail ? h('span', { class: 'log-note', text: item.detail }) : null;
+            if (sets.length) {
+                const count = sets.reduce((n, key) => n + item.itemsDetail[key].length, 0);
+                const summary = h('summary', {}, note, h('span', { class: 'log-count', text: __xT("tby9ZaWk6Zz") + count + ')' }));
+                const changes = h('details', {}, summary);
+                summary.addEventListener('click', () => {
+                    const items = h('div', { class: 'log-diff' });
+                    let block;
+                    for (const key of sets) {
+                        for (const name of item.itemsDetail[key]) {
+                            if (!block || block.childElementCount === 24) {
+                                block = h('ul');
+                                items.append(block);
+                            }
+                            block.append(h('li', {}, h('span', { class: 'log-' + key, text: key === 'on' ? __xT("0NIjW2") : __xT("rRFqj0") }), document.createTextNode(String(name))));
+                        }
+                    }
+                    changes.append(items);
+                }, { once: true });
                 row.append(changes);
             }
+            else if (note)
+                row.append(note);
             rows.append(row);
         }
         if (!entries.length)
@@ -2900,6 +2922,7 @@ export function openOpLogModal(presetName) {
     const clear = h('button', { type: 'button', id: 'clear-zero-op-log-btn', text: __xT("03z6PsE8xf1"), onclick: () => {
             OpLogManager.clear(presetName);
             draw();
+            exit.focus({ preventScroll: true });
             toastr.success(__xT("ITIWxtXm8Mz") + presetName + __xT("Y75Pwj5FsZcVnuVX"));
         } });
     const exit = h('button', { type: 'button', id: 'close-zero-op-log-modal', text: __xT("Qn3"), 'aria-label': __xT("hhYhXW5FsZIrh5OX"), onclick: close });

@@ -1,16 +1,16 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.23";
-import { overlayParent } from "./layers.js?v=1.1.23";
-import { touchLayout } from "./touch-picker.js?v=1.1.23";
-import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.23";
-import { rowBlocks } from "./row-blocks.js?v=1.1.23";
-import { openQuickEditor } from "./editor.js?v=1.1.23";
-import { scopeBar, glyph } from "./catalog.js?v=1.1.23";
-import { groupComparison } from "./result-groups.js?v=1.1.23";
-import { textDiff } from "./text-diff.js?v=1.1.23";
-import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.23";
-import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.23";
-import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.24";
+import { overlayParent } from "./layers.js?v=1.1.24";
+import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.24";
+import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.24";
+import { rowBlocks } from "./row-blocks.js?v=1.1.24";
+import { openQuickEditor } from "./editor.js?v=1.1.24";
+import { scopeBar, glyph } from "./catalog.js?v=1.1.24";
+import { groupComparison } from "./result-groups.js?v=1.1.24";
+import { textDiff } from "./text-diff.js?v=1.1.24";
+import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.24";
+import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.24";
+import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.24";
 let isRestoringContrastScroll = false;
 function phoneCompare(list) {
     if (list.phoneCompare)
@@ -23,7 +23,7 @@ function phoneCompare(list) {
     toggle.title = __xT("vxL0rkvFgm6MFbpx");
     toggle.setAttribute('aria-label', __xT("vxL0rkvFgm6MFbpx"));
     toggle.setAttribute('aria-expanded', 'false');
-    const scopes = scopeBar([['all', __xT("vNFnf2")], ['changed', __xT("2i5mAbto")], ['same', __xT("83wYW2")]], () => {
+    const scopes = scopeBar([['all', __xT("vNFnf2")], ['changed', __xT("2i5mAbto")], ['onlyA', __xT("dygOliiT")], ['onlyB', __xT("dygOliMT")], ['same', __xT("83wYW2")]], () => {
         if (localStorage.getItem('zero_contrast_diff_only') === 'true') {
             localStorage.setItem('zero_contrast_diff_only', 'false');
             const diff = document.getElementById('contrast-diff-only-toggle');
@@ -33,6 +33,7 @@ function phoneCompare(list) {
             diff.style.removeProperty('border-color');
         }
         list.filterPhone?.();
+        restoreScroll();
     });
     scopes.classList.add('zc-diff-scopes');
     search.before(scopes);
@@ -48,11 +49,17 @@ function phoneCompare(list) {
     update(0);
     return list.phoneCompare = { scopes, choose, preview, update };
 }
+function scrollScope() {
+    const tab = document.querySelector('.zero-pc #zero-tab-contrast');
+    if (tab)
+        return tab.querySelector('.zero-sub-tab.active')?.dataset.sub || 'all';
+    return 'phone-' + (document.getElementById('contrast-list')?.phoneCompare?.scopes.value || 'all');
+}
 export function initScroll() {
     const saveScrollDebounced = debounce((scrollTop) => {
         const nameA = $('#contrast-preset-a').val();
         const nameB = $('#contrast-preset-b').val();
-        const sub = $('.zero-sub-tab.active').data('sub') || 'matched';
+        const sub = scrollScope();
         if (nameA || nameB) {
             localStorage.setItem(`zero_scroll_contrast_${nameA}_${nameB}_${sub}`, scrollTop);
         }
@@ -66,7 +73,7 @@ export function initScroll() {
 export function restoreScroll() {
     const nameA = $('#contrast-preset-a').val();
     const nameB = $('#contrast-preset-b').val();
-    const sub = $('.zero-sub-tab.active').data('sub') || 'matched';
+    const sub = scrollScope();
     if (nameA || nameB) {
         const savedScroll = localStorage.getItem(`zero_scroll_contrast_${nameA}_${nameB}_${sub}`) || 0;
         const $list = $('#contrast-list');
@@ -228,6 +235,134 @@ export function clearContrastCache() {
 window.addEventListener('zero-content-updated', () => {
     clearContrastCache();
 });
+export async function compareEntries(nameA, nameB, signal) {
+    const promptsA = await getPresetPrompts(nameA);
+    const promptsB = await getPresetPrompts(nameB);
+    const links = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
+    const keyPair = `${nameA}::${nameB}`;
+    const pairLinks = links[keyPair] || {};
+    const usedB = new Set();
+    const allItems = [];
+    const byIdentifier = new Map(promptsB.map(p => [p.identifier, p]));
+    const mapBByName = new Map();
+    promptsB.forEach(p => {
+        const key = (p.name || p.identifier).trim();
+        if (!mapBByName.has(key))
+            mapBByName.set(key, p);
+    });
+    const reserved = new Set(Object.values(pairLinks).map(String));
+    const unmatchedA = [];
+    promptsA.forEach(pA => {
+        const idA = pA.identifier;
+        let pB = null;
+        let type = '';
+        if (pairLinks[idA]) {
+            const idB = pairLinks[idA];
+            pB = byIdentifier.get(idB);
+            if (pB)
+                type = 'manual';
+        }
+        if (!pB && !usedB.has(idA) && !reserved.has(String(idA)) && byIdentifier.has(idA)) {
+            pB = byIdentifier.get(idA);
+            type = 'matched';
+        }
+        if (!pB) {
+            const key = (pA.name || pA.identifier).trim();
+            if (mapBByName.has(key) && !reserved.has(String(mapBByName.get(key).identifier))) {
+                pB = mapBByName.get(key);
+                type = 'matched';
+            }
+        }
+        if (pB) {
+            usedB.add(pB.identifier);
+            mapBByName.delete((pB.name || pB.identifier).trim());
+            allItems.push({ idA: pA.identifier, idB: pB.identifier, name: (pA.name || pA.identifier), type: type, a: pA, b: pB });
+        }
+        else {
+            unmatchedA.push(pA);
+        }
+    });
+    const matchedAIds = new Set();
+    let unmatchedB = promptsB.filter(p => !usedB.has(p.identifier));
+    const similarityEnabled = localStorage.getItem('zero_contrast_similarity_enable') === 'true';
+    const similarityThresholdVal = parseFloat(localStorage.getItem('zero_contrast_similarity_threshold') || '80') / 100.0;
+    if (similarityEnabled && similarityThresholdVal > 0) {
+        const aInfos = new Map();
+        unmatchedA.forEach(p => {
+            if (typeof p.content === 'string' && p.content.trim()) {
+                aInfos.set(p.identifier, getBigrams(p.content));
+            }
+        });
+        const bInfos = new Map();
+        unmatchedB.forEach(p => {
+            if (typeof p.content === 'string' && p.content.trim()) {
+                bInfos.set(p.identifier, getBigrams(p.content));
+            }
+        });
+        if (aInfos.size > 0 && bInfos.size > 0) {
+            const unmatchedBSet = new Set(unmatchedB);
+            let comparisonsCount = 0;
+            for (const pA of unmatchedA) {
+                const infoA = aInfos.get(pA.identifier);
+                if (!infoA)
+                    continue;
+                let bestMatch = null;
+                let highestScore = -1;
+                for (const pB of unmatchedBSet) {
+                    const infoB = bInfos.get(pB.identifier);
+                    if (!infoB)
+                        continue;
+                    const b1 = infoA.cleanStr.length - 1;
+                    const b2 = infoB.cleanStr.length - 1;
+                    if (b1 <= 0 || b2 <= 0)
+                        continue;
+                    const maxPossible = (2.0 * Math.min(b1, b2)) / (b1 + b2);
+                    if (maxPossible < similarityThresholdVal || maxPossible <= highestScore)
+                        continue;
+                    const score = getStringSimilarityFromInfos(infoA, infoB);
+                    comparisonsCount++;
+                    if (comparisonsCount % 300 === 0) {
+                        await new Promise(resolve => setTimeout(resolve, 0));
+                        if (signal?.aborted)
+                            return;
+                    }
+                    if (score >= similarityThresholdVal && score > highestScore) {
+                        highestScore = score;
+                        bestMatch = pB;
+                        if (score === 1.0) {
+                            break;
+                        }
+                    }
+                }
+                if (bestMatch) {
+                    allItems.push({
+                        idA: pA.identifier,
+                        idB: bestMatch.identifier,
+                        name: (pA.name || pA.identifier),
+                        type: 'matched',
+                        a: pA,
+                        b: bestMatch,
+                        score: highestScore
+                    });
+                    usedB.add(bestMatch.identifier);
+                    unmatchedBSet.delete(bestMatch);
+                    matchedAIds.add(pA.identifier);
+                }
+            }
+            unmatchedB = Array.from(unmatchedBSet);
+        }
+    }
+    unmatchedA.forEach(pA => {
+        if (!matchedAIds.has(pA.identifier)) {
+            allItems.push({ idA: pA.identifier, idB: null, name: (pA.name || pA.identifier), type: 'onlyA', a: pA, b: null });
+        }
+    });
+    unmatchedB.forEach(pB => {
+        allItems.push({ idA: null, idB: pB.identifier, name: (pB.name || pB.identifier), type: 'onlyB', a: null, b: pB });
+    });
+    prepareDiff(allItems, nameA, nameB, hasPromptDifference);
+    return { promptsA, promptsB, allItems };
+}
 export async function performAutoMatch(forceRefresh = false) {
     const nameA = $('#contrast-preset-a').val();
     const nameB = $('#contrast-preset-b').val();
@@ -239,11 +374,11 @@ export async function performAutoMatch(forceRefresh = false) {
         else if ($list.length) {
             const list = $list[0];
             const ui = phoneCompare(list);
-            delete list.firstPhoneChoice;
+            delete list.phoneChoice;
             list.disposeDiffRows?.();
             delete list.filterPhone;
             ui.choose.onclick = ui.preview.onclick = null;
-            ui.scopes.counts(0, 0, 0);
+            ui.scopes.counts(0, 0, 0, 0, 0);
             ui.update(0);
             delete $list[0].compareView;
             $list[0].onchange = null;
@@ -263,129 +398,7 @@ export async function performAutoMatch(forceRefresh = false) {
     if (!$list[0]?.compareView)
         $list.html(__xT("mKbWebn4bLq-9vVRBnSQfaCaGCAuBr1imIagMNui-fUmfxOxisHeamYmKxRLIS_zFX6jKn8fvMyKJXBsU_9jeZ4JicRIa0cBHqsTCQqSAcp8qjyhIiAIHYqSpcs9O9upe6RU0dAGpt8Pjs_djrPjQgTa7wagRoHEjSrZqySWHaF4gGSKfOxC2n5aENYkPKBoRUjzuccndUjjhbGIkEOdyzKHpfLWZclYa5GyFyhwfaqxKgOjks0I6_MJXXpY4VQfRLUoxz2Emxj"));
     try {
-        const promptsA = await getPresetPrompts(nameA);
-        const promptsB = await getPresetPrompts(nameB);
-        const links = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
-        const keyPair = `${nameA}::${nameB}`;
-        const pairLinks = links[keyPair] || {};
-        const usedB = new Set();
-        const allItems = [];
-        const byIdentifier = new Map(promptsB.map(p => [p.identifier, p]));
-        const mapBByName = new Map();
-        promptsB.forEach(p => {
-            const key = (p.name || p.identifier).trim();
-            if (!mapBByName.has(key))
-                mapBByName.set(key, p);
-        });
-        const reserved = new Set(Object.values(pairLinks).map(String));
-        const unmatchedA = [];
-        promptsA.forEach(pA => {
-            const idA = pA.identifier;
-            let pB = null;
-            let type = '';
-            if (pairLinks[idA]) {
-                const idB = pairLinks[idA];
-                pB = byIdentifier.get(idB);
-                if (pB)
-                    type = 'manual';
-            }
-            if (!pB && !usedB.has(idA) && !reserved.has(String(idA)) && byIdentifier.has(idA)) {
-                pB = byIdentifier.get(idA);
-                type = 'matched';
-            }
-            if (!pB) {
-                const key = (pA.name || pA.identifier).trim();
-                if (mapBByName.has(key) && !reserved.has(String(mapBByName.get(key).identifier))) {
-                    pB = mapBByName.get(key);
-                    type = 'matched';
-                }
-            }
-            if (pB) {
-                usedB.add(pB.identifier);
-                mapBByName.delete((pB.name || pB.identifier).trim());
-                allItems.push({ idA: pA.identifier, idB: pB.identifier, name: (pA.name || pA.identifier), type: type, a: pA, b: pB });
-            }
-            else {
-                unmatchedA.push(pA);
-            }
-        });
-        const matchedAIds = new Set();
-        let unmatchedB = promptsB.filter(p => !usedB.has(p.identifier));
-        const similarityEnabled = localStorage.getItem('zero_contrast_similarity_enable') === 'true';
-        const similarityThresholdVal = parseFloat(localStorage.getItem('zero_contrast_similarity_threshold') || '80') / 100.0;
-        if (similarityEnabled && similarityThresholdVal > 0) {
-            const aInfos = new Map();
-            unmatchedA.forEach(p => {
-                if (typeof p.content === 'string' && p.content.trim()) {
-                    aInfos.set(p.identifier, getBigrams(p.content));
-                }
-            });
-            const bInfos = new Map();
-            unmatchedB.forEach(p => {
-                if (typeof p.content === 'string' && p.content.trim()) {
-                    bInfos.set(p.identifier, getBigrams(p.content));
-                }
-            });
-            if (aInfos.size > 0 && bInfos.size > 0) {
-                const unmatchedBSet = new Set(unmatchedB);
-                let comparisonsCount = 0;
-                for (const pA of unmatchedA) {
-                    const infoA = aInfos.get(pA.identifier);
-                    if (!infoA)
-                        continue;
-                    let bestMatch = null;
-                    let highestScore = -1;
-                    for (const pB of unmatchedBSet) {
-                        const infoB = bInfos.get(pB.identifier);
-                        if (!infoB)
-                            continue;
-                        const b1 = infoA.cleanStr.length - 1;
-                        const b2 = infoB.cleanStr.length - 1;
-                        if (b1 <= 0 || b2 <= 0)
-                            continue;
-                        const maxPossible = (2.0 * Math.min(b1, b2)) / (b1 + b2);
-                        if (maxPossible < similarityThresholdVal || maxPossible <= highestScore)
-                            continue;
-                        const score = getStringSimilarityFromInfos(infoA, infoB);
-                        comparisonsCount++;
-                        if (comparisonsCount % 300 === 0) {
-                            await new Promise(resolve => setTimeout(resolve, 0));
-                        }
-                        if (score >= similarityThresholdVal && score > highestScore) {
-                            highestScore = score;
-                            bestMatch = pB;
-                            if (score === 1.0) {
-                                break;
-                            }
-                        }
-                    }
-                    if (bestMatch) {
-                        allItems.push({
-                            idA: pA.identifier,
-                            idB: bestMatch.identifier,
-                            name: (pA.name || pA.identifier),
-                            type: 'matched',
-                            a: pA,
-                            b: bestMatch,
-                            score: highestScore
-                        });
-                        usedB.add(bestMatch.identifier);
-                        unmatchedBSet.delete(bestMatch);
-                        matchedAIds.add(pA.identifier);
-                    }
-                }
-                unmatchedB = Array.from(unmatchedBSet);
-            }
-        }
-        unmatchedA.forEach(pA => {
-            if (!matchedAIds.has(pA.identifier)) {
-                allItems.push({ idA: pA.identifier, idB: null, name: (pA.name || pA.identifier), type: 'onlyA', a: pA, b: null });
-            }
-        });
-        unmatchedB.forEach(pB => {
-            allItems.push({ idA: null, idB: pB.identifier, name: (pB.name || pB.identifier), type: 'onlyB', a: null, b: pB });
-        });
-        prepareDiff(allItems, nameA, nameB, hasPromptDifference);
+        const { promptsA, allItems } = await compareEntries(nameA, nameB);
         const query = $('#contrast-search-input').val()?.trim();
         const queryLower = query?.toLowerCase();
         let filteredItems = allItems;
@@ -479,15 +492,7 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
     if (desktop)
         $list.html(renderDiffRows(allItems));
     else {
-        const subNavHtml = `
-        <div class="zero-sub-tabs" style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;">
-            ${desktop ? __xT("Havm1sSryYuBVrC0OZa92sYlnAgMO6Pecosq8LIQPFoI2sDHk_i3If6ZzvbnXuNn3KdyO7u43kNZJh7HUcTzWQhFeKxIJqYq-dKUVgSEuMws8WfLCpIib0NESK_fdd7hgCyezHOoZTh") + allItems.length + ')</div>' : ''}${__xT("IApMiEKUuYWU7exTPShfbXhPIgsuSs8KuY3-TRz93bMHBBDuFBtuLteIKKGkE2fiKW64PIzBmnr4P9zvg8RMbvpJ1929nn5Ya-trRBrlOXxXBWXgoEfRveSjtnniGgwP-ZVRKBhfOitfzDMbPTlAnKbGTdj27fyC8M_oBvyZq5WZmczEh7g749ASPPfcF7Vc8nGIAr3swCvlxlkfW0JuqQR4abXo3WEDL2kQEiyepa1tTerNyfSUcSBSracdWusiflTAUTrzaESofhhdgti4hc5QOVNNBVz1nac0kT1iubkfgBGnDE5mYX5nKnC9XfFAq41HnDONb8yxRL3Q2at4sTcvRM_MW8xIq0GVku9a2TXIgUzHBHmWjzJjV-Xb7OQTkl320H74O0hHubNJM0cN0muYRfED8ZOCViHBAjyOa7-hodfqZq1eNAcQZEK_lnG3lOsa_RwE5sCwPAcd77xI3ugdaXkclDS9pqAW2w7h_WoO7WWp-UdaJjzUOhSwK3HT9FqiCjwuXFwS5qKM")}${matched.length}${__xT("5QVHBPV_R6KjMBDB9eNA54clzbWoKBdDfGSZ2f9Vhb_WpAXqfVMvLrHd8wBSe4AG6MENfnoXE4NRzvlFCZvCJ6fIP42FK844HSdYlcwev7x-mefDDTNxSSepI_MN2F7qcghFOn2tDnOvYWg7LrKLIn9-Rkj76Ca85lwbixtjY8jzy0UYLzGLm-EhLSDAwHattms976vRSNiTK_EX-Oq1gZ4lFG9S4VraY9XZuOWVI-MVat5H1Mh1J0UQFqbaBv4k8ijgEVXbpI6Ewn3tIArbfEqCxQvYXuHiYayUCp8KJxjhmfJYTRN3VIUJIbLrFHbEX8XcdPLcMc88YwpW8txOopJDyR-XMmlWHmkXWSb_QIGCDJLZo-N6CdF9Ddt2-ICtwbPUiALDNkDyJtTTJSfz8gtngxbOJ8LwzZlzEe43o-0F47wYYWXkftWZxTsrJMJWYUPbL2uccBEH-ghNKFMYpPwMCUEQjdobJ9SFxXVYA6JZzxNigdIRRPcwkWA0yekD7m7k1XyVtZ8aTQaichKA7g3uBpJnQxz3")}${manualMatched.length}${__xT("5QVHBPV_R6KjMBDB9eNA54clzbWoKBdDfGSZ2f9Vhb_WpAXqfVMvLrHd8wBSe4AG6MENfnoXE4NRzvlFCZvCJ6fIP42FK844HSdYlcwev7x-mefDDTNxSSepI_MN2F7qcghFOn2tDnOvYWg7LrKLIn9-Rkj76Ca85lwbixtjY5jny0NYrzGnmaohLkClwHYtOLs5768R-NiWKXvXOXqpgPdlRe9m4WBawDX6upcVc-MsaFyHvmhyJ0vQtqbYBLXkj-jFEVIbSI6twJxtJhdhf98C4XvYXufiv6ylC0EKIWjymIiYSRllVctJZALSFH2El5K_dxlc4r8PYBfW4oxYohnDyRtKMmaWdnkqW2h_kPG6DJMZ3elJCdo9CHt5-Ist1bPAizeDlSDwJ-nTnpfl8SNnTBS-J8Dw6clNEeP36GOw4l_YLjXzftcZMTsvJDLWdsP0LbNc8B9s-2xNzuMHpPpMC8EPjrFb49Srx3VYGaJCzxqiTIIaRZKwlBAwyypDrJYNBzhVbkdKeXaichKA7g3uBpJnQxz3")}${onlyA.length}${__xT("5QVHBPV_R6KjMBDB9eNA54clzbWoKBdDfGSZ2f9Vhb_WpAXqfVMvLrHd8wBSe4AG6MENfnoXE4NRzvlFCZvCJ6fIP42FK844HSdYlcwev7x-mefDDTNxSSepI_MN2F7qcghFOn2tDnOvYWg7LrKLIn9-Rkj76Ca85lwbixtjY5jny0NYrzGcmaohLkClwHYtOLs5768R-NiWKXvXOXqpgPdlRe9m4WBawDX6upcVc-MsaFyHvmhyJ0vQtqbYBLXkj-jFEVIbSI6twJxtJhdhf98C4XvYXufiv6ylC0EKIWjymIiYSRllVctJZALSFH2El5K_dxlc4r8PYBfW4oxYohnDyRtKMmaWdnkqW2h_kPG6DJMZ3elJCdo9CHt5-Ist1bPAizeDlSDwJ-nTnpfl8SNnTBS-J8Dw6clNEeP36GOw4l_YLjXzftcZMTsvJDLWdsP0LbNc8B9s-2xNzuMHpPpMC8EPjrFb49Srx3VYGaJCzxqiTIIaRZKwlBAwyypDrJYNBzWVbkdKeXaichKA7g3uBpJnQxz3")}${onlyB.length}</small></div>
-        </div>
-        <div id="sub-content-matched" class="zero-sub-content"></div>
-        <div id="sub-content-manual" class="zero-sub-content" style="display: none;"></div>
-        <div id="sub-content-onlyA" class="zero-sub-content" style="display: none;"></div>
-        <div id="sub-content-onlyB" class="zero-sub-content" style="display: none;"></div>
-    `;
+        const subNavHtml = __xT("B-Pe0fbI4l7JXjzZz3QNyTMESlRHZflvvf0Glv6AQvK3rSEkoWL2WFrOeAf0Nn1WMFX1iLuwK4Vfm5DtEXWHjVY0RRsJFRDBE2BYzt15cVHYYdhLQq7hUcWtVmhmiWnforFPhYEsPMQfChuhLAVuUG7x4HvkzKmhr4HYNCYZEzDvIo5n_2v0EzMPaHYzOikH_sOl_H3--GjpH7QG_Z_bV89w0DT1nrweXzgqRlxlgb_bb13pGrI8Lu41Mmtfjaq-SLfOkEzb4LEH-BT2QJ0fBmQ-dgU7rHvlEEKVwBeTUnzAuUGt1voyFn4_IQHdxmLr8780StqgvzWp_tmll78Jilw94UoKiXWqzd7BkTA0uTIpqR035yCCb0qNQnt9isA0cUC1nfsPoOEKGFmR5dIHqGLVWiLiIpT9eUoThjo6NfiXftrDfJGl07ch1Ya01zlxLw0DeT10jwJthfZS_PJZ0DBJPfiD3RhF5hkHIIYNnqA3QM79vUgvgsnRH6ptwomWarsbmgK_ppVk5cvY8UKEjtYyL5Sc102ZJZTdaG1YVUdfTj9lCiSjVNgw3ZVn6G_OpBr7Xby9_wfaxlO-SdDZvKNmsvVw-6oigtK0tNOSo-X6eHwsa8diTKOxitPk_9IgXC3AlKkckrGCQbSFMWBF-d9_NcxLr5XgPLL90Lsrusa9cplG2HqJXDdkcoQDjTfOUshnGwTR0Crjb-K3soOfeyo4Ays4UOxaia65e0ANhF64-q_y5tBkzcehkmue5Tbi6tomgUY8rfeniV4zL6NASZ63_1nIquweyUAW2tJ4tevIRII9Kul9hMpJUepTI0BWenbTGdSTX-eIr2i9jF1d0ClcRR1_cr0bj4lgmaHjYVVWx32b9bTzANBKfHGsSHdqXg-X6iNMv5auYM3Q5vpgdCCiJ2hQORq5vyLOplUPgcCTLTsPXXBvd4GVbTbXmDcedugCau2dg6A57mPaAedZVXV_RriPCRwEY0jG8XrJVnbM1MDQN8w7efjrQWqX690xACEMz9xg8DiP7nfe5ZPc74wrzx09kVqDDS49JNP8qcoifDWx-Cr8MILti717c4IJngeb4GOswxO5MjhbrAmyDzOV4j8FcGfyJW-aKfIfBEhxevXXQZNHCMaPiTRGCHCWC3VG9HonO6uh2DD1RenYrX_wslekwqx5FqLHXS0dCRW3adodLMeWuougRxNRUHOSc4ZWHjIYGE5_3S4FcbdIPujLDMNmR3fCzadP38A38tCFV1t-L9Aoyisk-vGgBoAeil8kQkHPvytt7Mqigi-nb75pEFNC4_JtcLMWTC3NJj-qwnuSXIrTHHGpy0KNLYivzTC_zL31sVQsFTDpkYI3_bijP95h7K1iCDbnCZ8AVOQ7haqUGXgoT56THbA6N7WBact_Wsb4D3vHpROc1GRfkSV3dqMzWp2nfu8klAiBTSWsyDyTQIKRZxze1KhCF6u3KefWpRGYX8HeRbZ71l8CJJDjIfjSMtNdXuRz5g4UeR-AGCgh-rMrvl7wDmYTZO-gdAr-xW3M2etHsXa4h14_kqRBnqYbT-KdbaABXfJnosQWAnONZiFZ_Lwsn8YMbbKGL8jMMSukb2O31fzjHuDn7oCgJT_meFkYBqEyRW6_OIpRY-sQWws_yK");
         $list.append(subNavHtml);
         const indices = new Map(allItems.map((item, i) => [item, i]));
         const buildRow = (item) => {
@@ -581,13 +586,10 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
         const htmlManual = rowBlocks(manualMatched.map(buildRow), 128);
         const htmlOnlyA = rowBlocks(onlyA.map(buildRow), 128);
         const htmlOnlyB = rowBlocks(onlyB.map(buildRow), 128);
-        const diffOnly = localStorage.getItem('zero_contrast_diff_only') === 'true';
-        const emptyMatched = diffOnly ? __xT("86Rlh7dgiaNzfUvprMboe7JLqFD3X4ucWSluqXbHwcukbK") : __xT("K69-3sEzTIsXtcoN");
-        const emptyManual = diffOnly ? __xT("86Rlh7dgQlU4I8vprMboeNedcTM3X4ucWSluqXbHwcukbK") : __xT("K6V7r8EzpdFjFZoN");
-        $('#sub-content-matched').html(htmlMatched || `<div style="text-align:center; padding:20px; opacity:0.5; font-size:12px;">${emptyMatched}</div>`);
-        $('#sub-content-manual').html(htmlManual || `<div style="text-align:center; padding:20px; opacity:0.5; font-size:12px;">${emptyManual}</div>`);
-        $('#sub-content-onlyA').html(htmlOnlyA || __xT("KhTgVPfelpqqlQxqGPjbpqwKzDCGD8pVqKcuWGpv7caytaubk8Z0VOKAGf2shadEXxzhbYwcY7XfTqP6-Tv9VSvtOXXPH-0XnncqG_UzWSfAkyULxGuE1bfwfq6ACZSDfXwglvTxJ-oAem_seaH7AKExqq_XlRyH2lq1W0lbfXCcEqOKGn26_BNRiyiueoIAqwgdcplW_Gxqtpoi8R4Jodjw5IMWNXNPLdL7i6-P1GZ"));
-        $('#sub-content-onlyB').html(htmlOnlyB || __xT("KhTgVPfelpqqlQxqGPjbpqwKzDCGD8pVqKcuWGpv7caytaubk8Z0VOKAGf2shadEXxzhbYwcY7XfTqP6-Tv9VSvtOXXPH-0XnncqG_UzWSfAkyULxGuE1bfwfq6ACZSDfXwglvTxJ-oAem_seaH7AKExqq_XlRyH2lq1W0lbfXCcEqOKGn26_BNRiyiueoIAqwgdcplW_Gxqtpoi8N4Jodjw5IMWNXNPLdL7i6-P1GZ"));
+        $('#sub-content-matched').html(htmlMatched);
+        $('#sub-content-manual').html(htmlManual);
+        $('#sub-content-onlyA').html(htmlOnlyA);
+        $('#sub-content-onlyB').html(htmlOnlyB);
         mobilePreviews(list, allItems);
     }
     $list.off('click', '.contrast-row').on('click', '.contrast-row', function (e) {
@@ -622,7 +624,7 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
     });
     if (desktop) {
         delete list.filterPhone;
-        delete list.firstPhoneChoice;
+        delete list.phoneChoice;
         if (list.phoneCompare)
             list.phoneCompare.choose.onclick = list.phoneCompare.preview.onclick = null;
         attachDiff(list, allItems, presetA, presetB, () => performAutoMatch(true), choices);
@@ -656,75 +658,57 @@ export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatche
         selected = selected ? 0 : showing.length;
         ui.update(selected);
     };
-    list.firstPhoneChoice = () => showing.find(r => r.box.checked)?.row;
-    ui.preview.onclick = () => {
-        const queue = showing.filter(r => r.box.checked).map(r => r.item);
-        if (queue.length)
-            showComparisonDetail(0, queue);
-    };
+    list.phoneChoice = () => showing.filter(r => r.box.checked).map(r => r.item);
+    ui.preview.onclick = () => startComparison();
     const refreshGroups = groupComparison($list[0].querySelector('.zero-sub-tabs'), Array.from($list[0].querySelectorAll('.zero-sub-content')), allItems, presetA, presetB);
     const empty = document.createElement('p');
     empty.className = 'zc-empty';
     empty.textContent = __xT("1gqWesLM26X5kwyHIvN1GCrpjqsj_2");
     list.append(empty);
+    const mode = list.querySelector('.zc-match-type');
+    touchChoices([mode]);
+    if (same && previous.mode)
+        mode.value = previous.mode;
+    mode.onchange = () => {
+        ui.scopes.select(mode.value === 'all' ? 'all' : 'match', false);
+        list.filterPhone();
+        list.scrollTop = 0;
+    };
+    const counts = { changed: 0, onlyA: 0, onlyB: 0, same: 0 };
+    for (const { item } of rows)
+        counts[item.kind]++;
+    ui.scopes.counts(rows.length, counts.changed, counts.onlyA, counts.onlyB, counts.same);
     list.filterPhone = () => {
-        const sub = list.querySelector('.zero-sub-tab.active')?.dataset.sub || 'matched';
         const diff = localStorage.getItem('zero_contrast_diff_only') === 'true';
-        if (diff)
-            ui.scopes.select('changed', false);
-        const key = ui.scopes.value;
+        if (diff && ui.scopes.value === 'all')
+            ui.scopes.select('diff', false);
+        const scope = ui.scopes.value;
+        const key = scope === 'match' || scope === 'diff' ? 'all' : scope;
+        if (scope !== 'match')
+            mode.value = 'all';
+        const type = list.compareView.mode = mode.value;
         showing = [];
-        let total = 0, changed = 0, sameCount = 0;
         selected = 0;
         for (const entry of rows) {
             const { item, row, box } = entry;
-            const active = sub === 'all' || sub === item.type;
-            const hidden = diff ? item.kind === 'same' : key !== 'all' && item.kind !== key;
+            const hidden = (diff && item.kind === 'same') || (key !== 'all' && item.kind !== key) || (type !== 'all' && type !== item.type);
             if (row.hidden !== hidden)
                 row.hidden = hidden;
-            if (!active)
-                continue;
-            total++;
-            if (item.kind === 'changed' || (diff && item.kind !== 'same'))
-                changed++;
-            if (item.kind === 'same')
-                sameCount++;
             if (!hidden) {
                 showing.push(entry);
                 if (box.checked)
                     selected++;
             }
         }
-        empty.hidden = !total || !!showing.length;
-        ui.scopes.counts(total, changed, sameCount);
+        empty.hidden = !!showing.length;
         ui.update(selected);
         refreshGroups();
     };
-    $('.zero-sub-tab').on('click', function () {
-        const sub = $(this).data('sub');
-        localStorage.setItem(desktop ? 'zero_pc_contrast_filter' : 'zero_last_sub_tab', sub);
-        $('.zero-sub-tab').removeClass('active');
-        $(this).addClass('active');
-        $('.zero-sub-content').hide();
-        if (sub === 'all') {
-            $('.zero-sub-content').has('.contrast-row').show();
-            if (!allItems.length)
-                $('#sub-content-matched').show();
-        }
-        else
-            $('#sub-content-' + sub).show();
-        list.filterPhone();
+    if (!same)
+        ui.scopes.select('all', false);
+    list.filterPhone();
+    if (!same)
         restoreScroll();
-    });
-    const lastSub = localStorage.getItem('zero_last_sub_tab') ||
-        (matched.length ? 'matched' : manualMatched.length ? 'manual' : onlyA.length ? 'onlyA' : onlyB.length ? 'onlyB' : 'matched');
-    const $targetSub = $(`.zero-sub-tab[data-sub="${lastSub}"]`);
-    if ($targetSub.length) {
-        $targetSub.click();
-    }
-    else {
-        $('.zero-sub-tab[data-sub="matched"]').click();
-    }
     if (same)
         list.scrollTop = top;
 }
@@ -738,10 +722,10 @@ export async function startComparison() {
     }
     const phone = document.querySelector('.zm-mobile #contrast-list');
     if (phone) {
-        const first = phone.firstPhoneChoice?.();
-        if (!first)
+        const queue = phone.phoneChoice?.();
+        if (!queue?.length)
             return toastr.info(__xT("VYLpOBQZV58_xspH2JqdBmQS"));
-        return showComparisonDetail(Number(first.dataset.index), window.zero_contrast_allItems);
+        return showComparisonDetail(0, queue);
     }
     const firstChecked = document.querySelector('#contrast-list .contrast-row:not([hidden]) input:checked')?.closest('.contrast-row');
     if (!firstChecked) {
@@ -966,7 +950,7 @@ export async function showComparisonDetail(index, allItems) {
             }
             catch { }
         };
-        import("./window.js?v=1.1.23").then(m => {
+        import("./window.js?v=1.1.24").then(m => {
             if (overlay.isConnected)
                 m.WindowManager.makeOverlayDraggable(overlay, overlay.querySelector('#comparison-overlay-header'), savePosition);
         });
@@ -1014,9 +998,12 @@ export async function showComparisonDetail(index, allItems) {
                 const cellStyle = (isDiff) => isDiff ? 'color: var(--SmartThemeQuoteColor, #ff5555); font-weight: bold;' : '';
                 const hasOtherDiff = pA && pB && (isRoleDiff || isPosDiff || isDepthDiff || isOrderDiff || isForbidDiff);
                 const headerColor = hasOtherDiff ? 'color: var(--SmartThemeQuoteColor, #ff5555); font-weight: bold;' : 'color: var(--SmartThemeBodyColor);';
+                const caption = key => [...new Set([pA && propsA[key], pB && propsB[key]].filter(Boolean))].join(__xT("3FDkMklT"));
+                const kind = !pB ? __xT("dygOliiT") : !pA ? __xT("dygOliMT") : isNameDiff || isGroupDiff || hasOtherDiff || (pA.content || '') !== (pB.content || '') ? __xT("2i5mAbto") : __xT("83wYW2");
                 contentHtml += `
-                    <!-- Collapsible Bar Header -->
-                    <div id="toggle-comp-params" role="button" tabindex="0" aria-expanded="false" aria-controls="comp-params-container" class="interactable" style="cursor: pointer; padding: 6px 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--SmartThemeBorderColor); border-radius: 8px; font-size: 12px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; user-select: none; ${headerColor}${__xT("KcB4rV6RzKWNLkP5edO80uy3FXLpyZP2P-k7xIoozg_cRvZZ71vPWzqz-O9GXD9cCftfPO2_Ghv4QxT83zGyUa0t4W7XxVSVqzcdR00UNPoKxAbzQ8fA6jUVhyi1heJFWdN1AJFkRhI4Pc_yz8pjbevp5N9fR0QGQ1D3CA59f26jtuEBcmGKyDTkPkpQpwwYGZlKRNJW2SkPIjWSDjquJSuSt8UULhdiBbqs-axr462x8ghJaNw0_tzfAKINg697Ova3mKNr4V1clw5KDi_yG3LjlmS-If_bpl-LY5BGUNkSyoWy5JGw_MCQwszc_3P5x2QQc7FHU_pLnmu5N7Z1V_LpEfoI1YLw_md0mEMFZt031L4J-s6Fel7UBmj8VvyIHma1CcYbaaVbkPWqBaqRP-jRNQ9kbyQRRkjv561UssDn-yiCx6taen4k5ko_Kllka6bjZ9W58CGEhzgCTFtVwgdN22kGY_p1LQktuHF7mb74ADXKHevmrg3auG3AIQf5QU0Ryck7hbWjDoHZ1YGkLRjxrfckY-P5p5NslP1di9buCeVgVgB8Vm6DgVNrGFnUQASLTgPXw7ts8vGklQk0PhNfwM4H_sq_GmoRPjlNNjnERU0hphGAopTJ08pM6la1ooFd2AfALEYDzU_prvn_6lqyod7nJfyhqnniiBY9Ut2ebkYPJKyHOTc8Ftpz4L8jThru94OYcx-Dr5xpJgZCAp7VExjMkziUdZyHhCF7xT5WV1Oz5II4Fpj9fmLtujf_E3E3pZ9CmOgtQ_hHN0vrh9omVCCgmxuN0kJFSiwBdwvHoK-QHbYSHniMpeq747G4HLRi4ExmRuOpukPPx8lF2Euo3_WJTgin41nGHlh9TcaUFaCSTdA1ZMFUuS7dfXoTdSXKU2WcB_oNbDm5jH50yuV9t7ndI4U4Z7LAVSihFGmwOFOfjFx-pCMmhpETzN0Tp4_nCn27xbF8ZFO8AnIDWYz1-7-Kc2wSXlKLx8JYN7MAEBS4z95nXNrGDemOduIENIQsogWiysj4EtWp98EmbcBPo0ISiHT__m7v2D-IVt8S4PnDJK_ARaO37JPdN8XeMc4AThJ4HQx8D5O6D9TcC2PpWYCRfd6_nNE9N70LnFIl73aMDKXQbOMU9ztpyPnt32clSNtWHcg-5eQHzzTusQ0Mie3SpDymTNPFwCdtwvn5ac5UEwX6h8u0zisNMcKmx-T1vnkfPV8pX1072vO91D897TzTXBSSkR8W7OzFUrWBS92T0PnZ0FF7l0FKrC8KDyW-TOHz-AVft0oPoWtwFNtp3TeENeibI1Uj08tOtsNlic16O8EG5CuFDTEdtqgjxypcb1ifJCBWJbKP4ppYxFhNj8jmva_H6AxmcGJ-wQoHKQzDwYDWkAnempiunZ57zu5DBuOpywgMnn715gB6RRImGtcnH7mKxoP1PC1jhRG1TueqKq-XJs0wcVKvW3nlAzb-4Ta-Sm2QXAv-ClOohfa8E8t9qzdWWMfJto_iZoxyAN5OFjBVcVbwSv6sBVotn-uXtlgjuwPEfjTkZToWzikr9GLXit4pKS3mjERptzeFtyqIQM3xT7DSfWfuX_A9p6pqa-lk_vdVX0PwGdZHXmwksKsubyDSZaE34QvHtq7ddUrlpCmbmu9m0S1onH3qiCqUBMonLoE-W3XOfKBz0n4xxPPeYYg_sxdWyFhkpJNQ7dClXCtIjDrDgxcmDnLPQrpmHQHfkGsO6IVbKmdWV54I3hTW_FNd4AjBFBjssJFh2K3Yfv4viQELqErOBsTxos7oHIDrzhh9n0zThM8mmF0V2-7JccAyP95mbFPwr-LeDSjbgIIO6kijfa4RrD5oGIXayegCA4PjmUg6eM3kZ_rbJvW8JjpruA2he9YZTEr95e1j4DleQfyCUTD1jeowtnyP1beuk8Iaa0dzMSJVqE8dMJbl0E4iIQgyJwg1WsG-caxfj4aP2_qG7GLJaFCYK2O281IG9ZvHQAqady4Xrh2yq9JPiE2NUpCCDCc6kN2eYPpmaEBxwZqkjMKhTKn4PfqAklEfV9wfmRRzp5DNGqiFmUkpIlwZ1gWn-GbAHkQcXdNKds9LAbIuoHTr_tAjr431Cegn6_vvvhCukZPDot0tN0WWfWS5oWJixFY_o3SGDWBH0o__MG_qtCH3uC7vtOuibaB828yiCWkG5_iv70IQ613VCmUfTtgyIIZTuDWFIcVGbuRL1S3F-TlwcQy50Zkg7y43ifrWnOKpf6ZWxUyo_I67TrZ-3c18CzwYo6lSIz-noEu_MGqJzWSKqLSVFWIc80mvEbNwP91grVvAd-Hw12ufctxVclxaR95gjL96d08ZOSGDdfKr-lBPuvlKvsVLOuCAjzPywU1HrGC3EowwF_EI5xyceCkUXUZHfMMVKKt11_r4VTZJ-1P7Jhaov-gOw_brlphohYzqcKizdFNQb6FdN9jucpckn3soXGBbo_UShDNPNohfbXZ08eJhveC5p_B7Due5NM4vsksbLd8LLJnaeptk_NnQW8xUpu9RHk0RGknFAIKZROOzVJXDJia7OUtQv8Hg8D1aNEuuKyTnMdb3X7Vn-7EZ8aFM0MaaeNjwWVurFZCzZTqhoXaYynGi1NsLNjwElKXbTVLFCOChu06ODz_zuwVm1Ldn7mxSPR0wJpI8ONMf_glvnaF6lciyLZaJJJ5mZhjjiR-vgLy0M08OwZJnajA8DM7gOYsGauuzJjttHVaVHi0Tf3xDUwL2Pc7y0BI-i9Oo5D96ZD9Y6NDUVjS_5tpDuVwoXC1MH9ByIa04PN1rD8RAna8_eLstNBnayuJKy9KHgzfoU1dzCODxrmxu6_mwHkpZgqtI8umsWNV2U_zm_yKKpKWEx5c287nv6RqAb7qjZXTtYe-whH14se7r_cBdmbyowj_5wCtkJUia39u3_IG2eSQKeP9YyUOu2ufkhRJE2r-EfIg3vizTXYP7OTdQYSKOD0YLdl-0NnTXV2qrBSRt8wFFpDdDAatzWo_T9JTKaLauS91GuxKgRYGybpeyPaa-oJFRbF7vb1E5tjgGlZtUM9Vyh73AHgpeQm3ygnCoEsOlTZqLQrDkzw2vN2lnVVN0pzA1jMDc1VoDXvHN4vr-o6OsPuPmW9r80z-bvCsHxY9iPXS4gFB")}${escapeHtml(nameA)}${__xT("tzdkpSFDEUjZOOQ-Nkshz4puxKdT4XQe5G2H0CeFX3lXvxU9SvqUvSFSaLoGe7P98akH1Fyb5P34B9z55sSE0KxqfxVDw_KCQ8mM84-mdhXa12i-t47XgKo4i4S3lsmlUgeQ8Capn3V0A-1lRuaJAJdnLu1q5JkGvgWOyEKnwA_zoJ4G3r7gybciqkddMS4EN5eU9HXsxEsIoehy1jRM63j_ZqixP8hZlGCAL9m7IFwgA4Zcdt9tqFSlVx5WyeUtI3e3Mc3M341jnDYZuwqBDtqBTqVkwlC-UAcS2-znDGdv9v-wymbQbAAhB8f7v45hJFqUL-5WHaLLcrN163a6AQxN4T3qNnnJkSoPLosNLN_mB3oEvqEeYf24WVNBWZnvGvmaovXl3WWlHW2fXOreIIRPDk0E_XOyxUHpYPTEalT06cG61C1gUK")}${escapeHtml(nameB)}</div>
+                        <div id="toggle-comp-params" role="button" tabindex="0" aria-expanded="false" aria-controls="comp-params-container" class="interactable">
+                            <div class="zc-compare-title"><strong>${escapeHtml(caption('name'))}</strong><small>${escapeHtml(caption('group'))}${__xT("3FDRl_lT")}${kind}</small></div>
+                            <span style="${headerColor}${__xT("57x1emIzOoViF09o_QJrQOGnpH5iRofL0mLFXBiA7vQ7e8AfI7Xad_to0WZ_QELF4iJXMv7PCT2_NfSTW7KRqvxNWEH9UoCkCmlskUZiEY0Q_VHSKvXwjIVdQQLtW4GTXAbw3qrPW_OeGMU7aVm4NbCQDIXADjaCOD3tLR5bqZZCEqpxuOQluVZfvTbHLH5ppABYlxkNpblH8UXhJ1kRl6goRxhNSskkwJQKd3jr6mZ2Pk4ekQpvAe6wBEIIkuTrL1Fxl5fJp1192oG4_GzfEm-9EhilVYfVMdtkObKaw9FpP2RYy7HzBabaQTV_50ochoio4LOfPW2yP35QGxSKNNQP284Zt_yfeyZTn0ZlrRyRzWJo6HaPr97RXW6xFe3-xc_QfD-NYLr7nS7tVA2aZium_2VUjDQPfu_HpUZMzchyVUXciIZUkQkruGBNrLksf0ZL8rVdC2o8AfuR3Bfm1Y5j86wwA1oNEcfMknUxCBSV0KbhKtdG4jGQCmf-nSIgfGi79Sk-OSk5hB2exJlBwOFRpdAEeyDmZomnst_ejcutXgmYZP9P5mPmTyCoCz90iaZnWxv0PePZk6AluwDWtF0S5OiXmZ3r6UYiOZ-ez_k1h-dDTx-_KXKYu4YEOuzDbl2RNzZU-8SzHyLasx07yep20UpN6yAjnWix3aHKhCq79IYK0qAnMiVa81BK0HllQNl2f_FH-d_r7KbZc7psu6_CSyGBTBrHxmSCif9Bz_pD9nfcVTw3G4D3lCQO4zWZFzThQYwNf3InJfR4GEa8Ir876alPUaAm3GrAcX69TAvsjjrMbOpk7UMiV3p_zQQxhyE_kp4ifDqDWzM4sp3d4NtpUUdq7WaTTgVmH4mok_j_WDl48folomjH60sgaRgfOvdPKMPGjWKXvAfYnw1DT3Q0nmFkSHbzJYMTHIOnwo_tM6pKZKWKrQsy-XKP1rFLzS3iw41Dwdajcn6YSXHYF_m9bsg-XAr5A10P2f2yym_Qyw15OuLGvb__y1YA8U0SKy8u0e22jVyftszrLrZdJXhkBtQsKWcZmzfcOZMkkJJuPdTBTQGnLE3FTc0IWdqnko8ylwP4hKDPq2PtdfrJo0r8_HmheE9FIGW_I732cYy768RtA-Roz-utYlwfgFrytnUbCD8QyOK94tuNN5Ki0o5mtKrxx3JFM8LgYa91PJcUIcBJ8Z1RPzD5r-n9Bw7nKzEXK3oi4_y-94hBC_ckcecEEx5KZ-98dbnOHsPvgEcXqgCYWVjsl9WbtFm94Y8EcGKHMIuDq6Mq_W4LZoxfCoxtmFSXJYjqs_HasATRFQ3kesLuVh1cWyzBKHl0F-5XzfXndDJ3l52_d2RUU2H3I3bUe7dpLHGYeVf_HrWPUYYts_1dqwyhy3pB_tHejF1Fz1oOg435ZA1Urau2D3nr_9grczSIJbdF6w6SHHVtsvuN-GY8UrqIDSu_Sns48wxCNatFKyoOQ56TRjllWv9TXkVXrNFYA5GdooM31uddbpsAYDtHVLCbqBiHfOW4IxNmBg5yIidYix8uarN5pCjmcI3ncU08lSR7Ag-aippc3yvwwyPCGPwD6g9WyVa3KIdSx30-gNbvp5z5j3JOr4vjaZmjNGDq_I-mgTvj3kolOt4WB18pkpec08a4-eaAyNFmK4n9kSYrGUoSMmuP5GWv-zNxgl-guiBz7-nXaa33lu02fovhJAq5WxNxBjT3je9SUbUJ3agDAa0lgTgEMjbnF5ELQOdOhO-jRbGCUz7R6obGPsuyWg5Of6PoPIjuWnqsze9QsrCtqi-g2uypKjl7XrPlS3rczhd5ySw2N2vAlopRdkulQWWy0N_dNIt1N8iU_Bgk_SLor2LBscXDwNPm2mA0sWQClTsJtOjJC4EqurcOmeR-nUXhPpM8o-viZvjtNazt68zAMahWikDfsA_JXYMtsC84HsKqpbYNttgSN0lTv3fZvboYRLW59LgMuXaeWh-bqqpiHi5fBjCllInkwy7RKg7GLa-Be102aO0-qNSoXBmkaITXVmDq3q5Oaq6ZHDpgR-xbW9CN5mbhjHy_74HJwVhRuAKeSTI8xWfmLbZApSbze4QhG4HM9DDkG5jIXy4uCaznZDOIDjMYXefDvmqhNtueMNrAWvNRU9TFSdC_CjITeotTrvWQ5rA3r7ATMC0TiodS3rzzSwvCjpzgiErrtJQpCfCp1aHng_7GshZ1Cdmf7VKEPQnhCwb5rr4n3bkY2yQlZ8760MXBEcv-KnecLlbE5pUGgetsXMZEOGYbzhEH46Jgrg5Nm8jKlQFcYsedfbVs2jm0on-AH2EkMG-9hC2qrA0yk0nCSMbJix1x2qXRHmlxdxvWyYap33xWXEUEOsXFCQ4U73i_3VMzcWlwenuXRcS15IRNT9tmxZ-3OjbRrrrXTk4o5KvMFzTto56R91B_nqcf1xLGWOXShEEJYE8bm-dKleU1sX8z2MnfcCSp1fyOTo7oZfRsC_IzRmDzU8Hcfpq-Hl_ptxMFz_4nw6PGfIzU5rhIVBWDOjV6rCPT8ByBK2wB0-A90iEgx1z")}${escapeHtml(nameA)}${__xT("tzdkpSFDEUjZOOQ-Nkshz4puxKdT4XQe5G2H0CeFX3lXvxU9SvqUvSFSaLoGe7P98akH1Fyb5P34B9z55sSE0KxqfxVDw_KCQ8mM84-mdhXa12i-t47XgKo4i4S3lsmlUgeQ8Capn3V0A-1lRuaJAJdnLu1q5JkGvgWOyEKnwA_zoJ4G3r7gybciqkddMS4EN5eU9HXsxEsIoehy1jRM63j_ZqixP8hZlGCAL9m7IFwgA4Zcdt9tqFSlVx5WyeUtI3e3Mc3M341jnDYZuwqBDtqBTqVkwlC-UAcS2-znDGdv9v-wymbQbAAhB8f7v45hJFqUL-5WHaLLcrN163a6AQxN4T3qNnnJkSoPLosNLN_mB3oEvqEeYf24WVNBWZnvGvmaovXl3WWlHW2fXOreIIRPDk0E_XOyxUHpYPTEalT06cG61C1gUK")}${escapeHtml(nameB)}</div>
                             </div>
                             
                             <!-- Name Row -->
@@ -1090,6 +1077,22 @@ export async function showComparisonDetail(index, allItems) {
                 contentHtml = __xT("khMCGHTh53fR4eI_o7QYIPFUmkbd9mVLH9PPUGkHm03I1ksh1VofQ5IGHAl59ZPW6Y5ntgER3aNDon7w_CeQN-pyhSpLpAU2XrxXKG_8KJ1KURD_53HrOQn3gnx4HOQaIWd7907FUbzqfylLZE85iCnGkI9_Y4PPBzNOQMQOz37Att8Lg0VlMTi6dyOGWPKQjI7wM6ru6X3aawtoU_b");
             }
             $('#comp-content-area').html(contentHtml);
+            for (const bar of overlay.querySelectorAll('.comp-box>div:first-child>div')) {
+                const extra = bar.querySelectorAll('.zero-inject-var-btn,.zero-bind-regex-btn,.zero-fav-btn,.zero-trans-btn');
+                if (!extra.length)
+                    continue;
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.textContent = __xT("I_wH90");
+                more.className = 'zc-more-actions';
+                const setOpen = open => {
+                    more.setAttribute('aria-expanded', String(open));
+                    extra.forEach(el => el.hidden = !open);
+                };
+                more.onclick = () => setOpen(more.getAttribute('aria-expanded') !== 'true');
+                setOpen(false);
+                bar.append(more);
+            }
             const $bottomContainer = $('#comp-nav-bottom-container');
             if (contrastNavBottom) {
                 $bottomContainer.html(`
@@ -1121,17 +1124,9 @@ export async function showComparisonDetail(index, allItems) {
         }
     }).on('click', '#toggle-comp-params', function () {
         const $container = $('#comp-params-container');
-        const $chevron = $(this).find('.chevron');
         const isVisible = $container.is(':visible');
         this.setAttribute('aria-expanded', String(!isVisible));
-        if (isVisible) {
-            $container.hide();
-            $chevron.css('transform', 'rotate(0deg)');
-        }
-        else {
-            $container.show();
-            $chevron.css('transform', 'rotate(90deg)');
-        }
+        $container.toggle(!isVisible);
     });
     $(fieldA).on('change', function () {
         const val = $(this).val();
@@ -1269,7 +1264,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showInjectVariableModal } = await import("./utils.js?v=1.1.23");
+        const { showInjectVariableModal } = await import("./utils.js?v=1.1.24");
         await showInjectVariableModal(prompt, targetPreset);
     });
     $('#comparison-overlay').on('click', '.zero-bind-regex-btn', async function () {
@@ -1281,7 +1276,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showBindRegexModal } = await import("./utils.js?v=1.1.23");
+        const { showBindRegexModal } = await import("./utils.js?v=1.1.24");
         await showBindRegexModal(prompt, targetPreset, () => {
             needsMatch = true;
             renderDetailContent();
@@ -1296,7 +1291,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const originPreset = isA ? nameA : nameB;
-        const { showCollectModal } = await import("./utils.js?v=1.1.23");
+        const { showCollectModal } = await import("./utils.js?v=1.1.24");
         await showCollectModal(prompt, originPreset);
     });
     $('#comparison-overlay').on('click', '.zero-overwrite-btn', async function () {
@@ -1327,10 +1322,10 @@ export async function showComparisonDetail(index, allItems) {
         tgtPrompt.forbid_overrides = srcPrompt.forbid_overrides;
         tgtPrompt.bound_regex_ids = Array.isArray(srcPrompt.bound_regex_ids) ? [...srcPrompt.bound_regex_ids] : [];
         try {
-            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.23");
+            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.24");
             const autoMigrate = UiStateManager.get().autoMigrateBoundRegex !== false;
             if (autoMigrate && Array.isArray(srcPrompt.bound_regex_ids) && srcPrompt.bound_regex_ids.length > 0) {
-                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.23");
+                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.24");
                 const migratedCount = migrateBoundRegexes(srcPresetObj, tgtPresetObj, srcPrompt.bound_regex_ids);
                 if (migratedCount > 0) {
                     console.log(`[Zero] Auto-migrated ${migratedCount} bound regexes to ${tgtPreset}`);

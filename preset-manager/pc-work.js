@@ -1,13 +1,13 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.23";
-import { groupComparison } from "./result-groups.js?v=1.1.23";
-import { textDiff } from "./text-diff.js?v=1.1.23";
-import { icon } from "./workbench.js?v=1.1.23";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.23";
-import { readView } from "./migration.js?v=1.1.23";
-import { insertPrompts } from "./stitch-data.js?v=1.1.23";
-import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.23";
-import { overlayParent } from "./layers.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.24";
+import { groupComparison } from "./result-groups.js?v=1.1.24";
+import { textDiff } from "./text-diff.js?v=1.1.24";
+import { icon } from "./workbench.js?v=1.1.24";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.24";
+import { readView } from "./migration.js?v=1.1.24";
+import { insertPrompts } from "./stitch-data.js?v=1.1.24";
+import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.24";
+import { overlayParent } from "./layers.js?v=1.1.24";
 const h = x => escapeHtml(String(x ?? ''));
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const busy = new Set();
@@ -295,7 +295,7 @@ export function renderDiffRows(items) {
         const lazy = large && normal(x.a, x.left) && normal(x.b, x.right);
         const brief = p => !p || !/[\r\n]/.test(p.content) && String(p.content || '').length <= 16;
         const cls = lazy ? ' wb-windowed' + (brief(x.a) && brief(x.b) ? ' wb-brief' : '') : '';
-        return `<div class="contrast-row interactable wb-diff-row${cls}" data-index="${i}" data-type="${x.type}">${lazy ? '' : diffCells(x)}</div>`;
+        return `<div class="contrast-row interactable wb-diff-row${cls}" data-index="${i}" data-type="${x.type}" data-kind="${x.kind}">${lazy ? '' : diffCells(x)}</div>`;
     }).join('') + __xT("cAmqSz75NpYHC7TB8_jyZkF7gQ8mMRPRDHVr3Rd4LO_qUq9qbo-YvPJAIkN-UAg0oBuy-cc13_Og7TKdBKZARTDj5LtkS2AMQYZOd_f_WgGHYSiKpeXJe2");
 }
 function observeDiffRows(list, items, checked) {

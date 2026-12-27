@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
 const id = k => document.getElementById(k);
 const slot = k => `<span data-slot="${k}"></span>`;
 const action = (k, label, title = label) => `<button type="button" title="${title}" data-w="${k}">${label}</button>`;
@@ -63,7 +63,6 @@ export function initWorkbench(panel) {
             count();
     });
     id('regex-list').addEventListener('zero-rule-filter', count);
-    new MutationObserver(count).observe(id('regex-list'), { childList: true });
     new MutationObserver(count).observe(id('pc-regex-aside'), { childList: true });
     rfoot.querySelector('[data-w=save]').onclick = () => id('pc-regex-work')?.querySelector('#z-rule-save')?.click();
     strip.onclick = e => {
@@ -90,7 +89,7 @@ export function initWorkbench(panel) {
         $(b).trigger('change');
     };
     const only = search.querySelector('#wb-only');
-    only.checked = localStorage.getItem('zero_contrast_diff_only') !== 'false';
+    only.checked = localStorage.getItem('zero_contrast_diff_only') === 'true';
     only.onchange = () => {
         localStorage.setItem('zero_contrast_diff_only', String(only.checked));
         if (only.checked && localStorage.zero_pc_contrast_filter === 'same')

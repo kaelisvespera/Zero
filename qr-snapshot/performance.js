@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
 let _switching = false;
 let _prevSource = '';
 const _pendingInputEls = new Set();

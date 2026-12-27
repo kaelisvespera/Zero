@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
 const seen = new Map(), removing = new Map();
 let database, profile;
 function scope() {

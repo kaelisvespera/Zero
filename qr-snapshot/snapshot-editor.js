@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.23";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.23";
-import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.23";
-import { presetOrderIds } from "./shared-groups.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.24";
+import { buildGroupedLayout } from "./entry-layout.js?v=1.1.24";
+import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.24";
+import { presetOrderIds } from "./shared-groups.js?v=1.1.24";
 const pending = new WeakMap();
 let editingPanel;
 export function pendingEdits(snap) {
@@ -81,13 +81,24 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         repetition_penalty_openai: __xT("oDH0_JPSD91"), freq_pen_openai: __xT("_DDEMYPSD91"), pres_pen_openai: __xT("T6__NYPSD91"),
         custom_include_body: __xT("0lFXDF_J4B1"), custom_exclude_body: __xT("_bh4RF_J4B1"), custom_include_headers: __xT("cE3mx_Sdz4b")
     };
-    for (const [name, values] of [[__xT("z9Hq44ONXC3"), snap.samplingParams], [__xT("2JePlVONXC3"), snap.additionalParams]]) {
-        const rows = Object.entries(values || {}).filter(([, v]) => v != null && String(v).trim());
-        if (!rows.length)
-            continue;
-        const params = h('details', { class: 'zero-edit-params' }, h('summary', { text: name }));
-        for (const [key, value] of rows)
-            params.append(h('div', {}, h('span', { text: labels[key] || key }), h('span', { text: String(value) })));
+    const sectionsWithParams = [[__xT("z9Hq44ONXC3"), snap.samplingParams], [__xT("2JePlVONXC3"), snap.additionalParams]]
+        .map(([name, data]) => [name, Object.entries(data || {}).filter(([, v]) => v != null && String(v).trim())])
+        .filter(([, entries]) => entries.length);
+    if (sectionsWithParams.length) {
+        const caption = ['temp_openai', 'top_p_openai'].flatMap(key => {
+            const value = snap.samplingParams?.[key];
+            return value != null && String(value).trim() ? [labels[key] + ' ' + value] : [];
+        });
+        const params = h('details', { class: 'zero-edit-params' }, h('summary', {}, h('b', { text: __xT("JXTusZ36Q8lsVLIXDCh") }), h('small', { text: caption.join(__xT("3FDRl_lT")) || __xT("qFsZnK") })));
+        params.ontoggle = () => {
+            if (!params.open || params.childElementCount > 1)
+                return;
+            for (const [name, entries] of sectionsWithParams) {
+                params.append(h('strong', { text: name + __xT("uwQPoGsx4WYfZ0") }));
+                for (const [key, value] of entries)
+                    params.append(h('div', {}, h('span', { text: labels[key] || key }), h('span', { text: String(value) })));
+            }
+        };
         editor.append(params);
     }
     const enabled = r => changes.get(r.id)?.enabled ?? r.base;

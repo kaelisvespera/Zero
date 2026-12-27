@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { glyph } from "./catalog.js?v=1.1.23";
-import { createPickers } from "./migration-picker.js?v=1.1.23";
-import { installCheckControls } from "./pc-inspect.js?v=1.1.23";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.23";
-import { ThemeManager } from "./theme.js?v=1.1.23";
-import { WindowManager } from "./window.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { glyph } from "./catalog.js?v=1.1.24";
+import { createPickers } from "./migration-picker.js?v=1.1.24";
+import { installCheckControls } from "./pc-inspect.js?v=1.1.24";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.24";
+import { ThemeManager } from "./theme.js?v=1.1.24";
+import { WindowManager } from "./window.js?v=1.1.24";
 const paths = {
     "stitch": "M4 5h4c6 0 4 14 10 14h3m-4-4 4 4-4 4M4 19h4c1 0 2-1 3-3m3-8c1-2 2-3 4-3h3M17 1l4 4-4 4",
     "diff": "M12 3v18M9 5H4v14h5m6-14h5v14h-5",
@@ -71,7 +71,7 @@ function mountSettings(panel, changeTone) {
     const settings = id('zero-tab-settings');
     const shell = document.createElement('div');
     shell.className = 'pc-settings';
-    shell.innerHTML = `${__xT("tGWGIvsoC_OIXmufNx56pwHhi7z8G_lvIJF2Fa3dap_-IXtPbDqJFCgKIKCIlfgpDh956LaX7ueAN9f6T9wnd-9BC9Fud1gl7vynKD9_IIQWaxFZ")}${pages.map(([k, label]) => `<button type="button" data-section="${k}">${label}${__xT("oLZKVsQHWV7FGlthX393psxgDAPInEZlKj7XmwT5UI83biwk1sPD8HO8PtFvuz")}`).join('')}${__xT("BH-LqP-GG3GdmgUGM0HpN6gL9wN_TODY1EAU7urqEnlb1b1dq-4H5Ggt_jyVSSfmp7wFwzYkjIEHRtcuthoCUPT2W05qcHiPA-PBNf1aCnf620")}${pages.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}${__xT("bOC43fWmA2PHVGSZlP-X75BS-gKXDQh44BLu2g0cbRzcFf4kCDZMUWOyBx7hVjHIZYTtXNUrVv52BsOtZzZiQ_-PX0GqveCZLgPJvl4TFy23_y9RcALCFPZ7HNoZ68T3_LIHbmz_Y4Q6au2lwn4p6umatFy3neIx6nwhm1p9PD1z74m1Mn7U8GGD7Fdse9P4f-2jp8b5KhyGsq3g1X1mABAw7xXS3if3FjQf0VLKuG0p-76yeiHzUAqtxeTSveGqD8h4fvYykw8Ehi0316JnRIHXNzof9EtTp91DfBIxS5irE__N9f8gLRQxi2ZB9jzBU6vByTq7Pq0gqxQKo2-m81h6Krj5eYcjIKC1vENKpkL__gI5uEYesqCaBxp7qiCzY_kUC0T5iNkWXu7KgiL6QOTtqMgarCX53bQss2_UtwIszf89NGKaxyqLtNoAjIMmJW4iwJ5fHOhYgMDyk-Qs9pNL0XxWcj4JSYddU_ZaQOoLk6f547r9KnrArT4lXkLUqniwzhNWSwK8Rs-JyxbJEML0OtqdLmew8YODGEDrDno_AOntuDeBGfmcyydUhI9BknXVuIGM5Mb0hEJhonbG870KxcPm9T9nUspDJ6rYDbc")}`;
+    shell.innerHTML = `${__xT("tGWGIvsoC_OIXmufNx56pwHhi7z8G_lvIJF2Fa3dap_-IXtPbDqJFCgKIKCIlfgpDh956LaX7ueAN9f6T9wnd-9BC9Fud1gl7vynKD9_IIQWaxFZ")}${pages.map(([k, label]) => `<button type="button" data-section="${k}">${label}${__xT("oLZKVsQHWV7FGlthX393psxgDAPInEZlKj7XmwT5UI83biwk1sPD8HO8PtFvuz")}`).join('')}${__xT("BH-LqP-GG3GdmgUGM0HpN6gL9wN_TODY1EAU7urqEnlb1b1dq-4H5Ggt_jyVSSfmp7wFwzYkjIEHRtcuthoCUPT2W05qcHiPA-PBNf1aCnf620")}${pages.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}${__xT("bOC43fWmA2PHVGSZlP-X75BS-gKXDQh44BLu2g0cbRzcFf4kCDZMUWOyBx7hVjHIZYTtXNUrVv52BsOtZzZiQ_-PX0GqveCZLgPJvl4TFy23_y9RcALCFPZ7HNoZ68T3_LIHbmz_Y4Q6au2lwn4p6umatFy3neIx6nwhm1p9PD1z74m1Mn7U8GGD7Fdse9P4f-2jp8b5KhyGsq3g1X1mABAw7xXS3if3FjQf0VLKuG0t-76yeiHzUAqtxeTSveGqD8h4fvYykw8Ehi0316JnRIHXNzof9EtTp91DfBIxS5irE__N9f8gLRQxi2ZB9jzBU6vByTq7Pq0gqxQKo2-m81h6Krj5eYcjIKC1vENKpkL__gI5uEYesqCaBxp7qiCzY_kUC0T5iNkWXu7KgiL6QOTtqMgarCX53bQss2_UtwIszf89NGKaxyqLtNoAjIMmJW4iwJ5fHOhYgMDyk-Qs9pNL0XxWcj4JSYddU_ZaQOoLk6f547r9KnrArT4lXkLUqniwzhNWSwK8Rs-JyxbJEML0OtqdLmew8YODGEDrDno_AOntuDeBGfmcyydUhI9BknXVuIGM5Mb0hEJhonbG870KxcPm9T9nUspDJ6rYDbc")}`;
     const main = shell.querySelector('.pc-settings-main');
     const menu = shell.querySelector('select');
     const home = new Map();
@@ -110,7 +110,7 @@ function mountSettings(panel, changeTone) {
     shell.querySelector('footer .z-primary').onclick = () => panel.querySelector('.zero-tab-link[data-tab=stitch]').click();
     shell.querySelector('#pc-defaults').onclick = async () => {
         if (confirm(__xT("SSV2DpTWmzHrPWDKEKJLVwrS2an5NMR8oLJc7Fop4y8fv0CP0VF7PzVeiTI4aiW5_Kog3QPffS250FLcBjYaDwiw_BFhtJcGey8B6g5urxHWYJur"))) {
-            (await import("./main.js?v=1.1.23")).resetPreferences();
+            (await import("./main.js?v=1.1.24")).resetPreferences();
             changeTone('paper');
             show('desktop-win');
         }
@@ -177,8 +177,12 @@ function mountSettings(panel, changeTone) {
             shell.remove();
             main.replaceChildren();
         }
-        if (!active)
+        if (!active) {
+            const notes = settings.querySelector(':scope > .zero-update-notes');
+            if (notes)
+                settings.querySelector('.zc-about').append(notes);
             return;
+        }
         if (!shell.isConnected) {
             settings.prepend(shell);
             style.value = UiStateManager.get().pcTabStyle || 'both';
@@ -191,15 +195,13 @@ function mountSettings(panel, changeTone) {
                 page.dataset.page = k;
                 page.innerHTML = `<h2>${label}</h2>`;
                 main.append(page);
-                if (k === 'desktop-win') {
+                if (k === 'desktop-win')
                     page.append(size);
-                    id('zero-setting-theme-fontsize').parentElement.classList.add('pc-font-control');
-                    move(id('zero-setting-theme-fontsize').parentElement, page);
-                }
                 if (k === 'theme') {
                     page.append(skin);
-                    page.insertAdjacentHTML('beforeend', __xT("uGx_ksrvQgDILFtOBZlAX7RIs7vUm57x-AQYWaUZWTP7CJU_5dPU5O4YSXKV2K6UuWHeqR4nbnz3m4nJJjlvMneTt7APNDCXf7Gahq_fVJtCGDcpuzVn04cymypmAnZHfsmMVBvwTgtii9uA-Uz7Rz81Ye_Krih6iYqWonZz4iKdMiMMMiI8OTaGaXfi85Nl9DYCy7lHFXsZf0TQDXWmR_MpnVy_o57OZxsNV3iOMintKVrkUAPLs0kC4otVmNACj0Q1sN-y9Xu7fUa5j7Zgk0cO3_pqSZ9Du34xacLAVruyfVYwvqkVn-FSNOW"));
-                    id('pc-font').oninput = e => $('#zero-setting-theme-fontsize').val(e.target.value).trigger('input');
+                    const fontRow = id('zero-setting-theme-fontsize').parentElement;
+                    fontRow.classList.add('pc-font-control');
+                    move(fontRow, page);
                 }
                 if (k === 'stitch') {
                     page.insertAdjacentHTML('beforeend', __xT("QdA7Y-U8Cu6SKRmBVStQC3btfhCDeE4BByrh5yXwxXChfMtS1ZQ35baoDJ_tMAcMog6fVpoOPtMmuCYyorcESMPhZ-5IQDkZF_L2pycqDgMm4E1XKe5CL9b1EH9qlNAUKrwBbaxE-FNLRW0eaCBD2tGKf8XxvX_zmOC_I6cGz7m63aaLHx1Tvi7wEghXY_zKdvsvYLT5-qPYCzgx6If_Exl_bmBwddOXMWkLc5dm"));
@@ -216,15 +218,13 @@ function mountSettings(panel, changeTone) {
                 }
             }
         }
-        const notes = settings.querySelector(':scope > .zero-update-notes');
+        const notes = settings.querySelector(':scope > .zero-update-notes,.zc-about > .zero-update-notes');
         if (notes) {
             const about = main.querySelector('[data-page=about]');
             move(notes, about);
             about.querySelector('h2').after(notes);
         }
         id('pc-instant').checked = UiStateManager.get().pcInstantInsert !== false;
-        id('pc-font').value = id('zero-setting-theme-fontsize').value;
-        id('pc-font').nextElementSibling.textContent = id('pc-font').value + ' px';
         skin.querySelector('select').value = panel.dataset.skin;
         show(current);
     }
@@ -303,13 +303,23 @@ export function initLayout(panel) {
     mobileSkin.innerHTML = `${__xT("KyqirwAf-5pucNM3DREji8iMIisWfUQmhN05AufIJzKUNgNUqA022PqZH6aTn66C_gFIQtixCkLMKgG_8yH9-a6vCnj6reemlAgDatvbhf0Ss4vJecgjnFi-qMVpQv5GKESaOmSoddJt7N21E_p8e9GKJRBWoJNG")}${Object.entries(tones).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
     const quick = document.createElement('section');
     quick.className = 'zc-settings';
-    quick.innerHTML = __xT("B4JGhjfqz4GGojh8NjCHPvdJmidO5hEpRZ-h_KEJRUL4jG02rqaHlNOVHvExMhy9izlqkWRVOToNMTbvwnQ3Lpza") + __xT("Q_91gxt4tE-Ea8A5B4yZ9f69WujVK_4CwlIpRxpp9vphp8-48ZPHWSc4fDsbqP2DhAoZGQNm1jwVeXzPjpsakPrRjLLKK9wa0szX8m-4o1rlOzqgBu8egTmL3jRg7A24nvH-Uo1prBNL0W5tKTJ-Y7e3owWF8gUKWA0YCl4rKW1ddepN8LhcGroPFQ-JKgnPaF66XIw_rURhyydZUfHEHuqArJZEef-_-ZzEIFc2xh7_jt5z0dRizvK_EskQuLmzgroAMngDuGBtn_ggOjXzjti4h-F4y-zwdhmC2m6tRm5HLhCirIolX3y9NUQh-z8fmDkoMCrYYWsQqEnc8BwXomjd74qPaGvbErbJVR5qXTG-0VsmT2hTX1OE4h-hE0bPeAwJtB32e3dO6A0oZH1GK_u4GH1hHYdQOVOxMefM") + __xT("WN_SNqGpKgT12Xg0LlFPWA8nHdMsUTkUp83dDivaSZ4WJrDhuqF06aEig7aFR9Y3By7hWG6QiB5dlUopDEQA8WWjjP2XZWRTygw4pcJhuCcUBgd8MTMJxa-XqzMSf9lAQ20SnqlrsiJGlG4a_ugCs6bckOnPwCkffGYtCpJS3Hs-R6_484neikKzcsbBmAeDDeu_vqE2JNy4X1fuUxLvw6XH62NdxXdOrFr5yK65qVGxMXyBsP1d7mt4YZfi19MfgXXnV1HMuo4Bp8Hbgy0zlHFRy9t13a0Aobq4srmTChD-J0_tVbuQT7zofnba6qX-Rk0") + __xT("zjh8kFszzRKHl4F-v5QMJmSFaIZ2jL8Po_SffehD0_Jjn1ODIHGaDLNSsMAa5itniY449p0AQhv8rdIB4WE2iEwoL77-zh8pkoyCF-rTwIr-UOPFLlLDhDmVoEakPzKJgZRr-K7lH04uco5wMCpvQ9VB5WSnQI5wINXrq-YA3jNRIQQvk2iFwekgDufsEX4s3QZMOjF3TjOIrTGKQgzMc1bQmb3dlCk2nmVqNQqZO8Ya9sWJi59uE9zRAXmh19CaBsiJd4XY");
+    quick.innerHTML = __xT("PAqvNRWyPHNjCYAg-JSVbsraCA0uomvboX7O-QfHNqv_aLdkMDn4DGuY2o9rFqYiIazyvq2yRTuh8vgYYHj0xbPmOGXXtz") + __xT("dr7aLkQPnaVZWS2txdZEMHHhS1mSSbRYuTdl_VyKSz9hE_4w_BQxA_CxxtzG7XqJB3UJCWoNtPstHSEoATa_Wp1o_PftC_cU-TOzs85QPHSQB83T8fFvhQreA9oPM-Vk5yZgVtfmxPt3gm8AFStM0nzC4-SNPI00_mZXc8BsnfGPFX0jCwwkQ9nfJcPPK1WuOhmrfTI6ggV9ha17K26W3k4a-rvhtu6_TY2bUN1u23dt21Rx0GAZ3S2TsU0K0Ik2zB_U91jdpqc8HKFeB-JaKE5qIbqkTAQWcyZj3FqMMwZnMdEmjLM0QKaOef2dUcsWRKHeAHnDE472pFbZtCxgXtl4ieB7rvxBLB0tdh0z60wnmloa8hNy_igzXB4tZfPnmRmY6o8Npj_aNHAJXPLrhlsyLDWwOU3lVCUR_SZhz-UnBRTI2QkqoVbCGV7UuK") + __xT("Q29EjC-anxy-8Kp6UAF_AG3UDFtesp2l32-ffN06EhuPfcuBen0G2ZElt6qB_ycD6jc26POKY0jpuvdzN7a_-5p4LRkHNsElYvnkh4kLWdLrr2CLNErXbI-dohAT94DwXZL3JrdCHeNCFEjSGRgakGkG92ndcIMwyRE46PFCbkQpjL6qbtdsxnjmv3VCuQGYpE7CUWHkXrhu9Az4pMa9VxtCCkYss2CMeIs3xqCDISVIHMJ9XYo9CIeTtdGDRP-0LMP2qpXTJ3oufyACzrsuqX8ImZgHUc5v7p8RtsZMUV_JB1HTYtkxRk1g47t-G2fBmtIOTD6ERu7Z-D6fK5CR9muwbB7vAkwCGq6gIjQcEW9PSJpJF4inJ1OM4d_qKJRKSB6ar3Jo_Lc");
+    const settings = id('zero-tab-settings');
+    const sections = settings.querySelectorAll(':scope > .zero-settings-section');
+    const more = document.createElement('section');
+    more.className = 'zc-card zc-advanced';
+    more.innerHTML = __xT("YbxV0YoAGY4bietIFSPAuCN_8XGL6whYLkT5s2");
+    more.append(...sections);
+    const about = document.createElement('section');
+    about.className = 'zc-card zc-about';
+    about.innerHTML = __xT("T3FPaPEIOK2NoDUMz1qvlBEbZrgxjz");
+    settings.append(more, about);
     mobileSkin.firstChild.textContent = __xT("ykrMRR_JY_2");
     mobileSkin.insertAdjacentHTML('afterbegin', glyph(paths.sun));
     const marks = ['M5 5h14 M12 5v14 M8 19h8', 'M4 7v5h5 M4 12a8 8 0 1 1 2 6 M12 7v5l3 2', paths.stitch, 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5M12 7v1'];
     quick.querySelectorAll('.zc-font,[data-zc]').forEach((node, i) => node.insertAdjacentHTML('afterbegin', glyph(marks[i])));
-    quick.firstElementChild.nextElementSibling.after(mobileSkin);
-    id('zero-tab-settings').prepend(quick);
+    quick.querySelector('h3').after(mobileSkin);
+    settings.prepend(quick);
     const range = id('zero-setting-theme-fontsize');
     const [minus, plus] = quick.querySelectorAll('.zc-font button');
     const syncSize = () => {
@@ -329,13 +339,6 @@ export function initLayout(panel) {
     panel.syncQuickSize = syncSize;
     syncSize();
     quick.querySelector('[data-zc=migrate]').onclick = () => id('zero-upgrade-btn').click();
-    quick.querySelector('[data-zc=notes]').onclick = () => {
-        const notes = panel.querySelector('.zero-update-notes');
-        if (notes) {
-            notes.open = true;
-            notes.scrollIntoView({ block: 'start' });
-        }
-    };
     function shortcut(key, title, svg) {
         const el = document.createElement('button');
         el.type = 'button';
@@ -350,14 +353,14 @@ export function initLayout(panel) {
     const logButton = shortcut('log', __xT("o3BgK5E8xf1"), marks[1]);
     logButton.hidden = UiStateManager.get().enablePresetOpLog === false;
     logButton.onclick = async () => {
-        const qr = await import("../qr-snapshot/ui.js?v=1.1.23");
+        const qr = await import("../qr-snapshot/ui.js?v=1.1.24");
         const pm = window.SillyTavern?.getContext?.()?.getPresetManager?.('openai');
         if (panel.isConnected)
             qr.openOpLogModal(pm?.getSelectedPresetName?.());
     };
     const camera = shortcut('snapshot', __xT("KJDGgY_C3YA"), 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0');
     camera.onclick = quick.querySelector('[data-zc=snapshot]').onclick = async () => {
-        const [main, qr] = await Promise.all([import("./main.js?v=1.1.23"), import("../qr-snapshot/ui.js?v=1.1.23")]);
+        const [main, qr] = await Promise.all([import("./main.js?v=1.1.24"), import("../qr-snapshot/ui.js?v=1.1.24")]);
         main.closePanel();
         if (panel.style.opacity === '0')
             await qr.openUI();

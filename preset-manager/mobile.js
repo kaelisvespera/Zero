@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.23";
-import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.23";
-import { readView } from "./migration.js?v=1.1.23";
-import { overlayParent } from "./layers.js?v=1.1.23";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.23";
-import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.23";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.23";
+import { T as __xT } from "../textTable.js?v=1.1.24";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.24";
+import { readView } from "./migration.js?v=1.1.24";
+import { overlayParent } from "./layers.js?v=1.1.24";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.24";
+import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.24";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.24";
 const h = s => escapeHtml(String(s ?? ''));
 const id = k => document.getElementById(k);
 const enabled = r => r.slot?.enabled ?? r.p.enabled ?? true;
@@ -44,17 +44,37 @@ export function initMobile(panel) {
     let side = 0, split = localStorage.zero_mobile_split == null ? innerWidth >= 760 : localStorage.zero_mobile_split === '1', position, label, classic = localStorage.zero_mobile_classic === '1';
     const back = document.createElement('button');
     back.className = 'zm-back';
-    back.textContent = __xT("whS9rMCa9M9QfYkC");
     back.type = 'button';
+    back.innerHTML = __xT("F7_uGf5xKqIYCVD3sGBW39AzkO8r03lOwUyvNc1fbdOn-bNS3nKImx1fwYbmAu8ieO2SAW-D0GjbO62uwelPE1C-rborcZghTqmvsDu1cur");
     tab.prepend(back);
     const active = () => panel.classList.contains('zm-active');
     const pm = () => SillyTavern.getContext().getPresetManager('openai');
     const key = (id, source = views[0]?.name) => JSON.stringify([source, id]);
+    const selectedGroups = new Map();
+    function unselect(k) {
+        const old = chosen.get(k);
+        if (!old)
+            return;
+        chosen.delete(k);
+        if (old.groupKey) {
+            const left = selectedGroups.get(old.groupKey) - 1;
+            if (left)
+                selectedGroups.set(old.groupKey, left);
+            else
+                selectedGroups.delete(old.groupKey);
+        }
+    }
+    function clearSelection() { chosen.clear(); selectedGroups.clear(); }
     function choose(row, on) {
-        if (on)
-            chosen.set(key(row.id), { ...row, from: views[0].name });
-        else
-            chosen.delete(key(row.id));
+        const k = key(row.id);
+        if (!on)
+            return unselect(k);
+        if (chosen.has(k))
+            return;
+        const groupKey = row.group ? key(row.group.id) : null;
+        if (groupKey)
+            selectedGroups.set(groupKey, (selectedGroups.get(groupKey) || 0) + 1);
+        chosen.set(k, { ...row, from: views[0].name, groupKey });
     }
     const selected = () => Array.from(chosen.values());
     const marker = document.createElement('div');
@@ -70,7 +90,8 @@ export function initMobile(panel) {
     resetFilter();
     function summary() {
         const count = action('selected'), preview = action('preview'), clear = action('clear');
-        setText(count, chosen.size ? __xT("2idx-_lT") + chosen.size + __xT("VoWZCTWkGsz") : __xT("9bShTiHyF9x"));
+        const groups = selectedGroups.size ? selectedGroups.size + __xT("uwz5Pesx8db7sz") : '';
+        setText(count, chosen.size ? __xT("2idx-_lT") + groups + chosen.size + __xT("VoWZCTWkGsz") : __xT("9bShTiHyF9x"));
         if (count.disabled !== !chosen.size)
             count.disabled = !chosen.size;
         const hide = !chosen.size && !position;
@@ -92,14 +113,14 @@ export function initMobile(panel) {
         work.classList.toggle('zm-split', split);
         setAttr(layout, 'aria-pressed', split);
         setAttr(layout, 'aria-label', split ? __xT("0a0MD2dN8v2") : __xT("0a0MDSgl8v2"));
-        setAttr(action('from'), 'aria-pressed', split || !side);
-        setAttr(action('to'), 'aria-pressed', split || !!side);
+        setAttr(action('from'), 'aria-pressed', !split && !side);
+        setAttr(action('to'), 'aria-pressed', !split && !!side);
     }
     function groupState(el, n) {
         const total = el.rows.length;
         el.chosenCount = n;
-        setAttr(el, 'aria-pressed', n > 0 && n === total);
-        setText(el.querySelector('small'), (n ? n + '/' : '') + total);
+        setText(el.querySelector('small'), (n ? n + '/' : '') + total + __xT("Wi0uhK"));
+        setAttr(el, 'aria-pressed', n === 0 ? 'false' : n === total ? 'true' : 'mixed');
     }
     function updateOne(row, button) {
         const on = !chosen.has(key(row.id));
@@ -118,8 +139,11 @@ export function initMobile(panel) {
             }
             if (group.rows.length)
                 groupState(group, group.rows.length);
-            else
+            else {
                 folder.remove();
+                list.groupCount--;
+            }
+            updateCaption(0);
             if (!list.visibleRows.length)
                 list.innerHTML = __xT("HAGdFHYWwrlG1WwTy9QU-jQ2x-wZFd_ZCwr");
             summary();
@@ -193,9 +217,15 @@ export function initMobile(panel) {
         body.insertAdjacentHTML('beforeend', rowMarkup(i, rows));
         body.removeAttribute('data-lazy');
     }
+    const captions = panes.map(pane => pane.querySelector('.zm-list-caption small'));
+    function updateCaption(i) {
+        const list = lists[i];
+        setText(captions[i], list.groupCount + __xT("uwz5Pesx8db7sz") + list.visibleRows.length + __xT("Wi0uhK"));
+    }
     function draw(i, top = lists[i].scrollTop) {
         const pane = panes[i], v = views[i], list = lists[i], q = pane.querySelector('input').value.trim().toLowerCase();
-        const count = pane.querySelector('.zm-list-caption small');
+        const count = captions[i];
+        list.groupCount = 0;
         if (!v) {
             count.textContent = "";
             list.visibleRows = [];
@@ -215,16 +245,17 @@ export function initMobile(panel) {
                 const rows = map.get(String(g.id));
                 if (!rows.length && (!i || q))
                     return '';
+                if (g.id !== '' || rows.length)
+                    list.groupCount++;
                 const open = !!q || (!i && selectedOnly) || expanded[i].has(String(g.id));
                 const mount = open || !!(i && position?.after && rows.some(r => r.id === position.after));
                 return `<div class="zm-folder" data-k="${k}"><div class="zm-line zm-head">
-                    <button data-do="toggle" aria-expanded="${open}${__xT("knPGVmkH1f7OG78h3REApE2gM3PxnEBlAW7ImLot_W-21ab21uBwClZ08tFvuz")}${glyph(icons.toggle) + glyph(icons.folder)}</button>
-                    <button data-do="group" data-group="${h(g.name)}">${h(g.name)}<small>${rows.length}</small></button>
-                    ${i ? btn('start', __xT("Q3JOJ0")) : ''}</div>
+            <button data-do="toggle" aria-expanded="${open}${__xT("egzwcbGRo0C_JM6wKik0yEN1KldyDWEPM2JBAI2tce90MabulYr")}${h(g.name)}">${glyph(icons.toggle) + (i ? glyph(icons.folder) : '')}</button>
+            <button data-do="group" data-group="${h(g.name)}" title="${i ? __xT("vxreTjqrvHegaKQs") : __xT("zGHYZrBhgLfHzGXywBIs4FekXWYuhVVRx9eGcG6N")}"><span>${h(g.name)}</span><small>${rows.length}${__xT("O7_3CHUxGvIFC1l3BQwh30RnHh32woqGsse0Nc2fSdOQ-bNS3nK9mP0f1YSdAoti0XgyAVJDMFkcdb_VeR6QE1R-W3GWc4whhEsbsMC1JRr")}${i ? btn('start', __xT("Q3JOJ0")) : ''}</div>
                     <div class="zm-rows" ${mount ? '' : 'data-lazy'} style="--zm-height:${57 * rows.length}px" ${open ? '' : 'hidden'}>${mount ? rowMarkup(i, rows) : ''}</div></div>`;
             }).join('') + (i ? btn('bottom', __xT("TTWOgZfqu0ManBP7")) : '') + (!map.size || !Array.from(map.values()).some(a => a.length) ? __xT("HAGdFHYWwrlG1WwTy9QU-jQ2x-wZFd_ZCwr") : '');
         list.visibleRows = Array.from(map.values()).flat();
-        count.textContent = list.visibleRows.length + __xT("Wi0uhK");
+        updateCaption(i);
         for (const el of list.querySelectorAll('[data-k]')) {
             el.group = groups[Number(el.dataset.k)];
             const head = el.querySelector('[data-group]');
@@ -270,7 +301,7 @@ export function initMobile(panel) {
             if (i === 0) {
                 for (const [k, row] of chosen)
                     if (row.from === name && !views[0]?.byId.has(row.id))
-                        chosen.delete(k);
+                        unselect(k);
                 window.zero_stitch_promptsA = views[0]?.rows.map(r => r.p) || [];
                 window.zero_stitch_sourceName = name;
             }
@@ -292,7 +323,7 @@ export function initMobile(panel) {
             if (active())
                 render();
             else
-                import("./stitch.js?v=1.1.23").then(m => m.renderStitchList());
+                import("./stitch.js?v=1.1.24").then(m => m.renderStitchList());
         }
     }
     back.onclick = () => { classic = false; localStorage.zero_mobile_classic = '0'; sync(); };
@@ -371,7 +402,7 @@ export function initMobile(panel) {
                 return;
             if (only) {
                 checks.forEach((el, i) => { if (!el.checked)
-                    chosen.delete(key(rows[i].id, rows[i].from)); });
+                    unselect(key(rows[i].id, rows[i].from)); });
                 box.remove();
                 refreshSelection();
                 return;
@@ -385,9 +416,9 @@ export function initMobile(panel) {
                     if (JSON.stringify(sources.get(r.from).byId.get(r.id)?.p) !== JSON.stringify(r.p))
                         throw Error(__xT("OowSrOmKjpd-o-35tASj-pDQ7kynK2"));
                 }
-                const { performStitch } = await import("./stitch.js?v=1.1.23");
+                const { performStitch } = await import("./stitch.js?v=1.1.24");
                 if (await performStitch(rows.map(r => r.p), views[1].name, position, checks.map(el => el.checked), rows.map(r => r.from))) {
-                    chosen.clear();
+                    clearSelection();
                     resetFilter();
                     box.remove();
                     side = 1;
@@ -459,7 +490,7 @@ export function initMobile(panel) {
         }
         if (op === 'peek') {
             const row = v.rows[+el.closest('.zm-row').firstElementChild.dataset.r];
-            import("./editor.js?v=1.1.23").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.24").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
             return;
         }
         if (el.hasAttribute('data-r')) {
@@ -511,7 +542,7 @@ export function initMobile(panel) {
         else if (op === 'preview' || op === 'selected')
             return review(op === 'selected');
         else if (op === 'clear') {
-            chosen.clear();
+            clearSelection();
             label = '';
             position = null;
             placement();
