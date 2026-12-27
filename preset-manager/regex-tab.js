@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.22";
-import { scopeBar, searchBox } from "./catalog.js?v=1.1.22";
-import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.22";
-import { escapeHtml, getPresetRegexScripts, migrateBoundRegexes, showBindPromptToRegexModal } from "./utils.js?v=1.1.22";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.22";
-import { rowBlocks } from "./row-blocks.js?v=1.1.22";
-import { testRule } from "./regex-lab.js?v=1.1.22";
-import { readView } from "./migration.js?v=1.1.22";
-import { commitView } from "./pc-work.js?v=1.1.22";
+import { T as __xT } from "../textTable.js?v=1.1.23";
+import { scopeBar, searchBox } from "./catalog.js?v=1.1.23";
+import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.23";
+import { escapeHtml, getPresetRegexScripts, migrateBoundRegexes, showBindPromptToRegexModal } from "./utils.js?v=1.1.23";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.23";
+import { rowBlocks } from "./row-blocks.js?v=1.1.23";
+import { testRule } from "./regex-lab.js?v=1.1.23";
+import { readView } from "./migration.js?v=1.1.23";
+import { commitView } from "./pc-work.js?v=1.1.23";
 function ruleFilters(list) {
     if (list.filters)
         return list.filters;

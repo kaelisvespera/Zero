@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.22";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.22";
+import { T as __xT } from "../textTable.js?v=1.1.23";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.23";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -517,7 +517,7 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.22").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.23").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
@@ -731,7 +731,7 @@ export const SnapshotManager = {
             return all;
         return all.filter(s => s.presetName === presetName);
     },
-    async create(name, preset, overrideParams = null) {
+    async create(name, preset, overrideParams = null, groupId = null) {
         HistoryManager.record();
         const decouple = UiStateManager.get().decoupleJailbreak === true;
         let snapEntries;
@@ -777,6 +777,11 @@ export const SnapshotManager = {
         if (!s.snapshots)
             s.snapshots = [];
         s.snapshots.unshift(snap);
+        const group = groupId != null && s.snapshotGroups?.[preset.name]?.find(g => g.id === groupId);
+        if (group) {
+            group.sids.push(snap.id);
+            group.col = false;
+        }
         saveSnapshots();
         return snap;
     },
@@ -1189,7 +1194,7 @@ export const SnapshotManager = {
         const newEntries = Array.from(unmatchedTargetPrompts);
         return { matched, missing, newEntries };
     },
-    async applySmart(snapshot, preset, resolvedToggles, saveAsCopyName = null, keepHistoricalParams = true) {
+    async applySmart(snapshot, preset, resolvedToggles, saveAsCopyName = null, keepHistoricalParams = true, groupId = null) {
         HistoryManager.record();
         await PresetManager.batchToggleMap(resolvedToggles, false, preset.name);
         PresetManager.flushNativeRender();
@@ -1206,7 +1211,7 @@ export const SnapshotManager = {
                 copy = await this.create(saveAsCopyName, nextPreset, keepHistoricalParams ? {
                     samplingParams: snapshot.samplingParams,
                     additionalParams: snapshot.additionalParams
-                } : null);
+                } : null, groupId);
             }
             this.remember(preset.name, copy);
             return copy;

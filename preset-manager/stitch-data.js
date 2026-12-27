@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.22";
-import { presetOrderIds, readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.22";
+import { T as __xT } from "../textTable.js?v=1.1.23";
+import { presetOrderIds, readGroupPayload } from "../qr-snapshot/shared-groups.js?v=1.1.23";
 const idOf = row => typeof row === 'object' ? row?.identifier : row;
 export function prepareTarget(saved, manager, shared) {
     const target = structuredClone(saved);
@@ -105,4 +105,67 @@ export function insertPrompts({ target, order }, items, position, groups, useSha
             payload.prompts[id] = { groupId };
     }
     return { ids, group };
+}
+export function stitchOutsideGroups(position) {
+    return !position?.startLoose && (position?.groupId !== '' || !!position.edge || position.afterGroup != null);
+}
+export function inheritStitchGroups(selections, { local, payload, keepPartial, position }) {
+    const buckets = payload ? payload.groups : local;
+    const newLocal = [];
+    const byName = new Map();
+    let order = buckets.length;
+    for (const g of buckets) {
+        if (g?.id == null)
+            continue;
+        byName.set(g.name, byName.has(g.name) ? null : g);
+        if (payload && Number.isFinite(+g.order))
+            order = Math.max(order, +g.order + 1);
+    }
+    let changed = false;
+    const nextSuffix = new Map();
+    for (const [source, { selected, copies }] of selections) {
+        const complete = source.ids.every(id => selected.has(String(id)));
+        if (!complete && !keepPartial)
+            continue;
+        const name = source.name;
+        let dest = byName.get(name);
+        if (!dest) {
+            let label = name, n = nextSuffix.get(name) ?? 2;
+            while (byName.has(label))
+                label = name + ' (' + n++ + ')';
+            nextSuffix.set(name, n);
+            const id = copies[0] + '_group';
+            dest = payload ? { id, name: label, order: order++, collapsed: false, enabled: true }
+                : { id, name: label, ids: [], col: false };
+            if (!payload && complete) {
+                if (source.single != null)
+                    dest.single = source.single;
+                if (source.type != null)
+                    dest.type = source.type;
+                newLocal.push(dest);
+            }
+            else {
+                buckets.push(dest);
+            }
+        }
+        byName.set(dest.name, null);
+        if (payload) {
+            payload.prompts ??= {};
+            for (const id of copies)
+                payload.prompts[id] = { groupId: dest.id };
+        }
+        else {
+            dest.ids.push(...copies);
+        }
+        changed = true;
+    }
+    if (newLocal.length) {
+        let at = local.length;
+        if (position === 'top' || position?.edge === 'top')
+            at = 0;
+        else if (position?.afterGroup != null)
+            at = local.findIndex(g => String(g.id) === position.afterGroup) + 1;
+        local.splice(at, 0, ...newLocal);
+    }
+    return changed;
 }

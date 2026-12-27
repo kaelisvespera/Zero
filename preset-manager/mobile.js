@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.22";
-import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.22";
-import { readView } from "./migration.js?v=1.1.22";
-import { overlayParent } from "./layers.js?v=1.1.22";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.22";
-import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.22";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.22";
+import { T as __xT } from "../textTable.js?v=1.1.23";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.23";
+import { readView } from "./migration.js?v=1.1.23";
+import { overlayParent } from "./layers.js?v=1.1.23";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.23";
+import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.23";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.23";
 const h = s => escapeHtml(String(s ?? ''));
 const id = k => document.getElementById(k);
 const enabled = r => r.slot?.enabled ?? r.p.enabled ?? true;
@@ -30,8 +30,8 @@ export function initMobile(panel) {
     work.innerHTML = `<div class="zm-tools">${cards.join(tool('swap', __xT("irCi1vW5hQa7WIHhuvz")))}</div>
         <div class="zm-panes">${[__xT("wkLaFz"), __xT("Jhw2a2")].map((name, i) => `<section class="zm-pane" data-pane="${i}">
             <div class="zm-find"><div>${tool('search', __xT("a_gkt0") + name + __xT("Bk5f0z"))}${__xT("MoEOO2iMdE74PZvbCOUD3mFYvEcngov8rz58dOdkuTmhdNkGeuFEkrZKkFitrZQ-S95v5MnOtt5XtOcgFbFR1XDrWu_utzk7CZa6j46UHm0E2-bAqS2IJETcAFRlImSM8oxJjStOvvuZhYbSbbgq4FKi")}${name}${__xT("VH0QEIhYjOe4hXcoj12")}${btn('cancel', __xT("kFmLF0"))}</div>
-            ${i ? tool('create', __xT("A69eeqybB5iCoap0")) : btn('selectedOnly', glyph(icons.filter) + __xT("dyyez6Oa")) + tool('tools', __xT("cAgT_fIgCx1"))}
-            ${i ? '' : tool('layout', __xT("OFVBa2")) + btn('classic', __xT("lR1LOz"))}</div>
+                ${i ? '' : btn('classic', __xT("NahpMhIEn4K") + glyph('M9 6l6 6-6 6'))}</div>
+            <div class="zm-list-caption"><strong>${name}${__xT("aupe5IO325Cwgx6ODyqEK-A7MM8n46CTWJxb8csECbJiBI1zD8FY0gcaEgFE9MFSxFkKpAFV7gPhqetDm3xTjjxir55yWXPIUgCVl4IoXOwOqhYQcac")}${i ? tool('create', __xT("A69eeqybB5iCoap0")) : btn('selectedOnly', __xT("dyyez6Oa")) + tool('tools', __xT("cAgT_fIgCx1")) + tool('layout', __xT("OFVBa2"))}</div>
             ${i ? '' : '<div hidden class="zm-extra">' + btn('all', __xT("Y6HhTxp9vCZ")) + btn('invert', __xT("GuH5f2")) + btn('fold', __xT("lAtPle43a_z")) + btn('expand', __xT("blfH3e43a_z")) + '</div>'}
             <div class="zm-list"></div></section>`).join(__xT("Hwq9jeD5KDpjWsQVAG4Sy2fYdIepcidh1d98WYiNKWsROpDcP6uf_DJUSASdhGMMTpYT3wI7PBgSYnUUIqLX9ASCiYjpIsDAA_Y7QXmHxb2kOAT2e_Dy7P2ItP5_AyMBmO0xwLXSL2GkPDK-jJ-MpPeMVHWneZiR7QYtOYQxro0HCeIJnAvc7GRQUrE_W_w0SlQYyQVTX-5K6HfPCsB_5KNHjTdTGF-vFCObZfKD4YmWXOIJYTaEy9ILNW8buP-jO3zKHrB0O1DQ9RuckIVQD503mcNqyTyTo6f26hFPi9wElyp99uA9-T_fSyuGizU2_VhKkfL6fZyaWtxdY17RAX-zZlp99nHtSVQ5b0"))}</div>
         <div class="zm-bottom"><div>${btn('selected', __xT("9bShTiHyF9x")) + btn('place', __xT("-DE3DF8QeJz"))}</div>${btn('clear', __xT("OkjP-z")) + btn('preview', __xT("F_kpNPvPm3b"))}</div>`;
@@ -82,9 +82,12 @@ export function initMobile(panel) {
         setText(preview, position ? __xT("F_kpNPvPm3b") : __xT("vxL0r6dN6n-1N7rL"));
     }
     function showSide() {
-        const owner = panes[split ? 0 : side].querySelector('.zm-find');
-        if (layout.parentElement !== owner)
-            owner.append(layout, classicButton);
+        const current = panes[split ? 0 : side];
+        const owner = current.querySelector('.zm-list-caption');
+        if (layout.parentElement !== owner) {
+            owner.append(layout);
+            current.querySelector('.zm-find').append(classicButton);
+        }
         setAttr(work, 'data-side', side);
         work.classList.toggle('zm-split', split);
         setAttr(layout, 'aria-pressed', split);
@@ -192,7 +195,9 @@ export function initMobile(panel) {
     }
     function draw(i, top = lists[i].scrollTop) {
         const pane = panes[i], v = views[i], list = lists[i], q = pane.querySelector('input').value.trim().toLowerCase();
+        const count = pane.querySelector('.zm-list-caption small');
         if (!v) {
+            count.textContent = "";
             list.visibleRows = [];
             list.textContent = i ? __xT("VwYonUNa3wFyuF5NAXJxN2") : __xT("VwYonUNaOwlOuu5NAXJxN2");
             return;
@@ -219,6 +224,7 @@ export function initMobile(panel) {
                     <div class="zm-rows" ${mount ? '' : 'data-lazy'} style="--zm-height:${57 * rows.length}px" ${open ? '' : 'hidden'}>${mount ? rowMarkup(i, rows) : ''}</div></div>`;
             }).join('') + (i ? btn('bottom', __xT("TTWOgZfqu0ManBP7")) : '') + (!map.size || !Array.from(map.values()).some(a => a.length) ? __xT("HAGdFHYWwrlG1WwTy9QU-jQ2x-wZFd_ZCwr") : '');
         list.visibleRows = Array.from(map.values()).flat();
+        count.textContent = list.visibleRows.length + __xT("Wi0uhK");
         for (const el of list.querySelectorAll('[data-k]')) {
             el.group = groups[Number(el.dataset.k)];
             const head = el.querySelector('[data-group]');
@@ -286,7 +292,7 @@ export function initMobile(panel) {
             if (active())
                 render();
             else
-                import("./stitch.js?v=1.1.22").then(m => m.renderStitchList());
+                import("./stitch.js?v=1.1.23").then(m => m.renderStitchList());
         }
     }
     back.onclick = () => { classic = false; localStorage.zero_mobile_classic = '0'; sync(); };
@@ -379,7 +385,7 @@ export function initMobile(panel) {
                     if (JSON.stringify(sources.get(r.from).byId.get(r.id)?.p) !== JSON.stringify(r.p))
                         throw Error(__xT("OowSrOmKjpd-o-35tASj-pDQ7kynK2"));
                 }
-                const { performStitch } = await import("./stitch.js?v=1.1.22");
+                const { performStitch } = await import("./stitch.js?v=1.1.23");
                 if (await performStitch(rows.map(r => r.p), views[1].name, position, checks.map(el => el.checked), rows.map(r => r.from))) {
                     chosen.clear();
                     resetFilter();
@@ -453,7 +459,7 @@ export function initMobile(panel) {
         }
         if (op === 'peek') {
             const row = v.rows[+el.closest('.zm-row').firstElementChild.dataset.r];
-            import("./editor.js?v=1.1.22").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.23").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
             return;
         }
         if (el.hasAttribute('data-r')) {
@@ -621,7 +627,7 @@ export function initMobile(panel) {
     more.className = 'zm-more';
     more.title = __xT("dOck0ZCh6A8AWTrlDkltWQDWmrr");
     more.setAttribute('aria-label', more.title);
-    more.innerHTML = glyph('M3 8a9 9 0 1 1 1 10M3 3v5h5m4 0v5l3 2');
+    more.innerHTML = glyph(icons.tools);
     const toggle = on => {
         bar.classList.toggle('zm-history', on);
         setAttr(more, 'aria-expanded', on);

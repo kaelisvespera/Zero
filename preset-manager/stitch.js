@@ -1,15 +1,15 @@
-import { T as __xT } from "../textTable.js?v=1.1.22";
-import { popupChoices } from "./migration-picker.js?v=1.1.22";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, showBindRegexModal, syncBoundRegexOnPromptToggle, migrateBoundRegexes } from "./utils.js?v=1.1.22";
-import { overlayParent } from "./layers.js?v=1.1.22";
-import { openContextMenu } from "./context-menu.js?v=1.1.22";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.22";
-import { rowBlocks, stitchWindow } from "./row-blocks.js?v=1.1.22";
-import { enableDrag } from "./drag.js?v=1.1.22";
-import { prepareTarget, insertPrompts } from "./stitch-data.js?v=1.1.22";
-import { getOpenai, StitchOrigins, HistoryManager, UiStateManager, GroupManager, OpLogManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.22";
-import { buildGroupedLayout } from "../qr-snapshot/entry-layout.js?v=1.1.22";
-import { matchStitch, highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.22";
+import { T as __xT } from "../textTable.js?v=1.1.23";
+import { popupChoices } from "./migration-picker.js?v=1.1.23";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, showBindRegexModal, syncBoundRegexOnPromptToggle, migrateBoundRegexes } from "./utils.js?v=1.1.23";
+import { overlayParent } from "./layers.js?v=1.1.23";
+import { openContextMenu } from "./context-menu.js?v=1.1.23";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.23";
+import { rowBlocks, stitchWindow } from "./row-blocks.js?v=1.1.23";
+import { enableDrag } from "./drag.js?v=1.1.23";
+import { prepareTarget, insertPrompts, stitchOutsideGroups, inheritStitchGroups } from "./stitch-data.js?v=1.1.23";
+import { getOpenai, StitchOrigins, HistoryManager, UiStateManager, GroupManager, OpLogManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.23";
+import { buildGroupedLayout } from "../qr-snapshot/entry-layout.js?v=1.1.23";
+import { matchStitch, highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.23";
 let renderedOrder;
 function activeOrder() {
     const name = SillyTavern.getContext().getPresetManager('openai')?.getSelectedPresetName?.();
@@ -124,7 +124,7 @@ function bindPreview($list, prefix, prompts, highlight) {
             if (e.target.closest('span.stitch-peek-expand-trigger')) {
                 const p = prompts[Number(row.dataset.index)], name = $('#stitch-preset-target').val();
                 if (p)
-                    import("./editor.js?v=1.1.22").then(m => m.openQuickEditor(name, p.name, p.identifier));
+                    import("./editor.js?v=1.1.23").then(m => m.openQuickEditor(name, p.name, p.identifier));
                 return;
             }
         }
@@ -521,7 +521,8 @@ export async function performStitch(itemsA, targetName, position, enabledStates,
         const sources = itemSources ?? Array(items.length).fill($('#stitch-preset-source').val());
         if (sources.length !== items.length)
             throw Error(__xT("Pgo_8YMg6bnKmQKsk_bZmPL7_23"));
-        const sourceName = [...new Set(sources)].join(__xT("hr3"));
+        const uniqueSources = new Set(sources);
+        const sourceName = [...uniqueSources].join(__xT("hr3"));
         const manager = pm.getSelectedPresetName() === targetName ? PresetManager.getPromptManager() : null;
         const shared = GroupManager._readSharedPreset(targetName, true)?.payload;
         const groups = GroupManager.get(targetName);
@@ -529,12 +530,14 @@ export async function performStitch(itemsA, targetName, position, enabledStates,
         const before = manager ? structuredClone(draft.target) : null;
         const { ids, group } = insertPrompts(draft, items, position, groups, Boolean(shared), enabledStates);
         const metadata = new Map();
-        for (const source of new Set(sources)) {
+        const selections = new Map();
+        const inherit = !group && stitchOutsideGroups(position);
+        for (const source of uniqueSources) {
             const map = new Map();
             if (source)
                 for (const g of GroupManager.get(source))
                     for (const id of g.ids)
-                        map.set(String(id), g.name);
+                        map.set(String(id), g);
             metadata.set(source, { map, bindings: new Set() });
         }
         const assignments = items.map((item, i) => {
@@ -542,15 +545,41 @@ export async function performStitch(itemsA, targetName, position, enabledStates,
             if (Array.isArray(item.bound_regex_ids))
                 for (const id of item.bound_regex_ids)
                     bindings.add(id);
-            return { clonedIdentifier: ids[i], originalSourceGroupName: map.get(String(item.identifier)), from: sources[i] };
+            const id = String(item.identifier);
+            const sourceGroup = map.get(id);
+            if (inherit && sources[i] && sources[i] !== targetName && sourceGroup?.name) {
+                if (!selections.has(sourceGroup))
+                    selections.set(sourceGroup, { selected: new Set(), copies: [] });
+                const selection = selections.get(sourceGroup);
+                selection.selected.add(id);
+                selection.copies.push(ids[i]);
+            }
+            return { clonedIdentifier: ids[i], originalSourceGroupName: sourceGroup?.name, from: sources[i] };
         });
+        let local, groupChange;
+        if (group && !shared) {
+            local = structuredClone(groups);
+            local.find(g => g.id === group.id).ids.push(...ids);
+        }
+        else if (selections.size) {
+            const payload = shared ? draft.target.extensions.baibaiToolkit.presetPromptGroups : null;
+            const next = shared ? null : structuredClone(groups);
+            const keepPartial = !shared && position?.groupId !== '' && !GroupManager.sharedEditor(targetName);
+            if (inheritStitchGroups(selections, { local: next, payload, keepPartial, position })) {
+                if (!shared)
+                    local = next;
+                else if (payload.groups.length !== shared.groups.length) {
+                    groupChange = [JSON.stringify(shared.groups), JSON.stringify(payload.groups)];
+                }
+            }
+        }
         if (UiStateManager.get().autoMigrateBoundRegex !== false) {
             for (const [source, { bindings }] of metadata)
                 if (source && source !== targetName && bindings.size)
                     migrateBoundRegexes(pm.getCompletionPresetByName(source), draft.target, [...bindings]);
         }
         await savePresetWithoutRegexToast(pm, targetName, draft.target, { skipUpdate: true });
-        HistoryManager.record({ name: targetName, inserted: ids }, before);
+        HistoryManager.record({ name: targetName, inserted: ids, groupChange }, before);
         Object.assign(saved, draft.target);
         committed = true;
         const records = { ...StitchOrigins.get(targetName) };
@@ -570,28 +599,8 @@ export async function performStitch(itemsA, targetName, position, enabledStates,
             }
             PresetManager.invalidate();
         }
-        if (!shared) {
-            const local = structuredClone(groups);
-            const targetGroup = group && local.find(g => g.id === group.id);
-            const inherit = position?.groupId !== '' && !targetGroup && !GroupManager.sharedEditor(targetName);
-            let changed = false;
-            for (const { clonedIdentifier, originalSourceGroupName: name, from } of assignments) {
-                let dest = targetGroup;
-                if (!dest && inherit && from && from !== targetName && name) {
-                    dest = local.find(g => g.name === name);
-                    if (!dest) {
-                        dest = { id: clonedIdentifier + '_group', name, ids: [], col: false };
-                        local.push(dest);
-                    }
-                }
-                if (dest) {
-                    dest.ids.push(clonedIdentifier);
-                    changed = true;
-                }
-            }
-            if (changed && !GroupManager._save(targetName, local))
-                throw new Error(__xT("ncj5Pelm3f4vB0"));
-        }
+        if (local && !GroupManager._save(targetName, local))
+            throw new Error(__xT("ncj5Pelm3f4vB0"));
         await syncBoundRegexOnPromptToggle(new Map(ids.map((id, i) => [id, enabledStates?.[i] ?? false])), targetName);
         window.dispatchEvent(new CustomEvent('zero-content-updated', { detail: { presetName: targetName } }));
         OpLogManager.add(targetName, 'stitch', __xT("aAILW2"), items.length === 1 ? (items[0].name || items[0].identifier) : `${__xT("DgS4o_lT")}${items.length}${__xT("VoVlK-HyF9x")}`, `${__xT("GafYg2")}${sourceName || __xT("rTms_dvPyhr")}${__xT("V9er9rcPrmjEa9NCBhc")}`);
@@ -628,7 +637,7 @@ export async function performMove(itemsA, presetName, position) {
         return;
     try {
         const pm = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.22")).readView(pm, presetName);
+        const view = (await import("./migration.js?v=1.1.23")).readView(pm, presetName);
         const before = structuredClone(view.draft.target), orderArray = view.draft.order;
         const idsToMove = items.map(p => p.identifier);
         const extracted = [];
@@ -660,7 +669,7 @@ export async function performMove(itemsA, presetName, position) {
                 throw Error(__xT("AMk40mDIsK8rEUSXoVr"));
             }
         }
-        await (await import("./pc-work.js?v=1.1.22")).commitView(view, before);
+        await (await import("./pc-work.js?v=1.1.23")).commitView(view, before);
         await renderStitchList();
         return true;
     }
@@ -672,7 +681,7 @@ export async function performMove(itemsA, presetName, position) {
 export async function performBatchDelete(items, presetName) {
     try {
         const manager = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.22")).readView(manager, presetName);
+        const view = (await import("./migration.js?v=1.1.23")).readView(manager, presetName);
         const preset = view.draft.target, before = structuredClone(preset);
         const idsToRemove = items.map(p => p.identifier);
         if (Array.isArray(preset.prompts)) {
@@ -719,7 +728,7 @@ export async function performBatchDelete(items, presetName) {
         if (!view.shared)
             for (const g of view.groups)
                 g.ids = g.ids.filter(id => !idsToRemove.includes(id));
-        await (await import("./pc-work.js?v=1.1.22")).commitView(view, before);
+        await (await import("./pc-work.js?v=1.1.23")).commitView(view, before);
         const origins = { ...StitchOrigins.get(presetName) };
         for (const id of idsToRemove)
             delete origins[id];
@@ -735,7 +744,7 @@ export async function performBatchDelete(items, presetName) {
 export async function performSingleClone(item, presetName) {
     try {
         const manager = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.22")).readView(manager, presetName);
+        const view = (await import("./migration.js?v=1.1.23")).readView(manager, presetName);
         const preset = view.draft.target, before = structuredClone(preset);
         const originalId = item.identifier;
         const newId = 'system_prompt_' + Date.now() + Math.floor(Math.random() * 1000);
@@ -786,7 +795,7 @@ export async function performSingleClone(item, presetName) {
             else
                 group.ids.splice(group.ids.indexOf(originalId) + 1, 0, newId);
         }
-        await (await import("./pc-work.js?v=1.1.22")).commitView(view, before, clone.name);
+        await (await import("./pc-work.js?v=1.1.23")).commitView(view, before, clone.name);
         const origins = StitchOrigins.get(presetName);
         if (origins[originalId])
             StitchOrigins.write(presetName, { ...origins, [newId]: structuredClone(origins[originalId]) });
@@ -825,7 +834,7 @@ export async function showMoveModal(items, presetName) {
             const position = $('#move-position-select').val();
             if (position?.startsWith('zero-group:') && document.querySelector('.zero-pc')) {
                 try {
-                    const { editGroup } = await import("./library.js?v=1.1.22");
+                    const { editGroup } = await import("./library.js?v=1.1.23");
                     await editGroup(presetName, 'move', position.slice(11), null, itemIds);
                     document.getElementById('pc-clear').click();
                     await renderStitchList();

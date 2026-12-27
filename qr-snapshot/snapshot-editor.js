@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.22";
-import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.22";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.22";
-import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.22";
-import { presetOrderIds } from "./shared-groups.js?v=1.1.22";
+import { T as __xT } from "../textTable.js?v=1.1.23";
+import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.23";
+import { buildGroupedLayout } from "./entry-layout.js?v=1.1.23";
+import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.23";
+import { presetOrderIds } from "./shared-groups.js?v=1.1.23";
 const pending = new WeakMap();
 let editingPanel;
 export function pendingEdits(snap) {
@@ -53,7 +53,7 @@ export function closeSnapshotEditor(panel = editingPanel, restore = false) {
 }
 export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
     if (panel.editor?.card === card)
-        return closeSnapshotEditor(panel, true);
+        return panel.editor.detached() ? undefined : closeSnapshotEditor(panel, true);
     const snap = card.snapshot;
     const source = snap.entries;
     const { rows, sections } = readRows(snap);
@@ -63,11 +63,13 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
     const rowHeight = phone ? 44 : 38;
     const title = card.querySelector('.zero-snap-header');
     const wrap = card.closest('.zero-snapshot-group');
+    const anchor = panel.editor && !panel.editor.detached() ? title.getBoundingClientRect().top : null;
     closeSnapshotEditor();
     editingPanel = panel;
-    let timer, observer, query = '', base = source;
+    const dock = card.querySelector('.zero-edit-dock'), side = panel.side;
+    let timer, observer, query = '', base = source, focused = false;
     const status = h('span', { class: 'zero-edit-count', role: 'status' });
-    const search = h('input', { type: 'search', class: 'zero-edit-filter', placeholder: phone ? __xT("L613gYCYrsEmceVY") : __xT("G_iUq0g4yXOgDcSLAvCLYVSF"), 'aria-label': __xT("L619YEFI0LFHnSPW") });
+    const search = h('input', { type: 'search', class: 'zero-edit-filter', placeholder: __xT("G_iUq0g4yXOgDcSLAvCLYVSF"), 'aria-label': __xT("L619YEFI0LFHnSPW") });
     const save = h('button', { type: 'button', class: 'zero-edit-save', text: __xT("uNAS_Y_C3YA") });
     const reset = h('button', { type: 'button', class: 'zero-edit-reset', text: __xT("uDnWVK"), title: __xT("tmyCQsaeGfFuEMALsaQyWeliRsA") });
     const foldAll = h('button', { type: 'button', class: 'zero-edit-fold' });
@@ -89,6 +91,10 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         editor.append(params);
     }
     const enabled = r => changes.get(r.id)?.enabled ?? r.base;
+    const byId = new Map(rows.map(r => [r.id, r])), counts = new Map(), changed = new Set();
+    function paintTotal(info) {
+        info.node.data = (info.single ? __xT("D1neRGsx8db7sz") : '') + (query ? __xT("7e3Z-klT") + info.rows.length : __xT("2idXzSlT") + info.on + ' / ' + info.rows.length);
+    }
     const folded = new Set(), filteredFolded = new Set();
     const byIndex = new Map();
     const single = new Map();
@@ -108,6 +114,9 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         card.classList.toggle('has-edits', dirty);
         status.textContent = dirty ? __xT("2idB8klT") + changes.size : '';
         reset.disabled = save.disabled = !dirty;
+        for (const info of changed)
+            paintTotal(info);
+        changed.clear();
     }
     function updateRow(row, value) {
         if (enabled(row) === value)
@@ -116,9 +125,15 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
             changes.delete(row.id);
         else
             changes.set(row.id, { identifier: row.identifier, name: row.name, enabled: value });
+        for (const info of counts.get(row.index) || []) {
+            info.on += value ? 1 : -1;
+            changed.add(info);
+        }
         const control = byIndex.get(row.index);
-        if (control)
+        if (control) {
             control.checked = value;
+            control.closest('label').classList.toggle('is-changed', changes.has(row.id));
+        }
     }
     const visible = new Map();
     function syncFold() {
@@ -138,11 +153,13 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
             }
         }
         syncFold();
-        align();
+        keepVisible(bar);
     };
     function render() {
         visible.clear();
         byIndex.clear();
+        counts.clear();
+        changed.clear();
         const fragment = document.createDocumentFragment();
         const closed = query ? filteredFolded : folded;
         for (const section of sections) {
@@ -152,14 +169,25 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
             if (!matches.length)
                 continue;
             const container = h('section', { class: 'zero-edit-section' });
-            const header = h('button', { type: 'button', class: 'zero-edit-group' }, h('span', { text: group.name }), h('small', { text: (group.single ? __xT("D1neRGsx8db7sz") : '') + matches.length + __xT("Wi0uhK") }));
+            const info = { rows: matches, single: group.single, on: 0, node: document.createTextNode('') };
+            if (!query)
+                for (const row of matches) {
+                    if (enabled(row))
+                        info.on++;
+                    let owners = counts.get(row.index);
+                    if (!owners)
+                        counts.set(row.index, owners = []);
+                    owners.push(info);
+                }
+            paintTotal(info);
+            const header = h('button', { type: 'button', class: 'zero-edit-group' }, h('span', { text: group.name }), h('small', {}, info.node));
             const body = h('div', { class: 'zero-edit-rows' });
             function paint() {
                 body.hidden = closed.has(section);
                 header.setAttribute('aria-expanded', String(!body.hidden));
                 if (body.hidden || body.childElementCount)
                     return;
-                const markup = matches.map(row => '<label class="zero-edit-row"><span class="zero-edit-name">' +
+                const markup = matches.map(row => '<label class="zero-edit-row' + (changes.has(row.id) ? ' is-changed' : '') + '"><span class="zero-edit-name">' +
                     esc(row.name) + '</span>' + (row.missing ? __xT("NGZW-jIy-qfhgrf7IE_NfjNH6j2RxiiWs3iXEzzeBrtlZz1z") : row.added ? __xT("VQ0qeAKsktCgdn1dYmRCEjlbNLUCj2-Ez09nU6_-nAo7bK") : '') +
                     '<span class="zero-switch"><input type="checkbox" role="switch" data-entry="' + row.index + '"' +
                     (enabled(row) ? ' checked' : '') + '><span class="zero-slider"></span></span></label>');
@@ -171,8 +199,10 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
             header.onclick = () => {
                 if (closed.has(section))
                     closed.delete(section);
-                else
+                else {
+                    keepVisible(container);
                     closed.add(section);
+                }
                 paint();
                 syncFold();
             };
@@ -197,11 +227,16 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         updateRow(row, value);
         updateStatus();
     };
-    const align = () => {
-        const delta = card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientTop;
-        if (Math.abs(delta) > 1)
-            scroller.scrollTop += delta;
-    };
+    function detached() { return editor.parentElement === side; }
+    function keepVisible(node) {
+        const host = detached() ? side : scroller;
+        if (!host.scrollTop)
+            return;
+        const delta = node.getBoundingClientRect().top - host.getBoundingClientRect().top
+            - (detached() ? side.firstElementChild.offsetHeight + bar.offsetHeight : dock.offsetHeight);
+        if (delta < -1)
+            host.scrollTop += delta;
+    }
     function filter() {
         clearTimeout(timer);
         const next = search.value.trim().toLowerCase();
@@ -210,9 +245,14 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         query = next;
         filteredFolded.clear();
         render();
-        align();
+        if (detached())
+            side.scrollTop = 0;
+        else
+            keepVisible(bar);
     }
-    search.oninput = () => { clearTimeout(timer); timer = setTimeout(filter, 120); };
+    search.oninput = e => { clearTimeout(timer); if (!e.isComposing)
+        timer = setTimeout(filter, 120); };
+    search.oncompositionend = () => { clearTimeout(timer); timer = setTimeout(filter, 120); };
     search.onkeydown = e => {
         if (e.isComposing)
             return;
@@ -224,20 +264,31 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
             filter();
         }
     };
-    reset.onclick = () => { changes.clear(); updateStatus(); render(); };
+    reset.onclick = () => {
+        for (const id of [...changes.keys()]) {
+            const row = byId.get(id);
+            if (row)
+                updateRow(row, row.base);
+        }
+        changes.clear();
+        updateStatus();
+    };
     save.onclick = () => {
         if (!changes.size)
             return;
         try {
             SnapshotManager.saveSwitches(snap, base, changes);
             base = snap.entries;
-            for (const row of rows)
-                if (changes.has(row.id)) {
-                    row.base = enabled(row);
-                    if (row.added)
-                        byIndex.get(row.index)?.closest('label')?.querySelector('small')?.remove();
-                    row.added = false;
-                }
+            for (const id of changes.keys()) {
+                const row = byId.get(id);
+                if (!row)
+                    continue;
+                row.base = enabled(row);
+                if (row.added)
+                    byIndex.get(row.index)?.closest('label')?.querySelector('small')?.remove();
+                row.added = false;
+                byIndex.get(row.index)?.closest('label')?.classList.remove('is-changed');
+            }
             changes.clear();
             updateStatus();
             onSaved();
@@ -247,40 +298,87 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
             toastr.warning(err.message);
         }
     };
-    const savedTop = scroller.scrollTop;
-    panel.editor = { card, close(restore) {
+    let focusButton;
+    const caption = h('div', { class: 'zero-side-head' }, h('strong', { text: snap.name }));
+    function setFocus(on) {
+        focused = on;
+        panel.closest('.zero-modal').classList.toggle('zero-focusing', on);
+        place();
+        (on ? caption.querySelector('button') : focusButton)?.focus({ preventScroll: true });
+    }
+    if (phone) {
+        focusButton = h('button', { type: 'button', class: 'zero-edit-focus', title: __xT("pFo_x3gEwA1"), 'aria-label': __xT("pFo_x3gEwA1"),
+            html: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5M16 4h5v5M21 15v5h-5M8 20H3v-5"/></svg>' }, __xT("hTqnF2"));
+        dock.append(focusButton);
+        focusButton.onclick = () => setFocus(true);
+        caption.prepend(h('button', { type: 'button', text: __xT("mKVPGxvqEVx"), onclick: () => setFocus(false) }));
+    }
+    function place(initial = false) {
+        if (focused || panel.split) {
+            side.replaceChildren(caption, editor);
+            side.hidden = false;
+            side.scrollTop = 0;
+        }
+        else {
+            card.append(editor);
+            side.replaceChildren();
+            side.hidden = true;
+        }
+        if (!initial)
+            measure();
+    }
+    panel.editor = { card, detached, place, back() {
+            if (!focused)
+                return false;
+            setFocus(false);
+            return true;
+        }, close(restore) {
             editingPanel = null;
             clearTimeout(timer);
             observer?.disconnect();
             panel.editor = null;
+            if (focused)
+                panel.closest('.zero-modal').classList.remove('zero-focusing');
+            focusButton?.remove();
+            if (restore && !detached()) {
+                const delta = card.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+                if (delta < 0)
+                    scroller.scrollTop += delta;
+            }
+            side.replaceChildren();
+            side.hidden = true;
             editor.remove();
             card.classList.remove('is-editing');
             card.style.removeProperty('--edit-head');
-            card.style.removeProperty('--edit-bar');
             title.setAttribute('aria-expanded', 'false');
             wrap?.classList.remove('editing-snapshot');
             panel.classList.remove('editing-snapshot');
-            if (restore) {
-                scroller.scrollTop = savedTop;
+            if (restore)
                 title.focus({ preventScroll: true });
-            }
         } };
     card.classList.add('is-editing');
     wrap?.classList.add('editing-snapshot');
     panel.classList.add('editing-snapshot');
     title.setAttribute('aria-expanded', 'true');
-    card.append(editor);
+    place(true);
     updateStatus();
     render();
     function measure() {
-        card.style.setProperty('--edit-head', title.offsetHeight + 'px');
-        card.style.setProperty('--edit-bar', bar.offsetHeight + 'px');
+        const height = dock.offsetHeight + 'px';
+        if (card.style.getPropertyValue('--edit-head') !== height)
+            card.style.setProperty('--edit-head', height);
+        if (detached()) {
+            const top = caption.offsetHeight + bar.offsetHeight + 'px';
+            if (side.style.getPropertyValue('--side-top') !== top)
+                side.style.setProperty('--side-top', top);
+        }
     }
     if (typeof ResizeObserver === 'function') {
         observer = new ResizeObserver(measure);
-        observer.observe(title);
+        observer.observe(dock);
         observer.observe(bar);
     }
     measure();
-    align();
+    if (anchor !== null)
+        scroller.scrollTop += title.getBoundingClientRect().top - anchor;
 }

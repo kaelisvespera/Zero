@@ -1,17 +1,12 @@
-export const onPhone = modal => modal.dataset.snapshotLayout === 'phone';
-export function desktopHeader(header, select, search, controls, mode, minimize, close, field) {
-    header.append(select, field);
+export const onPhone = modal => modal?.dataset.snapshotLayout === 'phone';
+export function desktopHeader(header, select, search, controls, mode, close) {
+    header.append(select);
     if (mode)
         header.append(mode);
-    if (minimize)
-        header.append(minimize);
     header.append(...controls, search, close);
 }
-export function phoneHeader(header, select, search, controls, minimize, close, field) {
-    header.append(select, close);
-    if (minimize)
-        header.append(minimize);
-    header.append(...controls, search, field);
+export function phoneHeader(header, select, search, controls, close) {
+    header.append(select, ...controls, search, close);
 }
 export function desktopSelection(header, bar) {
     header.append(bar);

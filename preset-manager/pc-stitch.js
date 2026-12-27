@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.22";
-import { GroupManager, UiStateManager } from "../qr-snapshot/state.js?v=1.1.22";
+import { T as __xT } from "../textTable.js?v=1.1.23";
+import { GroupManager, UiStateManager } from "../qr-snapshot/state.js?v=1.1.23";
 const id = k => document.getElementById(k);
 export function setupStitch(panel) {
     const tab = id('zero-tab-stitch'), a = id('stitch-list'), b = id('stitch-peek-list');
