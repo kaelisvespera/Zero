@@ -1,14 +1,14 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { installLibraryActions, editGroup, form as nameForm } from "./library.js?v=1.1.26";
-import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.26";
-import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.26";
-import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.26";
-import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.26";
-import { readView } from "./migration.js?v=1.1.26";
-import { writeRules, installRegexActions } from "./regex-tab.js?v=1.1.26";
-import { replaceWorker } from "./regex-lab.js?v=1.1.26";
-import { getPresetRegexScripts } from "./utils.js?v=1.1.26";
-import { buckets, caption, empty, esc, head, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { installLibraryActions, editGroup, form as nameForm } from "./library.js?v=1.1.27";
+import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.27";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.27";
+import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.27";
+import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.27";
+import { readView } from "./migration.js?v=1.1.27";
+import { writeRules, installRegexActions } from "./regex-tab.js?v=1.1.27";
+import { replaceWorker } from "./regex-lab.js?v=1.1.27";
+import { getPresetRegexScripts } from "./utils.js?v=1.1.27";
+import { buckets, caption, empty, entryHeading, esc, head, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.27";
 const field = (label, html) => `<label class="form-row"><span class="field-label">${label}</span>${html}</label>`;
 const input = (key, value) => `<input class="ctl-input" data-${key} value="${esc(value)}">`;
 const saveButton = label => `<button class="z4-btn z4-btn-primary" data-submit>${label}</button>`;
@@ -418,10 +418,10 @@ function mountReading(container, groups, name, editing = false) {
         });
         buttons.forEach((btn, i) => { btn.hidden = !clipped[i]; });
     };
-    const schedule = () => { if (!frame)
+    const schedule = () => { if (editing && !frame)
         frame = requestAnimationFrame(measure); };
     let width;
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+    const observer = editing && typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
         if (width !== entry.contentRect.width) {
             width = entry.contentRect.width;
             if (rows.querySelector('.mg-group[open]'))
@@ -443,20 +443,16 @@ function mountReading(container, groups, name, editing = false) {
         }
         const fragment = document.createDocumentFragment();
         for (let i = start; i < end; i++) {
-            const row = entries[i], enabled = row.slot?.enabled ?? row.p.enabled ?? true;
+            const row = entries[i], body = String(row.p.content ?? '');
             const block = document.createElement('article');
-            const body = String(row.p.content ?? '');
-            block.className = 'mg-item';
+            block.className = 'mg-item entry-copy';
             block.dataset.entry = row.id;
-            block.innerHTML = '<header><b></b><small></small></header><p></p>';
-            block.querySelector('b').textContent = row.name;
-            const label = block.querySelector('small');
-            label.textContent = enabled ? __xT("0NIjW2") : __xT("rRFqj0");
-            label.classList.toggle('is-on', enabled);
-            const text = block.querySelector('p');
-            text.textContent = body.slice(0, 320) || __xT("cRsKZT--oY09Q0");
-            text.dataset.short = String(body.length > 320);
-            if (body) {
+            block.innerHTML = entryHeading(row);
+            const text = document.createElement('p');
+            text.textContent = (editing ? body.slice(0, 320) : body) || __xT("cRsKZT--oY09Q0");
+            block.append(text);
+            if (editing && body) {
+                text.dataset.short = String(body.length > 320);
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.dataset.full = String(i);
@@ -466,15 +462,10 @@ function mountReading(container, groups, name, editing = false) {
                 block.append(button);
             }
             if (editing) {
-                const edit = document.createElement('button');
-                edit.type = 'button';
-                edit.textContent = __xT("hS6r2eHyF9x");
-                edit.dataset.editEntry = i;
-                const move = document.createElement('button');
-                move.type = 'button';
-                move.textContent = __xT("npM_l-HyF9x");
-                move.dataset.moveEntry = i;
-                block.append(edit, move);
+                const header = block.firstElementChild;
+                header.className = 'mg-edit-head';
+                header.insertAdjacentHTML('beforeend', `<span class="mg-actions">
+                    <button type="button" data-edit-entry="${i}${__xT("EU0O9vlGgNqb3nlYHC02FdZh15jpXYN9jyeaYJBY57SeOuvmP5_sLVcMk-xjJDmfSz63tO8-L96ukDZF7SFFL9KCfITvwIRWolUKXvMENVOTw0j_k5z7rZQgZXmFLSmPh_IN03_Vg80PCt75p1bMFVT4VaBYG-5baAg6JIW7-wIpQsut3QrUUgAoi6Qz3cJai6mWD5vHABO4QiTVlyFUKTDzVrJj65ePCs1BCFsa6L3vMXNCP60")}${i}${__xT("z2HjbSGzxChpXOYji8ynvNZNDXTYJ2M9LBtWP_dNnDz80H0ylVUDqmeMrFylmoBtfmDUSubzzZLqeFMx9Ail0vS6dj1twzIME-4YnZtQw4gpvVk0lITRo9414z-D6PUaUi3cb5bLWCqQUrL6dyr")}`);
             }
             fragment.append(block);
         }
@@ -511,12 +502,12 @@ function mountReading(container, groups, name, editing = false) {
             return nameForm(__xT("Dxwbgb5uO8rtJap0"), __xT("-uyl-0"), group.name, value => editGroup(name, 'rename', String(group.id), value));
         if (button.hasAttribute('data-move-entry')) {
             const row = group.rows[button.dataset.moveEntry];
-            import("./stitch.js?v=1.1.26").then(m => m.showMoveModal([row.p], name));
+            import("./stitch.js?v=1.1.27").then(m => m.showMoveModal([row.p], name));
             return;
         }
         if (button.hasAttribute('data-edit-entry')) {
             const row = group.rows[button.dataset.editEntry];
-            import("./editor.js?v=1.1.26").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.27").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
             return;
         }
         if (button.hasAttribute('data-next')) {

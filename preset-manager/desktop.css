@@ -1,11 +1,11 @@
-@import url('./overview.css?v=1.1.26');
-@import url('./pc-layout.css?v=1.1.26');
-@import url('./review.css?v=1.1.26');
-@import url('./mobile.css?v=1.1.26');
-@import url('./touch-picker.css?v=1.1.26');
-@import url('./catalog.css?v=1.1.26');
-@import url('./glass.css?v=1.1.26');
-@import url('./preferences.css?v=1.1.26');
+@import url('./overview.css?v=1.1.27');
+@import url('./pc-layout.css?v=1.1.27');
+@import url('./review.css?v=1.1.27');
+@import url('./mobile.css?v=1.1.27');
+@import url('./touch-picker.css?v=1.1.27');
+@import url('./catalog.css?v=1.1.27');
+@import url('./glass.css?v=1.1.27');
+@import url('./preferences.css?v=1.1.27');
 #zero-layer-root .wb-links{max-width:min(1000px,95vw)!important;gap:12px}
 #zero-layer-root .wb-link-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 #zero-layer-root .wb-link-pair label{display:grid;min-width:0;gap:5px;font-size:13px}

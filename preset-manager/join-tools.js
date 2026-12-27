@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { UiStateManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.26";
-import { openContextMenu } from "./context-menu.js?v=1.1.26";
-import { performBatchDelete, performSingleClone, showMoveModal } from "./stitch.js?v=1.1.26";
-import { showCollectModal, showBindRegexModal, showInjectVariableModal } from "./utils.js?v=1.1.26";
-import { esc, search, empty, caption, head } from "./overview-ui.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { UiStateManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.27";
+import { openContextMenu } from "./context-menu.js?v=1.1.27";
+import { performBatchDelete, performSingleClone, showMoveModal } from "./stitch.js?v=1.1.27";
+import { showCollectModal, showBindRegexModal, showInjectVariableModal } from "./utils.js?v=1.1.27";
+import { esc, search, empty, caption, head } from "./overview-ui.js?v=1.1.27";
 export function joinCommands(page, { source, chosen, visible, selected, change, redraw, clear }) {
     const { name } = source;
-    const edit = row => import("./editor.js?v=1.1.26").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
+    const edit = row => import("./editor.js?v=1.1.27").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
     const tools = rows => {
         const items = rows.map(r => r.p), single = items.length === 1;
         const actions = [

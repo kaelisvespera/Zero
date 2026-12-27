@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.27";
 export function inspectStructure(preset, local, locations) {
     const prompts = preset?.prompts, order = presetOrderIds(preset);
     if (!Array.isArray(prompts) || !Array.isArray(order))

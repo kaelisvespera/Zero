@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.26";
-import { joinCommands, targetList } from "./join-tools.js?v=1.1.26";
-import { readView } from "./migration.js?v=1.1.26";
-import { performStitch } from "./stitch.js?v=1.1.26";
-import { buckets, caption, chevron, empty, esc, head, options, search } from "./overview-ui.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.27";
+import { joinCommands, targetList } from "./join-tools.js?v=1.1.27";
+import { readView } from "./migration.js?v=1.1.27";
+import { performStitch } from "./stitch.js?v=1.1.27";
+import { buckets, caption, chevron, empty, entryHeading, esc, head, options, search } from "./overview-ui.js?v=1.1.27";
 const enabled = row => row.slot?.enabled ?? row.p.enabled ?? true;
 const content = rows => `<div class="sheet-rows">${rows.map(r => `<div class="entry-copy" data-entry="${esc(r.id)}">
-    <b>${esc(r.name)}</b>${enabled(r) ? __xT("VQ0qeAKsktCgdn1dYmbvheiBNLUCj2-Ez09nU6_-nAo7bK") : __xT("4H4nNjmc9wEfA3Vy9X4CfQ99v2bb2pV4JuwKMGvgkkEXmztoikOD4SvUeZGCs-QPqFQXVKALSxwaV0")}<p>${esc(r.p.content)}</p></div>`).join('')}</div>`;
+    ${entryHeading(r)}<p>${esc(r.p.content)}</p></div>`).join('')}</div>`;
 const fingerprint = view => JSON.stringify([view.draft.target, view.groups, view.shared]);
 const swapIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17l-4-4M21 17H4l4 4"/></svg>';
 export function stitchPage(page) {

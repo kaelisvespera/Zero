@@ -1,9 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.26";
-import { readView } from "./migration.js?v=1.1.26";
-import { commitView } from "./pc-work.js?v=1.1.26";
-import { escapeHtml as h } from "./utils.js?v=1.1.26";
-import { overlayParent } from "./layers.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.27";
+import { readView } from "./migration.js?v=1.1.27";
+import { commitView } from "./pc-work.js?v=1.1.27";
+import { escapeHtml as h } from "./utils.js?v=1.1.27";
+import { overlayParent } from "./layers.js?v=1.1.27";
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const key = s => String(s?.identifier ?? s);
 const btn = (op, label, extra = '') => `<button type="button" class="z-btn" data-lib="${op}" ${extra}>${label}</button>`;
@@ -124,9 +124,9 @@ async function restoreSnapshot(name, snap) {
     if (UiStateManager.get().toastOnSnapshotSwitch)
         toastr.success(__xT("tcFjCQJQ4B4_yK"));
 }
-import { getPresetFolders, removePresetFolder, savePresetFolders, ALL_PRESETS } from "./preset-folders.js?v=1.1.26";
-import { handleRename, handleBatchDelete, createBook, handleBatchImport } from "./manage.js?v=1.1.26";
-import { openContextMenu } from "./context-menu.js?v=1.1.26";
+import { getPresetFolders, removePresetFolder, savePresetFolders, ALL_PRESETS } from "./preset-folders.js?v=1.1.27";
+import { handleRename, handleBatchDelete, createBook, handleBatchImport } from "./manage.js?v=1.1.27";
+import { openContextMenu } from "./context-menu.js?v=1.1.27";
 export function installLibraryActions(page, rows) {
     const { state: s, main } = page;
     const ready = name => { Object.assign(s, { query: '', cat: ALL_PRESETS, fav: 'all', key: name }); page.refresh(); };
@@ -140,7 +140,7 @@ export function installLibraryActions(page, rows) {
             page.select(other, page.names.find(n => n !== name) || '');
         page.go('stitch', { field, name });
     };
-    const migrate = async (name) => (await import("./migration.js?v=1.1.26")).openMigration(name);
+    const migrate = async (name) => (await import("./migration.js?v=1.1.27")).openMigration(name);
     function folders() {
         const data = getPresetFolders();
         const box = page.sheet(__xT("KJDGgSgl1DW"), `<div class="form-stack">${data.folders.map((folder, i) => `<div class="list-row"><b class="row-main">${h(folder.name)}</b>

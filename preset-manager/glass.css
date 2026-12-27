@@ -133,8 +133,7 @@
         @media(max-width:700px),(pointer:coarse){margin-block-end:8px}
     }
     .z4-ui .mg-overview .group-list{background:none}
-    .z4-ui .mg-overview .mg-group{background:var(--zg-card)}
-    .z4-ui .mg-overview .mg-item{background:none}
+    .z4-ui .mg-overview .mg-group:not([open]){background:var(--zg-card)}
     & :is(.z-work,.zero-modal-card)>:is(header,footer,.zero-sheet-head){border-color:var(--zg-line)!important;background:var(--zg-bar)!important}
     & :is(.zero-choice-menu,#zero-touch-options [role=dialog],.zu-menu){border-radius:14px!important;box-shadow:none!important;
         background:var(--zg-sheen) var(--zg-pin)!important;border-color:var(--zg-line)!important;color:var(--zg-fg)!important;overflow:hidden}

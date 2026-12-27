@@ -1,9 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { caption, esc } from "./overview-ui.js?v=1.1.26";
-import { showBindPromptToRegexModal } from "./utils.js?v=1.1.26";
-import { getPresetRegexScripts, migrateBoundRegexes } from "./utils.js?v=1.1.26";
-import { readView } from "./migration.js?v=1.1.26";
-import { commitView } from "./pc-work.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { caption, esc } from "./overview-ui.js?v=1.1.27";
+import { showBindPromptToRegexModal } from "./utils.js?v=1.1.27";
+import { getPresetRegexScripts, migrateBoundRegexes } from "./utils.js?v=1.1.27";
+import { readView } from "./migration.js?v=1.1.27";
+import { commitView } from "./pc-work.js?v=1.1.27";
 let writing = false;
 export async function writeRules(pm, name, update) {
     if (writing)

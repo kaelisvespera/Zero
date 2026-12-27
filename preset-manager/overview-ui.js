@@ -1,9 +1,13 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { escapeHtml as esc } from "./utils.js?v=1.1.26";
-import { touchChoices } from "./touch-picker.js?v=1.1.26";
-import { overlayParent } from "./layers.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { escapeHtml as esc } from "./utils.js?v=1.1.27";
+import { touchChoices } from "./touch-picker.js?v=1.1.27";
+import { overlayParent } from "./layers.js?v=1.1.27";
 export { esc };
 export const chevron = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>';
+export const entryHeading = row => {
+    const enabled = row.slot?.enabled ?? row.p.enabled ?? true;
+    return `<header><b>${esc(row.name)}</b><small class="${enabled ? '' : 'off'}">${enabled ? __xT("0NIjW2") : __xT("rRFqj0")}</small></header>`;
+};
 export const empty = text => `<div class="empty-state">${esc(text)}</div>`;
 export const caption = (name, sub = '') => `<span class="row-main"><span class="row-title">${esc(name)}</span>${sub ? `<span class="row-sub">${esc(sub)}</span>` : ''}</span>`;
 export const head = (name, extra = '') => `<div class="panel-head"><h2 class="panel-title">${esc(name)}</h2>${extra}</div>`;

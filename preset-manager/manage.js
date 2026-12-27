@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.26";
-import { LOOSE_PRESETS, getPresetFolders, movePresets, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.26";
-import { PresetNotes, PresetStars, PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.26";
-import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.27";
+import { LOOSE_PRESETS, getPresetFolders, movePresets, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.27";
+import { PresetNotes, PresetStars, PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.27";
+import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.27";
 export async function handleRename(oldName, requestedName) {
     if (!oldName)
         return;
@@ -169,7 +169,7 @@ export async function createBook(name, source) {
     const pm = SillyTavern.getContext().getPresetManager('openai');
     if (freeName(name, new Set(namesOf(pm).map(n => n.toLowerCase()))) !== name)
         throw Error(__xT("6ynpJKB_ajLjhkWIuhw4pB-6gn1"));
-    const view = source && (await import("./migration.js?v=1.1.26")).readView(pm, source);
+    const view = source && (await import("./migration.js?v=1.1.27")).readView(pm, source);
     const data = view ? view.draft.target : { prompts: [], prompt_order: [{ character_id: 100001, order: [] }], extensions: { regex_scripts: [] } };
     HistoryManager.record();
     await addPreset(pm, name, data);

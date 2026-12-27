@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.27";
 export function createPickers(modal, inline = false, options = {}) {
     if (!inline && !options.card && touchLayout()) {
         return { attach(field) { touchChoices([field]); }, sync() { }, dismiss() { return false; } };

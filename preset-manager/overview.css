@@ -267,7 +267,7 @@
     .plan-list small,.plan-list span{font-size:var(--fs-sm);color:var(--ink-muted)}
     .plan-list .added{background:var(--bg-active);border-inline-start:3px solid var(--accent)}
     .plan-list .added span,.plan-list .added b{color:var(--accent);font-weight:660}
-    .entry-copy{padding:12px 14px;overflow-wrap:anywhere;font-size:var(--fs-base)}
+    .entry-copy{padding:16px 0;overflow-wrap:anywhere;font-size:var(--fs-base)}
     .entry-copy p{color:var(--ink-secondary);font-size:var(--fs-sm);line-height:1.65;margin:6px 0 0;white-space:pre-wrap}
     .pc-stitch-bar{padding:12px 16px;justify-content:space-between;border-top:1px solid var(--border)}
     .stitch-total{gap:10px;font-size:var(--fs-sm);color:var(--ink-muted)}
@@ -308,10 +308,6 @@
     .mg-group[open] > .mg-group-summary .mg-chevron {transform:rotate(90deg);}
     .mg-group-name {font-weight:600;color:var(--ink-primary);overflow-wrap:anywhere;}
     .mg-group-count {font-size:var(--fs-sm);color:var(--ink-secondary);font-variant-numeric:tabular-nums;min-width:44px;text-align:right;}
-    .mg-items {background:var(--bg-surface);}
-    .mg-item {position:relative;padding:12px 14px 13px 40px;border-bottom:1px solid var(--border);}
-    .mg-item:last-child { border-bottom:none;}
-    .mg-item::before {content: "";position:absolute;left:20px;top:12px;bottom:12px;width:3px;background:var(--guide);border-radius:1px;}
     .mg-overview{min-width:0;border:1px solid var(--border);border-radius:var(--radius-group);overflow:hidden}
     .mg-section-head{gap:6px}
     .mg-section-head .panel-meta,.mg-group-count{white-space:nowrap}
@@ -328,8 +324,6 @@
     &[data-mode=mobile] .mg-group-summary{min-height:49px;font-size:calc(var(--fs-base) + 1px)}
     @media(max-width:350px){
     .mg-section-head,.mg-group-summary{padding-inline:11px}
-    .mg-item{padding-inline:32px 11px}
-    .mg-item::before{left:16px}
     }
     .ctl-input::placeholder,.ctl-textarea::placeholder{color:var(--ink-muted);opacity:1}
     &[data-mode=mobile] .dialog-body>.panel-body{padding:0}
@@ -514,7 +508,7 @@
 
 #zero-layer-root #zero-preset-manager-panel.zero-pc .zero-tabs-nav .zero-tab-link.active{background:var(--zg-active,transparent)!important;border-radius:10px}
 #zero-layer-root #zero-overview[data-mode=pc] .workspace[data-tab=manage] .mg-overview{flex-shrink:0}
-#zero-layer-root .z4-ui .entry-copy:nth-child(n+8){
+#zero-layer-root .z4-ui .sheet-rows>.entry-copy:nth-child(n+8){
     content-visibility:auto;contain-intrinsic-block-size:auto 96px
 }
 #zero-layer-root .z4-ui .ctl-input[type=search]{appearance:none}
@@ -574,8 +568,9 @@
     .join-row .stitch-preview{padding-block:12px}
     .join-row .chk-box{margin-inline:0!important}
     .sheet-rows{border:0;border-radius:0}
-    .entry-copy{padding:16px 0}
-    .entry-copy small{float:right;color:var(--accent);font-weight:600}
+    .entry-copy>header{display:flex;align-items:center;gap:10px}
+    .entry-copy>header b{flex:1;min-width:0}
+    .entry-copy small{flex:none;color:var(--accent);font-weight:600}
     .entry-copy small.off{color:var(--ink-muted)}
     .entry-copy p:empty{display:none}
     .plan-list .added{position:relative;border-inline-start:none}
@@ -584,8 +579,6 @@
 }
 
 #zero-layer-root .z4-ui {
-    .mg-item [data-move-entry]{margin-inline-start:12px}
-    .mg-item :is([data-edit-entry],[data-move-entry]){min-height:40px}
     .workspace[data-tab=manage] .panel-head:has([data-batch])>.pair-end{display:contents}
     .z8-divider{outline:0}
 }

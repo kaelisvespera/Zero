@@ -1,15 +1,15 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.26";
-import { update } from "./pc-work.js?v=1.1.26";
-import { showComparisonDetail, showManualLinksManager, showContrastSummaryModal, pruneManualLinks } from "./contrast.js?v=1.1.26";
-import { inspectIssue, installCheckTools, entryChecks } from "./check-tools.js?v=1.1.26";
-import { getPresetRegexScripts, showStandaloneRegexManagerModal } from "./utils.js?v=1.1.26";
-import { compareEntries } from "./contrast.js?v=1.1.26";
-import { textDiff } from "./text-diff.js?v=1.1.26";
-import { Checker } from "./checker.js?v=1.1.26";
-import { inspectStructure } from "./integrity.js?v=1.1.26";
-import { getPresetPrompts } from "./utils.js?v=1.1.26";
-import { caption, empty, esc, head, segments, selectSegment } from "./overview-ui.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.27";
+import { update } from "./pc-work.js?v=1.1.27";
+import { showComparisonDetail, showManualLinksManager, showContrastSummaryModal, pruneManualLinks } from "./contrast.js?v=1.1.27";
+import { inspectIssue, installCheckTools, entryChecks } from "./check-tools.js?v=1.1.27";
+import { getPresetRegexScripts, showStandaloneRegexManagerModal } from "./utils.js?v=1.1.27";
+import { compareEntries } from "./contrast.js?v=1.1.27";
+import { textDiff } from "./text-diff.js?v=1.1.27";
+import { Checker } from "./checker.js?v=1.1.27";
+import { inspectStructure } from "./integrity.js?v=1.1.27";
+import { getPresetPrompts } from "./utils.js?v=1.1.27";
+import { caption, empty, esc, head, segments, selectSegment } from "./overview-ui.js?v=1.1.27";
 function renderGroups(list, visible, item, group, state) {
     if (!visible.length) {
         list.innerHTML = empty(__xT("zo615rLF1p0sj-QQlv_-AuJ7jqsj_2"));

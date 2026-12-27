@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.26";
-import { popupChoices } from "./migration-picker.js?v=1.1.26";
-import { overlayParent } from "./layers.js?v=1.1.26";
-import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.26";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.26";
+import { T as __xT } from "../textTable.js?v=1.1.27";
+import { popupChoices } from "./migration-picker.js?v=1.1.27";
+import { overlayParent } from "./layers.js?v=1.1.27";
+import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.27";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.27";
 export function syncTheme() {
     try {
         if (window.parent && window.parent !== window) {
@@ -751,7 +751,7 @@ const _debouncedRegexSave = debounce(async (pm, targetPresetName, presetObj, isA
 }, 150);
 export async function syncBoundRegexOnPromptToggle(toggledItems = null, presetName = '') {
     try {
-        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.26");
+        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.27");
         const state = UiStateManager.get();
         if (state.autoToggleBoundRegex === false)
             return;
@@ -1041,7 +1041,7 @@ export async function showInjectVariableModal(promptOrName, presetName = '', onS
         else {
             newContent = getGeneratedContent();
         }
-        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.26");
+        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.27");
         HistoryManager.record();
         prompt.content = newContent;
         const pId = prompt.identifier;
