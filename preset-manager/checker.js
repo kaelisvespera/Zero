@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.27";
-import { glyph } from "./catalog.js?v=1.1.27";
-import { touchChoices } from "./touch-picker.js?v=1.1.27";
-import { HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.27";
-import { escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal } from "./utils.js?v=1.1.27";
+import { T as __xT } from "../textTable.js?v=1.1.28";
+import { glyph } from "./catalog.js?v=1.1.28";
+import { touchChoices } from "./touch-picker.js?v=1.1.28";
+import { HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.28";
+import { escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal } from "./utils.js?v=1.1.28";
 export const Checker = {
     performCheck(prompts) {
         const globalNames = new Set();

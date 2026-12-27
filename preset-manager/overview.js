@@ -1,19 +1,19 @@
-import { T as __xT } from "../textTable.js?v=1.1.27";
-import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.27";
-import { rememberPreset } from "./baseline.js?v=1.1.27";
-import { ThemeManager } from "./theme.js?v=1.1.27";
-import { popupChoices } from "./migration-picker.js?v=1.1.27";
-import { empty, esc, head, installSheet, installActions } from "./overview-ui.js?v=1.1.27";
-import { stitchPage } from "./overview-join.js?v=1.1.27";
+import { T as __xT } from "../textTable.js?v=1.1.28";
+import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.28";
+import { rememberPreset } from "./baseline.js?v=1.1.28";
+import { ThemeManager } from "./theme.js?v=1.1.28";
+import { popupChoices } from "./migration-picker.js?v=1.1.28";
+import { empty, esc, head, installSheet, installActions } from "./overview-ui.js?v=1.1.28";
+import { stitchPage } from "./overview-join.js?v=1.1.28";
 const pages = {
     stitch: stitchPage,
-    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.27"); if (!page.signal.aborted)
+    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.28"); if (!page.signal.aborted)
         return mod.comparePage(page); },
-    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.27"); if (!page.signal.aborted)
+    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.28"); if (!page.signal.aborted)
         return mod.checkPage(page); },
-    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.27"); if (!page.signal.aborted)
+    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.28"); if (!page.signal.aborted)
         return mod.regexPage(page); },
-    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.27"); if (!page.signal.aborted)
+    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.28"); if (!page.signal.aborted)
         return mod.managePage(page); },
     settings: settingsPage
 };

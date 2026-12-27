@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.27";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.27";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.27";
-import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.27";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.27";
-import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager } from "./state.js?v=1.1.27";
-import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.27";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.27";
-import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.27";
+import { T as __xT } from "../textTable.js?v=1.1.28";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.28";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.28";
+import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.28";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.28";
+import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager } from "./state.js?v=1.1.28";
+import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.28";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.28";
+import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.28";
 let releaseViewport;
 let overlay = null;
 let _scrollSaveTimer = null;
@@ -380,9 +380,9 @@ function applySnapshotModalGeometry(modalEl, overlayEl, state) {
         if (modalStyle === 'center') {
             const phone = useDefault && onPhone(modalEl);
             modalEl.style.width = phone ? '100%' : '92%';
-            modalEl.style.maxWidth = useDefault ? (phone ? '100%' : '900px') : '520px';
-            modalEl.style.height = useDefault ? (phone ? '100%' : '94vh') : `${scale}vh`;
-            modalEl.style.maxHeight = useDefault ? (phone ? '100%' : '94vh') : '90vh';
+            modalEl.style.maxWidth = phone ? '100%' : '520px';
+            modalEl.style.height = phone ? '100%' : `${scale}vh`;
+            modalEl.style.maxHeight = phone ? '100%' : '90vh';
             modalEl.style.borderRadius = phone ? '0' : '14px';
         }
         else if (modalStyle === 'top') {
@@ -455,7 +455,7 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.27").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.28").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
@@ -477,7 +477,7 @@ export async function openUI() {
     }
     if (UiStateManager.get().snapshotIsMinimized)
         UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.27").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.28").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
@@ -770,7 +770,7 @@ function buildModal(modal, preset, listInfo) {
     });
     const header = h('div', { class: 'zero-header' });
     searchBtn.classList.add('zero-snapshot-search');
-    import("../preset-manager/window.js?v=1.1.27").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.28").then(({ WindowManager }) => {
         if (phone || !header.isConnected)
             return;
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
@@ -893,7 +893,7 @@ function buildModal(modal, preset, listInfo) {
     const close = h('button', { type: 'button', class: 'zero-close-btn', title: __xT("dasKRJ_C3YA"), html: snapGlyph('M6 6l12 12M18 6 6 18'), onclick: closeUI });
     const back = h('button', { type: 'button', class: 'zero-snapshot-back', title: __xT("Pfi6gcfqu0PHjYHE"), html: snapGlyph('M20 12H4l7-7M4 12l7 7'), onclick: async () => {
             closeUI();
-            (await import("../preset-manager/main.js?v=1.1.27")).showPanel();
+            (await import("../preset-manager/main.js?v=1.1.28")).showPanel();
         } }, __xT("kD8VWz"));
     const caption = h('div', { class: 'zero-snapshot-caption' }, back, h('strong', { text: __xT("KJDGgY_C3YA") }));
     if (phone)
@@ -903,6 +903,26 @@ function buildModal(modal, preset, listInfo) {
     modal.append(caption, header, searchWrap);
     popupChoices(header, [select], phone);
     const content = h('div', { class: 'zero-content' }, panel);
+    let blankPress;
+    content.onpointerdown = e => {
+        blankPress = null;
+        if (e.target !== content || e.button !== 0 || !e.isPrimary || e.defaultPrevented)
+            return;
+        if (header.dismissPicker?.() || e.clientY < panel.getBoundingClientRect().bottom)
+            return;
+        blankPress = { x: e.clientX, y: e.clientY, time: e.timeStamp, scroll: content.scrollTop };
+    };
+    content.onpointercancel = () => { blankPress = null; };
+    content.onclick = e => {
+        const start = blankPress;
+        blankPress = null;
+        if (!start || !_isOpen || e.target !== content || e.defaultPrevented || e.button !== 0)
+            return;
+        if (e.timeStamp - start.time > 500 || content.scrollTop !== start.scroll ||
+            Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8 || e.clientY < panel.getBoundingClientRect().bottom)
+            return;
+        closeUI();
+    };
     panel.side = h('aside', { class: 'zero-snap-side', hidden: '', 'aria-label': __xT("JaACMAgEwA1") });
     panel.tools = h('div', { class: 'zero-snap-tools-row' });
     modal.append(h('div', { class: 'zero-panel active', 'data-tab': 'snapshots' }, panel.tools, h('div', { class: 'zero-snapshot-body' }, content, panel.side)));

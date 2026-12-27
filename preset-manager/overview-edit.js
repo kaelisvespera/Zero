@@ -1,14 +1,14 @@
-import { T as __xT } from "../textTable.js?v=1.1.27";
-import { installLibraryActions, editGroup, form as nameForm } from "./library.js?v=1.1.27";
-import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.27";
-import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.27";
-import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.27";
-import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.27";
-import { readView } from "./migration.js?v=1.1.27";
-import { writeRules, installRegexActions } from "./regex-tab.js?v=1.1.27";
-import { replaceWorker } from "./regex-lab.js?v=1.1.27";
-import { getPresetRegexScripts } from "./utils.js?v=1.1.27";
-import { buckets, caption, empty, entryHeading, esc, head, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.27";
+import { T as __xT } from "../textTable.js?v=1.1.28";
+import { installLibraryActions, editGroup, form as nameForm } from "./library.js?v=1.1.28";
+import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.28";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.28";
+import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.28";
+import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.28";
+import { readView } from "./migration.js?v=1.1.28";
+import { writeRules, installRegexActions } from "./regex-tab.js?v=1.1.28";
+import { replaceWorker } from "./regex-lab.js?v=1.1.28";
+import { getPresetRegexScripts } from "./utils.js?v=1.1.28";
+import { buckets, caption, empty, entryHeading, esc, head, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.28";
 const field = (label, html) => `<label class="form-row"><span class="field-label">${label}</span>${html}</label>`;
 const input = (key, value) => `<input class="ctl-input" data-${key} value="${esc(value)}">`;
 const saveButton = label => `<button class="z4-btn z4-btn-primary" data-submit>${label}</button>`;
@@ -502,12 +502,12 @@ function mountReading(container, groups, name, editing = false) {
             return nameForm(__xT("Dxwbgb5uO8rtJap0"), __xT("-uyl-0"), group.name, value => editGroup(name, 'rename', String(group.id), value));
         if (button.hasAttribute('data-move-entry')) {
             const row = group.rows[button.dataset.moveEntry];
-            import("./stitch.js?v=1.1.27").then(m => m.showMoveModal([row.p], name));
+            import("./stitch.js?v=1.1.28").then(m => m.showMoveModal([row.p], name));
             return;
         }
         if (button.hasAttribute('data-edit-entry')) {
             const row = group.rows[button.dataset.editEntry];
-            import("./editor.js?v=1.1.27").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.28").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
             return;
         }
         if (button.hasAttribute('data-next')) {

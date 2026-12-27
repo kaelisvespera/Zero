@@ -103,8 +103,9 @@
     @media (hover:hover) and (pointer:fine){
         .zero-snap-actions button:hover,.zero-snap-actions [data-snap-action=apply]:hover,.zero-edit-row:hover,.zero-snap-header:hover{background:var(--band)!important}
     }
-    &.zero-default-size[data-snapshot-layout=desktop]:not(.zero-split) > :is(.zero-header,.zero-search-wrap,.zero-panel.active){
-        width:100%!important;border-inline:0!important
+    &[data-snapshot-layout=desktop]{
+        --zg-surface:var(--zg-bg);--zg-filter:none;
+        .is-editing>.zero-edit-dock{background:var(--zg-pin)!important}
     }
     &[data-snapshot-layout=desktop]:not(.zero-split) .zero-snap-actions{
         display:flex;align-items:center;justify-content:start;gap:10px;

@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.27";
-import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.27";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.27";
-import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.27";
-import { presetOrderIds } from "./shared-groups.js?v=1.1.27";
+import { T as __xT } from "../textTable.js?v=1.1.28";
+import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.28";
+import { buildGroupedLayout } from "./entry-layout.js?v=1.1.28";
+import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.28";
+import { presetOrderIds } from "./shared-groups.js?v=1.1.28";
 const pending = new WeakMap();
 let editingPanel;
 export function pendingEdits(snap) {
@@ -67,6 +67,7 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
     closeSnapshotEditor();
     editingPanel = panel;
     const dock = card.querySelector('.zero-edit-dock'), side = panel.side;
+    const actions = phone ? null : card.querySelector('.zero-snap-actions');
     let timer, observer, query = '', base = source, focused = false;
     const status = h('span', { class: 'zero-edit-count', role: 'status' });
     const search = h('input', { type: 'search', class: 'zero-edit-filter', placeholder: __xT("G_iUq0g4yXOgDcSLAvCLYVSF"), 'aria-label': __xT("L619YEFI0LFHnSPW") });
@@ -243,6 +244,8 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         const host = detached() ? side : scroller;
         if (!host.scrollTop)
             return;
+        if (node === bar && bar.parentElement === dock)
+            node = list;
         const delta = node.getBoundingClientRect().top - host.getBoundingClientRect().top
             - (detached() ? side.firstElementChild.offsetHeight + bar.offsetHeight : dock.offsetHeight);
         if (delta < -1)
@@ -324,13 +327,22 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
         focusButton.onclick = () => setFocus(true);
         caption.prepend(h('button', { type: 'button', text: __xT("mKVPGxvqEVx"), onclick: () => setFocus(false) }));
     }
+    function releaseDock() {
+        if (!actions || bar.parentElement !== dock)
+            return;
+        dock.after(actions);
+        editor.prepend(bar);
+    }
     function place(initial = false) {
         if (focused || panel.split) {
+            releaseDock();
             side.replaceChildren(caption, editor);
             side.hidden = false;
             side.scrollTop = 0;
         }
         else {
+            if (actions)
+                dock.append(actions, bar);
             card.append(editor);
             side.replaceChildren();
             side.hidden = true;
@@ -358,6 +370,7 @@ export function toggleSnapshotEditor(card, panel, h, esc, onSaved) {
             }
             side.replaceChildren();
             side.hidden = true;
+            releaseDock();
             editor.remove();
             card.classList.remove('is-editing');
             card.style.removeProperty('--edit-head');

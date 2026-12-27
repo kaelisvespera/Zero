@@ -1,5 +1,5 @@
-@import url('./material.css?v=1.1.27');
-@import url('./frost.css?v=1.1.27');
+@import url('./material.css?v=1.1.28');
+@import url('./frost.css?v=1.1.28');
 
 :root {
     --SmartThemeBlurTintColor-Original: var(--SmartThemeBlurTintColor);
@@ -2055,7 +2055,7 @@ body.zero-avoid-statusbar #zero-quick-editor:not(.qe-compact) {
     .zero-snap-header[aria-expanded=true] :is(.zero-snap-name,.zero-snap-meta) {white-space:normal;overflow-wrap:anywhere}
     .zero-snap.has-edits .zero-snap-line::after {content:'未保存';font-size:11px;flex:none;color:var(--snap-ink)}
     .zero-snap-actions {padding:0 7px 7px;gap:4px;flex-wrap:nowrap;align-items:center}
-    .zero-snap-actions button,.zero-snap-editor button {
+    .zero-snap-actions button,.zero-snap-editor button,:where(.zero-edit-dock)>.zero-edit-bar button {
         display:flex;align-items:center;justify-content:center;min-height:35px;min-width:0;
         border:0;box-shadow:none;background:var(--qs-card,var(--zero-card-bg,#8881));color:inherit;
         padding:0 8px;cursor:pointer;border-radius:7px;font:inherit;font-size:13px;line-height:1.35;
@@ -2376,6 +2376,28 @@ body.zero-avoid-statusbar #zero-quick-editor:not(.qe-compact) {
 }
 
 #zero-modal[data-snapshot-layout=desktop] {
+    container:zero-snapshot / size;
+    .zero-snapshot-toolbar-scopes{
+        gap:4px;
+        button{padding-inline:10px;border-radius:7px}
+        [aria-pressed=true]::after{inset-inline:10px}
+    }
+    .zero-snapshot-toolbar-main .zero-snap-batch{padding-inline:10px}
+    &:not(.zero-split) .is-editing>.zero-edit-dock{
+        display:block;
+        .zero-snap-actions{border-top:1px solid var(--rim)}
+        .zero-edit-bar{border-bottom:0}
+    }
+
+    @container zero-snapshot (max-height:460px){
+        .zero-snapshot-caption,.zero-header{min-height:32px;padding-block:0}
+        .zero-snapshot-back,.zero-snapshot-toolbar-main,.zero-snapshot-toolbar-control{min-block-size:32px}
+        .zero-header>button:not(.zero-touch-open,.zero-choice){height:32px}
+        .zero-search-wrap.expanded{padding-block:2px}
+        .zero-snapshot-toolbar-new-label,.zero-snap-actions button,.zero-edit-bar button,.zero-edit-group{min-block-size:28px}
+        .is-editing .zero-edit-dock>.zero-snap-header{min-height:32px;padding-block:3px}
+        .is-editing .zero-snap-actions,.zero-edit-dock>.zero-edit-bar{padding-block:2px}
+    }
     &.zero-split{max-width:960px!important;width:min(95vw,960px)!important}
     &.zero-split .zero-content:has(+.zero-snap-side:not([hidden])){flex:0 0 36%;box-sizing:border-box}
     &.zero-split .zero-snap-header{grid-template-columns:auto minmax(0,1fr)}
@@ -2555,10 +2577,6 @@ body.zero-avoid-statusbar #zero-quick-editor:not(.qe-compact) {
     &.zero-short .zero-snapshot-toolbar-main{min-height:44px}
 }
 #zero-modal.zero-default-size[data-snapshot-layout=desktop]:not(.zero-split){
-    background:var(--tray)!important;
-    .zero-snapshot-caption{background:var(--paper);padding-block:5px}
-    >:is(.zero-header,.zero-search-wrap,.zero-panel.active){
-        width:min(100%,520px);margin-inline:auto;background:var(--paper);
-        border-inline:1px solid var(--rim);box-sizing:border-box
-    }
+    .zero-snapshot-caption{background:var(--paper)}
+    @container zero-snapshot (height > 460px){.zero-snapshot-caption{padding-block:5px}}
 }
