@@ -1,0 +1,122 @@
+
+:is(#zero-layer-root,#zero-modal,#zero-op-log-modal,#zero-migration-modal,#zero-touch-options):is([data-pc-skin=paper],[data-zero-skin=paper]) {
+    --zg-fg:rgba(12,34,43,var(--zg-ink-alpha));--zg-sub:rgba(43,70,79,var(--zg-ink-alpha));--zg-key:rgba(3,92,80,var(--zg-ink-alpha));--zg-on:white;--zg-active:rgba(188,233,220,var(--zg-ink-alpha));
+    --zg-bg:#ebf3f2;--zg-card:rgba(255,255,255,calc(.67 + (var(--zg-alpha) - .88) * 1.23));--zg-bar:rgba(255,255,255,calc(.54 + (var(--zg-alpha) - .88) * 1.23));
+    --zg-band:rgba(201,226,227,calc(.34 + (var(--zg-alpha) - .88) * 0.21));--zg-pin:#eef8f7;--zg-field:rgba(72,101,109,var(--zg-ink-alpha));
+    --zg-line:rgba(29,68,75,calc(.25 + (var(--zg-alpha) - .88) * 0.21));--zg-rim:rgba(255,255,255,calc(.87 + (var(--zg-alpha) - .88) * 0.21));--zg-warn:rgba(141,40,42,var(--zg-ink-alpha));
+    --zg-frost:rgba(245,252,252,var(--zero-glass-alpha,.88));--zg-ice:243,252,251;--zg-film:rgba(236,249,248,calc(.58 + (var(--zg-alpha) - .88) * 1.23));
+    --zg-lens:linear-gradient(117deg,rgba(255,255,255,calc(var(--zg-alpha) * .78)),rgba(240,255,250,.13) 49%,rgba(151,196,218,.16));
+    --zg-sheen:radial-gradient(ellipse 88% 71% at -12% 12%,rgba(112,210,183,.27),transparent 79%),
+        radial-gradient(ellipse 93% 80% at 107% 102%,rgba(130,176,209,.31),transparent 81%),
+        linear-gradient(128deg,rgba(255,255,255,.28),rgba(255,255,255,.06) 58%,rgba(240,251,247,.16));
+    --zg-dot:#fff;--zg-track:#526c79;--zg-yes:#00665a;--zg-dim:rgba(9,39,49,.31);
+    --zg-haze:.67;--zg-form:.74;--zg-read:.80;
+    color-scheme:light;
+}
+:is(#zero-layer-root,#zero-modal,#zero-op-log-modal,#zero-migration-modal,#zero-touch-options):is([data-pc-skin=night],[data-zero-skin=night]){
+    --zg-fg:rgba(245,252,254,var(--zg-ink-alpha));--zg-sub:rgba(203,222,228,var(--zg-ink-alpha));--zg-key:rgba(142,241,217,var(--zg-ink-alpha));--zg-on:rgba(8,32,30,var(--zg-ink-alpha));--zg-active:rgba(23,86,78,var(--zg-ink-alpha));
+    --zg-bg:#11242b;--zg-card:rgba(29,50,60,calc(.71 + (var(--zg-alpha) - .88) * 1.23));--zg-bar:rgba(17,38,48,calc(.69 + (var(--zg-alpha) - .88) * 1.23));
+    --zg-band:rgba(170,225,228,calc(.085 + (var(--zg-alpha) - .88) * 0.21));--zg-pin:#193640;--zg-field:rgba(163,194,203,var(--zg-ink-alpha));
+    --zg-line:rgba(188,224,228,calc(.28 + (var(--zg-alpha) - .88) * 0.21));--zg-rim:rgba(188,224,228,calc(.39 + (var(--zg-alpha) - .88) * 0.21));--zg-warn:rgba(255,180,183,var(--zg-ink-alpha));
+    --zg-frost:rgba(8,22,31,var(--zero-glass-alpha,.88));--zg-ice:11,30,40;--zg-film:rgba(9,31,42,calc(.66 + (var(--zg-alpha) - .88) * 1.23));
+    --zg-lens:linear-gradient(117deg,rgba(124,206,188,calc(var(--zg-alpha) * .145)),rgba(94,163,183,.015) 51%,rgba(109,161,212,.12));
+    --zg-sheen:radial-gradient(ellipse 87% 85% at 0% 0%,rgba(57,146,131,.26),transparent 77%),
+        radial-gradient(ellipse 93% 85% at 110% 104%,rgba(78,125,165,.34),transparent 78%),
+        linear-gradient(140deg,rgba(125,199,194,.043),transparent 64%,rgba(176,216,236,.02));
+    --zg-dot:#07222b;--zg-track:#94aebb;--zg-yes:#68e9cd;--zg-dim:rgba(3,16,25,.47);
+    --zg-haze:.74;--zg-form:.79;--zg-read:.85;
+    color-scheme:dark;
+}
+:is(#zero-layer-root,#zero-modal,#zero-migration-modal,#zero-op-log-modal,#zero-touch-options){
+    --zg-filter:none;--zg-space:10px;
+    --zg-alpha:1;--zg-ink-alpha:calc(.8 + var(--zg-alpha) * .2);
+    --zg-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23315058' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    &:is([data-zero-skin=night],[data-pc-skin=night]){
+        --zg-arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23deeff2' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    }
+}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+    :is(#zero-layer-root,#zero-modal,#zero-migration-modal,#zero-op-log-modal,#zero-touch-options){
+        --zg-alpha:var(--zero-glass-alpha,.88);
+        --zg-filter:blur(14px) saturate(120%);--zg-surface:var(--zg-frost);
+        --zg-sheet:rgba(var(--zg-ice),max(var(--zg-form),min(1,calc(var(--zero-glass-alpha,.88) + .05))))
+    }
+    @media (max-width:850px),(pointer:coarse){
+        :is(#zero-layer-root,#zero-modal,#zero-migration-modal,#zero-op-log-modal,#zero-touch-options){--zg-filter:blur(10px) saturate(117%)}
+    }
+}
+:is(#zero-layer-root,#zero-modal,#zero-migration-modal,#zero-op-log-modal,#zero-touch-options)[data-solid]{--zg-filter:none}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active){
+    :is(#zero-layer-root,#zero-modal,#zero-migration-modal,#zero-op-log-modal,#zero-touch-options):is([data-zero-skin],[data-pc-skin]){
+        --zg-alpha:1;--zg-filter:none;--zg-surface:var(--zg-bg);--zg-sheet:var(--zg-bg);--zg-card:var(--zg-bg);
+        --zg-sheen:none;--zg-lens:none;--zg-film:var(--zg-pin)
+    }
+}
+
+:is(#zero-layer-root,#zero-overlay,#zero-upgrade,#zero-touch-options,#zero-migration-modal,#zero-op-log-modal)
+:is(#zero-preset-manager-panel,#zero-modal,#zero-overview-sheet,#zero-upgrade,.zero-modal-card,.zero-pc-overlay,.zero-touch-slot,.zero-choice-menu,.zero-settings-body,#zero-migration-modal) {
+    & :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=color],[type=button]),textarea,select,button.zu-picker,button.zero-choice):not(.zero-choice-model){
+        outline:none!important;box-shadow:none!important;background-clip:padding-box!important;
+        min-width:0;max-width:100%;box-sizing:border-box!important;
+    }
+    .zero-touch-slot>button.zero-touch-open{
+        padding:0 var(--zg-space,10px)!important;box-shadow:none!important;border:0!important;
+        background:transparent!important;outline:none!important;color:var(--zg-sub,inherit)!important;
+    }
+    .zero-touch-slot>button.zero-touch-open>svg{width:15px;height:15px;flex:none;opacity:1}
+    .zero-touch-slot>select:not([multiple]){padding-inline:9px 33px!important;text-overflow:ellipsis!important}
+    button:is(.zu-picker,.zero-choice){
+        padding-inline:10px var(--zg-space,10px)!important;gap:7px!important;align-items:center;
+        min-width:0;justify-content:space-between;box-sizing:border-box;outline:none!important
+    }
+    button:is(.zu-picker,.zero-choice)>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+    button:is(.zu-picker,.zero-choice)>svg{flex:none;width:16px;height:16px;position:static!important;margin:0!important}
+}
+:is(#zero-layer-root[data-pc-skin],#zero-modal[data-zero-skin],#zero-migration-modal[data-zero-skin],#zero-op-log-modal[data-zero-skin]):is([data-pc-skin=paper],[data-pc-skin=night],[data-zero-skin=paper],[data-zero-skin=night]){
+    & :is(#zero-preset-manager-panel,#zero-overview,#zero-overview-sheet,#zero-upgrade,.zero-modal-card,.zero-choice-menu,.zero-header,.zero-panel,.zero-sheet,.zero-pc-overlay,.zero-confirm-box,.zero-search-wrap,.zero-snap-tools-row,.zero-touch-slot,.zero-choice-menu,.zero-touch-panel,.zero-migration-form-row) {
+        & :is(select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=hidden],[type=color],[type=button],[type=submit]),button.zu-picker,button.zero-choice):not(.zero-choice-model){
+            color:var(--zg-fg)!important;border:1px solid var(--zg-field)!important;outline:none!important;box-shadow:none!important;
+            background:var(--zg-lens) var(--zg-film) padding-box!important;border-radius:9px!important;
+            caret-color:var(--zg-key)
+        }
+        & :is(input,textarea)::placeholder{color:var(--zg-sub)!important;opacity:1}
+        & select:not(.zero-touch-slot>select,[multiple],.zero-choice-model,[size]:not([size="1"])){
+            appearance:none!important;-webkit-appearance:none!important;text-overflow:ellipsis;
+            background:var(--zg-arrow) right 10px center/14px no-repeat,var(--zg-lens) var(--zg-film) padding-box!important;
+            padding-inline:10px 33px!important
+        }
+        & select option{background:var(--zg-bg)!important;color:var(--zg-fg)!important}
+    }
+    & :is(.zero-modal-card,.zero-pc-overlay,.zero-sheet,.zero-confirm,.zero-confirm-box,.zero-settings-section,button,.menu_button,.zero-choice-menu,.zu-menu,.zero-tab-content,.group-panel,.zero-tab-link,.zero-overview-sheet,.zero-modal,.zero-snap,.zero-group,.zero-header,.zero-qr-header,.zero-snapshot-toolbar,.zero-content,.dialog-card,.mg-group,textarea,input,select){box-shadow:none!important;text-shadow:none!important}
+    & :is(button,.zero-tab-link,.zero-snap,.zero-group,.zero-confirm-box)::before,
+    & :is(button,.zero-tab-link,.zero-snap,.zero-group,.zero-confirm-box)::after{box-shadow:none!important}
+}
+
+@media not (forced-colors:active){
+    :is(#zero-layer-root,#zero-overlay,#zero-modal,#zero-touch-options,#zero-migration-modal,#zero-op-log-modal)
+    :is(button,summary,input,select,textarea,[role=option],[role=button],[role=checkbox],.zero-tab-link):focus{
+        outline:0!important;box-shadow:none!important
+    }
+    @media (pointer:fine){
+        :is(#zero-layer-root,#zero-overlay,#zero-touch-options,#zero-migration-modal)
+        :is(button,summary,[role=option],[role=button]):focus-visible:not(.zero-choice,.zero-touch-open,.zu-picker){
+            text-decoration:underline;text-underline-offset:3px
+        }
+    }
+}
+@media(forced-colors:active){
+    :is(#zero-preset-manager-panel,#zero-modal,#zero-layer-root) select:not(.zero-touch-slot>select){appearance:auto!important}
+}
+#zero-touch-options[open]:is([data-zero-skin=paper],[data-zero-skin=night]){
+    --sheet-fg:var(--zg-fg);--sheet-bg:var(--zg-bg);--sheet-accent:var(--zg-key);--sheet-edge:var(--zg-line);
+    background:var(--zg-dim)!important;box-shadow:none!important;
+    section{
+        margin:8px;max-width:calc(100% - 16px);border-radius:17px;
+        background:var(--zg-sheen) var(--zg-sheet,var(--zg-bg)) padding-box;
+        backdrop-filter:var(--zg-filter);-webkit-backdrop-filter:var(--zg-filter);
+        border:1px solid var(--zg-rim);box-shadow:none
+    }
+    input{background:var(--zg-lens) var(--zg-film) padding-box!important;color:var(--zg-fg)!important;
+        border-color:var(--zg-field)!important;box-shadow:none!important}
+    input::placeholder{color:var(--zg-sub)!important;opacity:1}
+}

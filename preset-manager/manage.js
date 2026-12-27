@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { popupChoices } from "./migration-picker.js?v=1.1.24";
-import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.24";
-import { ALL_PRESETS, LOOSE_PRESETS, bucketPresets, getPresetFolders, movePresets, removePresetFolder, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.24";
-import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.24";
-import { glyph } from "./catalog.js?v=1.1.24";
-import { PresetNotes, PresetStars, PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.24";
-import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.24";
-import { populatePresetSelects, getPresetsList } from "./main.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { popupChoices } from "./migration-picker.js?v=1.1.25";
+import { rememberPreset, forgetPreset } from "./baseline.js?v=1.1.25";
+import { ALL_PRESETS, LOOSE_PRESETS, bucketPresets, getPresetFolders, movePresets, removePresetFolder, renamePresetFolderMember, savePresetFolders } from "./preset-folders.js?v=1.1.25";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.25";
+import { glyph } from "./catalog.js?v=1.1.25";
+import { PresetNotes, PresetStars, PresetManager, HistoryManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.25";
+import { escapeHtml, refreshNativePresetManager } from "./utils.js?v=1.1.25";
+import { populatePresetSelects, getPresetsList } from "./main.js?v=1.1.25";
 let activeFilter = ALL_PRESETS;
 let renderTicket = 0;
 const desktop = () => document.getElementById('zero-preset-manager-panel')?.classList.contains('zero-pc');
@@ -370,7 +370,7 @@ export async function handleBatchDelete(onlyNames) {
     if (!selected.length)
         return globalThis.toastr?.info?.(__xT("sJqgaA6txqQd9-Lx7ruB-l1BwjH6-yd8"));
     const { Popup } = await import("../../../../popup.js");
-    const question = onlyNames ? __xT("urq8Twrzcpjstz") + escapeHtml(selected[0]) + __xT("-zOW7K") : __xT("tdv_QWrY7UnCJjsfzeZ");
+    const question = onlyNames && selected.length === 1 ? __xT("urq8Twrzcpjstz") + escapeHtml(selected[0]) + __xT("-zOW7K") : __xT("tdv_QWrY7UnCJjsfzeZ");
     if (!await Popup.show.confirm(question, __xT("0TfPl-vikZz") + selected.length + __xT("sMK1IeuilQFDgPP77J9A4FnsTtW_UDa7W9FAb2xPqhSxOUlR7naugJI_") + selected.map(escapeHtml).join('<br>')))
         return;
     HistoryManager.record();
@@ -463,7 +463,7 @@ export async function createBook(name, source) {
     const pm = SillyTavern.getContext().getPresetManager('openai');
     if (freeName(name, new Set(namesOf(pm).map(n => n.toLowerCase()))) !== name)
         throw Error(__xT("6ynpJKB_ajLjhkWIuhw4pB-6gn1"));
-    const view = source && (await import("./migration.js?v=1.1.24")).readView(pm, source);
+    const view = source && (await import("./migration.js?v=1.1.25")).readView(pm, source);
     const data = view ? view.draft.target : { prompts: [], prompt_order: [{ character_id: 100001, order: [] }], extensions: { regex_scripts: [] } };
     HistoryManager.record();
     await addPreset(pm, name, data);
@@ -501,7 +501,7 @@ export async function handleBatchImport(files) {
             toastr.error((files.length - added.length) + __xT("-0BQAUIDnxj9AxvOwIIGlz"));
         return;
     }
-    const { overlayParent } = await import("./layers.js?v=1.1.24");
+    const { overlayParent } = await import("./layers.js?v=1.1.25");
     const root = document.createElement('div');
     root.id = 'zero-library-report';
     root.className = 'zero-pc-overlay';

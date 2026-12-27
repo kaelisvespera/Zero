@@ -1,15 +1,15 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { popupChoices } from "./migration-picker.js?v=1.1.24";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, showBindRegexModal, syncBoundRegexOnPromptToggle, migrateBoundRegexes } from "./utils.js?v=1.1.24";
-import { overlayParent } from "./layers.js?v=1.1.24";
-import { openContextMenu } from "./context-menu.js?v=1.1.24";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.24";
-import { rowBlocks, stitchWindow } from "./row-blocks.js?v=1.1.24";
-import { enableDrag } from "./drag.js?v=1.1.24";
-import { prepareTarget, insertPrompts, stitchOutsideGroups, inheritStitchGroups } from "./stitch-data.js?v=1.1.24";
-import { getOpenai, StitchOrigins, HistoryManager, UiStateManager, GroupManager, OpLogManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.24";
-import { buildGroupedLayout } from "../qr-snapshot/entry-layout.js?v=1.1.24";
-import { matchStitch, highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { popupChoices } from "./migration-picker.js?v=1.1.25";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, showBindRegexModal, syncBoundRegexOnPromptToggle, migrateBoundRegexes } from "./utils.js?v=1.1.25";
+import { overlayParent } from "./layers.js?v=1.1.25";
+import { openContextMenu } from "./context-menu.js?v=1.1.25";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.25";
+import { rowBlocks, stitchWindow } from "./row-blocks.js?v=1.1.25";
+import { enableDrag } from "./drag.js?v=1.1.25";
+import { prepareTarget, insertPrompts, stitchOutsideGroups, inheritStitchGroups } from "./stitch-data.js?v=1.1.25";
+import { getOpenai, StitchOrigins, HistoryManager, UiStateManager, GroupManager, OpLogManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.25";
+import { buildGroupedLayout } from "../qr-snapshot/entry-layout.js?v=1.1.25";
+import { matchStitch, highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.25";
 let renderedOrder;
 function activeOrder() {
     const name = SillyTavern.getContext().getPresetManager('openai')?.getSelectedPresetName?.();
@@ -124,7 +124,7 @@ function bindPreview($list, prefix, prompts, highlight) {
             if (e.target.closest('span.stitch-peek-expand-trigger')) {
                 const p = prompts[Number(row.dataset.index)], name = $('#stitch-preset-target').val();
                 if (p)
-                    import("./editor.js?v=1.1.24").then(m => m.openQuickEditor(name, p.name, p.identifier));
+                    import("./editor.js?v=1.1.25").then(m => m.openQuickEditor(name, p.name, p.identifier));
                 return;
             }
         }
@@ -638,7 +638,7 @@ export async function performMove(itemsA, presetName, position) {
         return;
     try {
         const pm = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.24")).readView(pm, presetName);
+        const view = (await import("./migration.js?v=1.1.25")).readView(pm, presetName);
         const before = structuredClone(view.draft.target), orderArray = view.draft.order;
         const idsToMove = items.map(p => p.identifier);
         const extracted = [];
@@ -670,7 +670,7 @@ export async function performMove(itemsA, presetName, position) {
                 throw Error(__xT("AMk40mDIsK8rEUSXoVr"));
             }
         }
-        await (await import("./pc-work.js?v=1.1.24")).commitView(view, before);
+        await (await import("./pc-work.js?v=1.1.25")).commitView(view, before);
         await renderStitchList();
         return true;
     }
@@ -682,7 +682,7 @@ export async function performMove(itemsA, presetName, position) {
 export async function performBatchDelete(items, presetName) {
     try {
         const manager = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.24")).readView(manager, presetName);
+        const view = (await import("./migration.js?v=1.1.25")).readView(manager, presetName);
         const preset = view.draft.target, before = structuredClone(preset);
         const idsToRemove = items.map(p => p.identifier);
         if (Array.isArray(preset.prompts)) {
@@ -729,7 +729,7 @@ export async function performBatchDelete(items, presetName) {
         if (!view.shared)
             for (const g of view.groups)
                 g.ids = g.ids.filter(id => !idsToRemove.includes(id));
-        await (await import("./pc-work.js?v=1.1.24")).commitView(view, before);
+        await (await import("./pc-work.js?v=1.1.25")).commitView(view, before);
         const origins = { ...StitchOrigins.get(presetName) };
         for (const id of idsToRemove)
             delete origins[id];
@@ -745,7 +745,7 @@ export async function performBatchDelete(items, presetName) {
 export async function performSingleClone(item, presetName) {
     try {
         const manager = SillyTavern.getContext().getPresetManager('openai');
-        const view = (await import("./migration.js?v=1.1.24")).readView(manager, presetName);
+        const view = (await import("./migration.js?v=1.1.25")).readView(manager, presetName);
         const preset = view.draft.target, before = structuredClone(preset);
         const originalId = item.identifier;
         const newId = 'system_prompt_' + Date.now() + Math.floor(Math.random() * 1000);
@@ -796,7 +796,7 @@ export async function performSingleClone(item, presetName) {
             else
                 group.ids.splice(group.ids.indexOf(originalId) + 1, 0, newId);
         }
-        await (await import("./pc-work.js?v=1.1.24")).commitView(view, before, clone.name);
+        await (await import("./pc-work.js?v=1.1.25")).commitView(view, before, clone.name);
         const origins = StitchOrigins.get(presetName);
         if (origins[originalId])
             StitchOrigins.write(presetName, { ...origins, [newId]: structuredClone(origins[originalId]) });
@@ -835,7 +835,7 @@ export async function showMoveModal(items, presetName) {
             const position = $('#move-position-select').val();
             if (position?.startsWith('zero-group:') && document.querySelector('.zero-pc')) {
                 try {
-                    const { editGroup } = await import("./library.js?v=1.1.24");
+                    const { editGroup } = await import("./library.js?v=1.1.25");
                     await editGroup(presetName, 'move', position.slice(11), null, itemIds);
                     document.getElementById('pc-clear').click();
                     await renderStitchList();

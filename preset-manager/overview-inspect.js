@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { compareEntries } from "./contrast.js?v=1.1.24";
-import { textDiff } from "./text-diff.js?v=1.1.24";
-import { Checker } from "./checker.js?v=1.1.24";
-import { inspectStructure } from "./integrity.js?v=1.1.24";
-import { getPresetPrompts } from "./utils.js?v=1.1.24";
-import { caption, empty, esc, head, more, segments, selectSegment } from "./overview-ui.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { compareEntries } from "./contrast.js?v=1.1.25";
+import { textDiff } from "./text-diff.js?v=1.1.25";
+import { Checker } from "./checker.js?v=1.1.25";
+import { inspectStructure } from "./integrity.js?v=1.1.25";
+import { getPresetPrompts } from "./utils.js?v=1.1.25";
+import { caption, empty, esc, head, more, segments, selectSegment } from "./overview-ui.js?v=1.1.25";
 const marks = { same: [__xT("b08fGdFp"), ''], changed: [__xT("2i5mAbto"), 'st-warn'], onlyA: [__xT("WNWGjz"), 'st-del'], onlyB: [__xT("Z_TV92"), 'st-add'] };
 function detail(x, a, b, mobile) {
     const parts = textDiff(String(x.a?.content ?? ''), String(x.b?.content ?? ''));

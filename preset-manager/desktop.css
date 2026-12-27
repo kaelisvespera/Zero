@@ -1,10 +1,12 @@
-@import url('./overview.css?v=1.1.24');
-@import url('./pc-layout.css?v=1.1.24');
-@import url('./review.css?v=1.1.24');
-@import url('./workbench.css?v=1.1.24');
-@import url('./mobile.css?v=1.1.24');
-@import url('./touch-picker.css?v=1.1.24');
-@import url('./catalog.css?v=1.1.24');
+@import url('./overview.css?v=1.1.25');
+@import url('./pc-layout.css?v=1.1.25');
+@import url('./review.css?v=1.1.25');
+@import url('./workbench.css?v=1.1.25');
+@import url('./mobile.css?v=1.1.25');
+@import url('./touch-picker.css?v=1.1.25');
+@import url('./catalog.css?v=1.1.25');
+@import url('./glass.css?v=1.1.25');
+@import url('./preferences.css?v=1.1.25');
 
 #zero-layer-root :is(.zr-group-switch,.zr-group-head) {
     display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:34px;

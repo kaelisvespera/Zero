@@ -47,7 +47,7 @@ body .zero-touch-slot:has(>select[hidden]){display:none!important}
         box-sizing:border-box;border-radius:16px 16px 0 0;overflow:hidden;
         background:var(--sheet-bg);
         border:1px solid var(--sheet-edge);padding:6px 12px max(12px,env(safe-area-inset-bottom));
-        box-shadow:0 -6px 32px #0813231f
+        box-shadow:none
     }
 #zero-touch-options[open] header{display:flex;align-items:center;gap:8px;justify-content:space-between;flex:none}
 #zero-touch-options[open] strong{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:8px}
@@ -68,8 +68,8 @@ body .zero-touch-slot:has(>select[hidden]){display:none!important}
         background:color-mix(in srgb,var(--sheet-accent) 16%,transparent)!important;
         font-weight:600
     }
-#zero-touch-options[open] [aria-selected=true]{box-shadow:inset 3px 0 var(--sheet-accent)}
+#zero-touch-options[open] [aria-selected=true]{border-inline-start:3px solid var(--sheet-accent)!important;box-shadow:none}
 #zero-touch-options[open] [role=option]{flex:none}
-#zero-touch-options[open] [role=option]:focus-visible{outline:2px solid var(--sheet-accent);outline-offset:-2px}
+#zero-touch-options[open] [role=option]:focus-visible{outline:none}
 
 #zero-migration-modal .zero-touch-slot,#zero-upgrade .zero-touch-slot {display:grid;width:100%}

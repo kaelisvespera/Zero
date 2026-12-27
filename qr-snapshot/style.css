@@ -1,4 +1,5 @@
-
+@import url('./material.css?v=1.1.25');
+@import url('./frost.css?v=1.1.25');
 
 :root {
     --SmartThemeBlurTintColor-Original: var(--SmartThemeBlurTintColor);
@@ -1834,9 +1835,6 @@ body.zero-avoid-statusbar #zero-quick-editor:not(.qe-compact) {
     font-size: 13px;
     font-weight: 620;
     white-space: nowrap;
-}
-#zero-quick-editor .zero-find-field:focus-within {
-    border-color: var(--zf-accent);
 }
 #zero-quick-editor .zero-find-field input {
     box-sizing: border-box;

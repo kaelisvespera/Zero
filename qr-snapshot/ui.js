@@ -1,12 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.24";
-import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.24";
-import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.24";
-import { anchorRow } from "./scroll-anchor.js?v=1.1.24";
-import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager } from "./state.js?v=1.1.24";
-import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.24";
-import { ThemeManager } from "../preset-manager/theme.js?v=1.1.24";
-import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { popupChoices } from "../preset-manager/migration-picker.js?v=1.1.25";
+import { syncPresetFolderSelect } from "../preset-manager/preset-folders.js?v=1.1.25";
+import { closeSnapshotEditor, pendingEdits, toggleSnapshotEditor } from "./snapshot-editor.js?v=1.1.25";
+import { anchorRow } from "./scroll-anchor.js?v=1.1.25";
+import { PresetManager, SnapshotManager, GroupManager, HiddenManager, UiStateManager, HistoryManager, SnapshotGroupManager, getPresetPromptsWithEnabled, getStringSimilarity, detectPresetRenames, getOpenai, OpLogManager } from "./state.js?v=1.1.25";
+import { touchDevice as snapshotPhone } from "../preset-manager/touch-picker.js?v=1.1.25";
+import { ThemeManager } from "../preset-manager/theme.js?v=1.1.25";
+import { desktopHeader, phoneHeader, desktopSelection, phoneSelection, bindSnapshotViewport, onPhone } from "./snapshot-layout.js?v=1.1.25";
 let releaseViewport;
 let overlay = null;
 let _scrollSaveTimer = null;
@@ -456,7 +456,7 @@ export function initSnapshotUI() {
 export function minimizeSnapshotUI() {
     UiStateManager.save({ snapshotIsMinimized: true });
     closeUI();
-    import("../preset-manager/floating-ball.js?v=1.1.24").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.25").then(({ FloatingBall }) => {
         FloatingBall.show('snapshot', () => restoreSnapshotUI());
     }).catch(() => { });
 }
@@ -478,7 +478,7 @@ export async function openUI() {
     }
     if (UiStateManager.get().snapshotIsMinimized)
         UiStateManager.save({ snapshotIsMinimized: false });
-    import("../preset-manager/floating-ball.js?v=1.1.24").then(({ FloatingBall }) => {
+    import("../preset-manager/floating-ball.js?v=1.1.25").then(({ FloatingBall }) => {
         FloatingBall.hide('snapshot');
     }).catch(() => { });
     const { overlay: ov, modal: mo } = initSnapshotUI();
@@ -487,6 +487,7 @@ export async function openUI() {
         _isSnapshotDirty = true;
     mo.dataset.snapshotLayout = layout;
     mo.dataset.zeroSkin = ThemeManager.panelSkin(onPhone(mo));
+    ThemeManager.applyGlass(mo);
     const state = UiStateManager.get();
     applySnapshotModalGeometry(mo, ov, state);
     releaseViewport?.();
@@ -770,7 +771,7 @@ function buildModal(modal, preset, listInfo) {
     });
     const header = h('div', { class: 'zero-header' });
     searchBtn.classList.add('zero-snapshot-search');
-    import("../preset-manager/window.js?v=1.1.24").then(({ WindowManager }) => {
+    import("../preset-manager/window.js?v=1.1.25").then(({ WindowManager }) => {
         if (phone || !header.isConnected)
             return;
         const winMode = UiStateManager.get().snapshotWindowMode || 'fixed';
@@ -893,7 +894,7 @@ function buildModal(modal, preset, listInfo) {
     const close = h('button', { type: 'button', class: 'zero-close-btn', title: __xT("dasKRJ_C3YA"), html: snapGlyph('M6 6l12 12M18 6 6 18'), onclick: closeUI });
     const back = h('button', { type: 'button', class: 'zero-snapshot-back', title: __xT("Pfi6gcfqu0PHjYHE"), html: snapGlyph('M20 12H4l7-7M4 12l7 7'), onclick: async () => {
             closeUI();
-            (await import("../preset-manager/main.js?v=1.1.24")).showPanel();
+            (await import("../preset-manager/main.js?v=1.1.25")).showPanel();
         } }, __xT("kD8VWz"));
     const caption = h('div', { class: 'zero-snapshot-caption' }, back, h('strong', { text: __xT("KJDGgY_C3YA") }));
     if (phone)
@@ -1957,6 +1958,7 @@ async function showSnapshotMigrationModal(preset, preselectedSourceOrSnap = null
         'data-snapshot-layout': modal?.dataset.snapshotLayout || 'desktop',
         class: 'zero-migration-overlay'
     });
+    ThemeManager.applyGlass(menuBox);
     menuBox.style.setProperty('position', 'fixed', 'important');
     menuBox.style.setProperty('inset', '0', 'important');
     menuBox.style.setProperty('width', '100vw', 'important');
@@ -2934,6 +2936,8 @@ export function openOpLogModal(presetName) {
             }
         } }, h('section', { class: 'zero-modal-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': __xT("o3BgK5E8xf1") }, h('header', {}, h('strong', { text: __xT("o3BgK5E8xf1") }), status, exit), list, h('footer', {}, clear, h('button', { type: 'button', id: 'confirm-zero-op-log-btn', text: __xT("iNPapz"), onclick: close }))));
     draw();
+    modal.dataset.zeroSkin = host?.dataset.pcSkin || ThemeManager.panelSkin(snapshotPhone());
+    ThemeManager.applyGlass(modal);
     (host || document.body).append(modal);
     exit.focus({ preventScroll: true });
 }

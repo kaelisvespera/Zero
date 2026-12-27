@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
 const dismiss = new Map(Object.entries({
     'zero-overview-sheet': '[data-back]',
     'zero-book-sheet': '[data-back]',

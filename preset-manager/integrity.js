@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.24";
-import { glyph } from "./catalog.js?v=1.1.24";
-import { escapeHtml } from "./utils.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.25";
+import { glyph } from "./catalog.js?v=1.1.25";
+import { escapeHtml } from "./utils.js?v=1.1.25";
 export function inspectStructure(preset, local, locations) {
     const prompts = preset?.prompts, order = presetOrderIds(preset);
     if (!Array.isArray(prompts) || !Array.isArray(order))

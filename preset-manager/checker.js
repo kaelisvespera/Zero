@@ -1,11 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { showHealth } from "./integrity.js?v=1.1.24";
-import { glyph } from "./catalog.js?v=1.1.24";
-import { touchChoices } from "./touch-picker.js?v=1.1.24";
-import { resultGroups, groupIssues } from "./result-groups.js?v=1.1.24";
-import { showCheckIssue } from "./pc-inspect.js?v=1.1.24";
-import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.24";
-import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { showHealth } from "./integrity.js?v=1.1.25";
+import { glyph } from "./catalog.js?v=1.1.25";
+import { touchChoices } from "./touch-picker.js?v=1.1.25";
+import { resultGroups, groupIssues } from "./result-groups.js?v=1.1.25";
+import { showCheckIssue } from "./pc-inspect.js?v=1.1.25";
+import { PresetManager, HistoryManager, getStringSimilarity } from "../qr-snapshot/state.js?v=1.1.25";
+import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, showVariableRenameModal, showBatchVariableEditModal, showBatchEntryVariableEditModal, showStepByStepReplaceModal } from "./utils.js?v=1.1.25";
 export const Checker = {
     performCheck(prompts) {
         const globalNames = new Set();

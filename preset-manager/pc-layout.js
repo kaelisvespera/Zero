@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { glyph } from "./catalog.js?v=1.1.24";
-import { createPickers } from "./migration-picker.js?v=1.1.24";
-import { installCheckControls } from "./pc-inspect.js?v=1.1.24";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.24";
-import { ThemeManager } from "./theme.js?v=1.1.24";
-import { WindowManager } from "./window.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { glyph } from "./catalog.js?v=1.1.25";
+import { createPickers } from "./migration-picker.js?v=1.1.25";
+import { installCheckControls } from "./pc-inspect.js?v=1.1.25";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.25";
+import { ThemeManager } from "./theme.js?v=1.1.25";
+import { WindowManager } from "./window.js?v=1.1.25";
 const paths = {
     "stitch": "M4 5h4c6 0 4 14 10 14h3m-4-4 4 4-4 4M4 19h4c1 0 2-1 3-3m3-8c1-2 2-3 4-3h3M17 1l4 4-4 4",
     "diff": "M12 3v18M9 5H4v14h5m6-14h5v14h-5",
@@ -29,19 +29,17 @@ const paths = {
 };
 const logo = '<svg class="logo" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#086d62"/><path d="M9 10h18L10 26h17" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 15l5 5m6-4 5 5" stroke="#a5e6cb" stroke-width="2.5" stroke-linecap="round"/></svg>';
 paths.min = 'M4 12h16';
+paths.bell = 'M6 16h12l-1.5-3V9a4.5 4.5 0 0 0-9 0v4z M10 19a2 2 0 0 0 4 0';
+paths.snapshot = 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0';
 const id = k => document.getElementById(k);
 const icon = k => `<svg class="pc-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`;
 const modes = { fullscreen: __xT("vNhBE2"), floating: __xT("a0xmc8qP"), docked_left: __xT("jTnCKRvj__Z"), docked_right: __xT("IaaCKRvj__Z") };
-const pages = [
-    ['desktop-win', __xT("YUBfNO6NdWlqB0"), ['desktop-win']],
-    ['theme', __xT("JcbB2X6NZxjxU2"), ['theme', 'nav-status']],
-    ['stitch', __xT("fsmylQ6N9YjYv2"), ['stitch']],
-    ['contrast', __xT("015IUX6N4pelT0"), ['contrast', 'check']],
-    ['snapshot', __xT("hZsIUX6NEjeXv0"), ['ui', 'decouple', 'snapshot-modal']],
-    ['toast', __xT("jzznMO6NWEuNZ0"), ['toast']],
-    ['about', __xT("ekOXCvv88Ex"), ['tutorial', 'reload']]
+const prefSections = [
+    ['toast', __xT("FEto0K"), 'bell'], ['decouple', __xT("7hXsBV5PmPMMFbpx"), 'snapshot'], ['stitch', __xT("F_kpNUo8N91"), 'stitch'],
+    ['ui', __xT("l1AfNO6N_9UCv2"), 'layout'], ['contrast', __xT("nl3CM8o8N91"), 'diff'], ['check', __xT("JvsxC5o8N91"), 'checklist'],
+    ['snapshot-modal', __xT("JaACMcSmpwc"), 'layout'], ['theme', __xT("zPVtbQ6NFBfgd0"), 'sun'],
+    ['tutorial', __xT("5Fk_UzP2nYB"), 'summary'], ['reload', __xT("iNLddnCav1jXtc7Q"), 'reset']
 ];
-const sections = { contrast: __xT("8uZzO0"), check: __xT("q9FohK"), ui: __xT("l1AfNO6N_9UCv2"), decouple: __xT("7hXsBV5PmPMMFbpx"), 'snapshot-modal': __xT("JaACMcSmpwc"), tutorial: __xT("5Fk_Uqv88Ex"), reload: __xT("oDmICnVl7A1"), theme: __xT("zPVtbQ6NFBfgd0"), 'nav-status': __xT("e-p9aavn") };
 const tones = { paper: __xT("n_KLRgdBXhj"), night: __xT("ckA_Iz"), indigo: __xT("Rv5Ec2"), original: __xT("gM-oMxGJdwUvxz") };
 export function paintTabs(panel) {
     const nav = panel.querySelector('.zero-tabs-nav');
@@ -53,6 +51,7 @@ export function paintTabs(panel) {
     const position = mobile ? settings.mobileTabPosition || 'bottom' : settings.tabBarPosition || 'top';
     panel.classList.toggle('zm-tabs-top', mobile && position === 'top');
     id('zero-setting-ui-tab-pos').value = position;
+    id('zero-setting-ui-active-exit').checked = settings.clickActiveTabToExit ?? (position === 'bottom');
     for (const tab of nav.querySelectorAll('.zero-tab-link')) {
         tab.querySelector('.pc-icon')?.remove();
         if (style !== 'text')
@@ -71,9 +70,13 @@ function mountSettings(panel, changeTone) {
     const settings = id('zero-tab-settings');
     const shell = document.createElement('div');
     shell.className = 'pc-settings';
-    shell.innerHTML = `${__xT("tGWGIvsoC_OIXmufNx56pwHhi7z8G_lvIJF2Fa3dap_-IXtPbDqJFCgKIKCIlfgpDh956LaX7ueAN9f6T9wnd-9BC9Fud1gl7vynKD9_IIQWaxFZ")}${pages.map(([k, label]) => `<button type="button" data-section="${k}">${label}${__xT("oLZKVsQHWV7FGlthX393psxgDAPInEZlKj7XmwT5UI83biwk1sPD8HO8PtFvuz")}`).join('')}${__xT("BH-LqP-GG3GdmgUGM0HpN6gL9wN_TODY1EAU7urqEnlb1b1dq-4H5Ggt_jyVSSfmp7wFwzYkjIEHRtcuthoCUPT2W05qcHiPA-PBNf1aCnf620")}${pages.map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}${__xT("bOC43fWmA2PHVGSZlP-X75BS-gKXDQh44BLu2g0cbRzcFf4kCDZMUWOyBx7hVjHIZYTtXNUrVv52BsOtZzZiQ_-PX0GqveCZLgPJvl4TFy23_y9RcALCFPZ7HNoZ68T3_LIHbmz_Y4Q6au2lwn4p6umatFy3neIx6nwhm1p9PD1z74m1Mn7U8GGD7Fdse9P4f-2jp8b5KhyGsq3g1X1mABAw7xXS3if3FjQf0VLKuG0t-76yeiHzUAqtxeTSveGqD8h4fvYykw8Ehi0316JnRIHXNzof9EtTp91DfBIxS5irE__N9f8gLRQxi2ZB9jzBU6vByTq7Pq0gqxQKo2-m81h6Krj5eYcjIKC1vENKpkL__gI5uEYesqCaBxp7qiCzY_kUC0T5iNkWXu7KgiL6QOTtqMgarCX53bQss2_UtwIszf89NGKaxyqLtNoAjIMmJW4iwJ5fHOhYgMDyk-Qs9pNL0XxWcj4JSYddU_ZaQOoLk6f547r9KnrArT4lXkLUqniwzhNWSwK8Rs-JyxbJEML0OtqdLmew8YODGEDrDno_AOntuDeBGfmcyydUhI9BknXVuIGM5Mb0hEJhonbG870KxcPm9T9nUspDJ6rYDbc")}`;
-    const main = shell.querySelector('.pc-settings-main');
-    const menu = shell.querySelector('select');
+    shell.innerHTML = '<div class="pc-settings-main"></div>';
+    const main = shell.firstElementChild;
+    const defaults = document.createElement('button');
+    defaults.type = 'button';
+    defaults.id = 'pc-defaults';
+    defaults.className = 'z-btn';
+    defaults.textContent = __xT("0Tr3yVVczKPyhdPO");
     const home = new Map();
     const activeRow = id('zero-setting-ui-active-exit-row');
     const exitText = [activeRow.querySelector('strong'), activeRow.querySelector('strong+span')];
@@ -87,32 +90,19 @@ function mountSettings(panel, changeTone) {
         home.set(el, mark);
         parent.append(el);
     }
-    let current = 'desktop-win';
-    function show(key) {
-        if (!shell.isConnected)
+    panel.addEventListener('zero-window-settings', () => {
+        const section = main.querySelector('[data-section=desktop-win]');
+        if (!section)
             return;
-        current = key;
-        menu.value = key;
-        for (const b of shell.querySelectorAll('[data-section]'))
-            b.setAttribute('aria-current', String(b.dataset.section === key));
-        for (const p of main.children)
-            p.hidden = p.dataset.page !== key;
-        main.scrollTop = 0;
+        section.open = true;
         syncMode();
-    }
-    menu.onchange = () => show(menu.value);
-    panel.addEventListener('zero-window-settings', () => show('desktop-win'));
-    shell.querySelector('nav').onclick = e => {
-        const btn = e.target.closest('button');
-        if (btn)
-            show(btn.dataset.section);
-    };
-    shell.querySelector('footer .z-primary').onclick = () => panel.querySelector('.zero-tab-link[data-tab=stitch]').click();
-    shell.querySelector('#pc-defaults').onclick = async () => {
+        section.scrollIntoView({ block: 'nearest' });
+    });
+    defaults.onclick = async () => {
         if (confirm(__xT("SSV2DpTWmzHrPWDKEKJLVwrS2an5NMR8oLJc7Fop4y8fv0CP0VF7PzVeiTI4aiW5_Kog3QPffS250FLcBjYaDwiw_BFhtJcGey8B6g5urxHWYJur"))) {
-            (await import("./main.js?v=1.1.24")).resetPreferences();
+            (await import("./main.js?v=1.1.25")).resetPreferences();
             changeTone('paper');
-            show('desktop-win');
+            syncMode();
         }
     };
     const size = document.createElement('div');
@@ -157,12 +147,12 @@ function mountSettings(panel, changeTone) {
             return;
         panelWidth = Math.round(box?.inlineSize ?? panel.offsetWidth);
         panelHeight = Math.round(box?.blockSize ?? panel.offsetHeight);
-        if (current === 'desktop-win')
+        if (size.closest('details')?.open)
             syncMode();
     }).observe(panel);
     const skin = document.createElement('label');
     skin.className = 'pc-skin';
-    skin.innerHTML = `${__xT("7BeqFaacaN4VRrt5vpSEXSPq821iT66x")}${Object.entries(tones).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
+    skin.innerHTML = `${icon("sun")}${__xT("saVUTWQWwOspDou3YARnCY6Z-6JYavbMbw9bGCFj11p-Dh7rd_78A_xkDUgjXhrkwahRpm6UoeIxOAAR")}${Object.entries(tones).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
     skin.querySelector('select').onchange = e => changeTone(e.target.value);
     function sync() {
         const active = panel.classList.contains('zero-pc');
@@ -188,45 +178,53 @@ function mountSettings(panel, changeTone) {
             style.value = UiStateManager.get().pcTabStyle || 'both';
             id('zero-setting-theme-font-select').append(...fonts);
             id('zero-setting-theme-fontsize').max = '20';
-            exitText[0].textContent = __xT("y9uffHJSVJWNOMJ1tikBnZKLNNgB0kRJ");
-            exitText[1].textContent = __xT("IEACHz6uvGWa0v88uQeExpdqOdVYkh5Dt7JuqV5XqQmoEc4uHj8mIK");
-            for (const [k, label, keys] of pages) {
-                const page = document.createElement('section');
-                page.dataset.page = k;
-                page.innerHTML = `<h2>${label}</h2>`;
-                main.append(page);
-                if (k === 'desktop-win')
-                    page.append(size);
-                if (k === 'theme') {
-                    page.append(skin);
-                    const fontRow = id('zero-setting-theme-fontsize').parentElement;
-                    fontRow.classList.add('pc-font-control');
-                    move(fontRow, page);
-                }
-                if (k === 'stitch') {
-                    page.insertAdjacentHTML('beforeend', __xT("QdA7Y-U8Cu6SKRmBVStQC3btfhCDeE4BByrh5yXwxXChfMtS1ZQ35baoDJ_tMAcMog6fVpoOPtMmuCYyorcESMPhZ-5IQDkZF_L2pycqDgMm4E1XKe5CL9b1EH9qlNAUKrwBbaxE-FNLRW0eaCBD2tGKf8XxvX_zmOC_I6cGz7m63aaLHx1Tvi7wEghXY_zKdvsvYLT5-qPYCzgx6If_Exl_bmBwddOXMWkLc5dm"));
+            exitText[0].textContent = __xT("J3v2BgNIEI9DcZPp");
+            exitText[1].textContent = __xT("iqvGm9feT8abqFRx4aLAihPhDZQVZKKObjyU5ybiNxOvwaNuXfoa1jHS");
+            const group = (name, part) => {
+                const area = document.createElement('section');
+                area.className = 'z8-pref ' + part;
+                area.innerHTML = '<h3>' + name + '</h3>';
+                main.append(area);
+                return area;
+            };
+            const row = (parent, key, label, mark) => {
+                const box = document.createElement('details');
+                box.dataset.section = key;
+                box.innerHTML = '<summary>' + icon(mark) + '<span>' + label + '</span></summary>';
+                parent.append(box);
+                return box;
+            };
+            const themePage = group(__xT("JcbB2X6Nr91j2K"), 'z8-appearance');
+            themePage.append(skin);
+            move(settings.querySelector('.zc-font'), themePage);
+            move(settings.querySelector('.z8-glass'), themePage);
+            const prefs = group(__xT("eR0C90"), 'z8-options');
+            const desktop = group(__xT("yAxMRvfU6hj"), 'z8-desktop');
+            move(id('zero-settings-nav-status-body'), desktop);
+            const win = row(desktop, 'desktop-win', __xT("YUBfNO6NdWlqB0"), 'layout');
+            win.dataset.page = 'desktop-win';
+            win.append(size);
+            win.ontoggle = () => { if (win.open)
+                syncMode(); };
+            move(id('zero-settings-desktop-win-body'), win);
+            for (const [key, label, mark] of prefSections) {
+                const details = row(prefs, key, label, mark);
+                if (key === 'stitch') {
+                    details.insertAdjacentHTML('beforeend', __xT("QdA7Y-U8Cu6SKRmBVStQC3btfhCDeE4BByrh5yXwxXChfMtS1ZQ35baoDJ_tMAcMog6fVpoOPtMmuCYyorcESMPhZ-5IQDkZF_L2pycqDgMm4E1XKe5CL9b1EH9qlNAUKrwBbaxE-FNLRW0eaCBD2tGKf8XxvX_zmOC_I6cGz7m63aaLHx1Tvi7wEghXY_zKdvsvYLT5-qPYCzgx6If_Exl_bmBwddOXMWkLc5dm"));
                     id('pc-instant').onchange = e => UiStateManager.save({ pcInstantInsert: e.target.checked });
                 }
-                for (const key of keys) {
-                    const body = id('zero-settings-' + key + '-body');
-                    if (sections[key]) {
-                        const title = document.createElement('h3');
-                        title.textContent = sections[key];
-                        page.append(title);
-                    }
-                    move(body, page);
-                }
+                move(id('zero-settings-' + key + '-body'), details);
             }
+            group(__xT("RPSmasdfuTc9dAcoZr2"), 'z8-about');
+            desktop.append(defaults);
         }
         const notes = settings.querySelector(':scope > .zero-update-notes,.zc-about > .zero-update-notes');
         if (notes) {
-            const about = main.querySelector('[data-page=about]');
-            move(notes, about);
-            about.querySelector('h2').after(notes);
+            move(notes, main.querySelector('.z8-about'));
         }
         id('pc-instant').checked = UiStateManager.get().pcInstantInsert !== false;
         skin.querySelector('select').value = panel.dataset.skin;
-        show(current);
+        syncMode();
     }
     return sync;
 }
@@ -303,27 +301,34 @@ export function initLayout(panel) {
     mobileSkin.innerHTML = `${__xT("KyqirwAf-5pucNM3DREji8iMIisWfUQmhN05AufIJzKUNgNUqA022PqZH6aTn66C_gFIQtixCkLMKgG_8yH9-a6vCnj6reemlAgDatvbhf0Ss4vJecgjnFi-qMVpQv5GKESaOmSoddJt7N21E_p8e9GKJRBWoJNG")}${Object.entries(tones).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
     const quick = document.createElement('section');
     quick.className = 'zc-settings';
-    quick.innerHTML = __xT("PAqvNRWyPHNjCYAg-JSVbsraCA0uomvboX7O-QfHNqv_aLdkMDn4DGuY2o9rFqYiIazyvq2yRTuh8vgYYHj0xbPmOGXXtz") + __xT("dr7aLkQPnaVZWS2txdZEMHHhS1mSSbRYuTdl_VyKSz9hE_4w_BQxA_CxxtzG7XqJB3UJCWoNtPstHSEoATa_Wp1o_PftC_cU-TOzs85QPHSQB83T8fFvhQreA9oPM-Vk5yZgVtfmxPt3gm8AFStM0nzC4-SNPI00_mZXc8BsnfGPFX0jCwwkQ9nfJcPPK1WuOhmrfTI6ggV9ha17K26W3k4a-rvhtu6_TY2bUN1u23dt21Rx0GAZ3S2TsU0K0Ik2zB_U91jdpqc8HKFeB-JaKE5qIbqkTAQWcyZj3FqMMwZnMdEmjLM0QKaOef2dUcsWRKHeAHnDE472pFbZtCxgXtl4ieB7rvxBLB0tdh0z60wnmloa8hNy_igzXB4tZfPnmRmY6o8Npj_aNHAJXPLrhlsyLDWwOU3lVCUR_SZhz-UnBRTI2QkqoVbCGV7UuK") + __xT("Q29EjC-anxy-8Kp6UAF_AG3UDFtesp2l32-ffN06EhuPfcuBen0G2ZElt6qB_ycD6jc26POKY0jpuvdzN7a_-5p4LRkHNsElYvnkh4kLWdLrr2CLNErXbI-dohAT94DwXZL3JrdCHeNCFEjSGRgakGkG92ndcIMwyRE46PFCbkQpjL6qbtdsxnjmv3VCuQGYpE7CUWHkXrhu9Az4pMa9VxtCCkYss2CMeIs3xqCDISVIHMJ9XYo9CIeTtdGDRP-0LMP2qpXTJ3oufyACzrsuqX8ImZgHUc5v7p8RtsZMUV_JB1HTYtkxRk1g47t-G2fBmtIOTD6ERu7Z-D6fK5CR9muwbB7vAkwCGq6gIjQcEW9PSJpJF4inJ1OM4d_qKJRKSB6ar3Jo_Lc");
+    quick.innerHTML = __xT("PAqvNRWyPHNjCYAg-JSVbsraCA0uomvboX7O-QfHNqv_aLdkMDn4DGuY2o9rFqYiIazyvq2yRTuh8vgYYHj0xbPmOGXXtz") + __xT("dr7aLkQPnaVZWS2txdZEMHHhS1mSSbRYuTdl_VyKSz9hE_4w_BQxA_CxxtzG7XqJB3UJCWoNtPstHSEoATa_Wp1o_PftC_cU-TOzs85QPHSQB83T8fFvhQreA9oPM-Vk5yZgVtfmxPt3gm8AFStM0nzC4-SNPI00_mZXc8BsnfGPFX0jCwwkQ9nfJcPPK1WuOhmrfTI6ggV9ha17K26W3k4a-rvhtu6_TY2bUN1u23dt21Rx0GAZ3S2TsU0K0Ik2zB_U91jdpqc8HKFeB-JaKE5qIbqkTAQWcyZj3FqMMwZnMdEmjLM0QKaOef2dUcsWRKHeAHnDE472pFbZtCxgXtl4ieB7rvxBLB0tdh0z60wnmloa8hNy_igzXB4tZfPnmRmY6o8Npj_aNHAJXPLrhlsyLDWwOU3lVCUR_SZhz-UnBRTI2QkqoVbCGV7UuK");
     const settings = id('zero-tab-settings');
     const sections = settings.querySelectorAll(':scope > .zero-settings-section');
     const more = document.createElement('section');
     more.className = 'zc-card zc-advanced';
-    more.innerHTML = __xT("YbxV0YoAGY4bietIFSPAuCN_8XGL6whYLkT5s2");
+    more.innerHTML = __xT("T3FPaPEIOK2voA7jz1qvlBEbZrgxjz");
     more.append(...sections);
+    for (const [key, , mark] of prefSections) {
+        const symbol = more.querySelector('#zero-settings-' + key + '-toggle>div>i:first-child');
+        if (symbol)
+            symbol.outerHTML = glyph(paths[mark]);
+    }
     const about = document.createElement('section');
     about.className = 'zc-card zc-about';
-    about.innerHTML = __xT("T3FPaPEIOK2NoDUMz1qvlBEbZrgxjz");
+    about.innerHTML = __xT("wAqIasDy2cjYLvnbfmjkImlGt9nsLqfh9Y3tDFbWVcK");
     settings.append(more, about);
     mobileSkin.firstChild.textContent = __xT("ykrMRR_JY_2");
     mobileSkin.insertAdjacentHTML('afterbegin', glyph(paths.sun));
-    const marks = ['M5 5h14 M12 5v14 M8 19h8', 'M4 7v5h5 M4 12a8 8 0 1 1 2 6 M12 7v5l3 2', paths.stitch, 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v5M12 7v1'];
-    quick.querySelectorAll('.zc-font,[data-zc]').forEach((node, i) => node.insertAdjacentHTML('afterbegin', glyph(marks[i])));
+    const historyPath = 'M4 7v5h5 M4 12a8 8 0 1 1 2 6 M12 7v1';
+    quick.querySelector('.zc-font').insertAdjacentHTML('afterbegin', glyph('M5 5h14 M12 5v14 M8 19h8'));
     quick.querySelector('h3').after(mobileSkin);
     settings.prepend(quick);
+    const fontControls = quick.querySelector('.zc-font');
     const range = id('zero-setting-theme-fontsize');
+    range.parentElement.classList.add('z8-font-model');
     const [minus, plus] = quick.querySelectorAll('.zc-font button');
     const syncSize = () => {
-        quick.querySelector('output').textContent = range.value;
+        fontControls.querySelector('output').textContent = range.value;
         minus.disabled = Number(range.value) <= Number(range.min);
         plus.disabled = Number(range.value) >= Number(range.max);
     };
@@ -338,7 +343,6 @@ export function initLayout(panel) {
     plus.onclick = () => step(1);
     panel.syncQuickSize = syncSize;
     syncSize();
-    quick.querySelector('[data-zc=migrate]').onclick = () => id('zero-upgrade-btn').click();
     function shortcut(key, title, svg) {
         const el = document.createElement('button');
         el.type = 'button';
@@ -350,17 +354,17 @@ export function initLayout(panel) {
         theme.before(el);
         return el;
     }
-    const logButton = shortcut('log', __xT("o3BgK5E8xf1"), marks[1]);
+    const logButton = shortcut('log', __xT("o3BgK5E8xf1"), historyPath);
     logButton.hidden = UiStateManager.get().enablePresetOpLog === false;
     logButton.onclick = async () => {
-        const qr = await import("../qr-snapshot/ui.js?v=1.1.24");
+        const qr = await import("../qr-snapshot/ui.js?v=1.1.25");
         const pm = window.SillyTavern?.getContext?.()?.getPresetManager?.('openai');
         if (panel.isConnected)
             qr.openOpLogModal(pm?.getSelectedPresetName?.());
     };
-    const camera = shortcut('snapshot', __xT("KJDGgY_C3YA"), 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0');
-    camera.onclick = quick.querySelector('[data-zc=snapshot]').onclick = async () => {
-        const [main, qr] = await Promise.all([import("./main.js?v=1.1.24"), import("../qr-snapshot/ui.js?v=1.1.24")]);
+    const camera = shortcut('snapshot', __xT("KJDGgY_C3YA"), paths.snapshot);
+    camera.onclick = async () => {
+        const [main, qr] = await Promise.all([import("./main.js?v=1.1.25"), import("../qr-snapshot/ui.js?v=1.1.25")]);
         main.closePanel();
         if (panel.style.opacity === '0')
             await qr.openUI();
@@ -368,10 +372,33 @@ export function initLayout(panel) {
     const field = mobileSkin.querySelector('select');
     field.onchange = () => changeTone(field.value);
     const host = panel.closest('#zero-layer-root');
+    const glass = document.createElement('div');
+    glass.className = 'z8-glass';
+    glass.innerHTML = `<label for="zero-glass-transparency">${glyph('M12 2C10 6 5 10 5 15a7 7 0 0 0 14 0C19 10 14 6 12 2Z M9 15q0 3 3 3')}${__xT("3uj0FfUDEPQTjDMzA4KCGRT7lOEhej6jM0C6WnpM_3V62qBgJJscneIixrVJ6FzEJY_OSunVWIap1rsOKRFaW4QiKMzaIg3HnkgGOsIsa3ydUYQvj2kg7aMIunMTnu24V5IZ5Si29hFL14W1Sju7HvzAUGhzht9y0Zj5Ec7vcVJT5ARyLCbEMBwOQwuZRljYyCFDhJgRDh7DEgRKohV5amnttOr-cQSu5h8HhgOkhQrhIy5NcrMeTvz08URytgErXfO_xfA2u4x3aN8TXHH2k180rkeW3pI5qyfcgOKweWs-EE6bebo1BTHZUJV8xXYgH47YGI4jy1Qlw6WkfcMIwcS4Et6McloshbpJidfghgokFo3cbxG3oXIqGKB-4eLPobyrl3N27JGHPNQLlosaglTuBMVsyiRizMDuSHbo_7WgFuWQnLlKZF2vcMHw70LurctE7OoU6cIJmMJ0")}`;
+    fontControls.after(glass);
+    const slider = glass.querySelector('input'), percent = glass.querySelector('output');
+    function preview(value) {
+        const next = ThemeManager.applyGlass(host, value);
+        if (slider.valueAsNumber !== next)
+            slider.value = next;
+        percent.value = next + '%';
+        slider.setAttribute('aria-valuetext', percent.value);
+        slider.style.setProperty('--filled', next / 35 * 100 + '%');
+    }
+    function commit() {
+        const value = slider.valueAsNumber;
+        if (value !== ThemeManager.panelTransparency())
+            UiStateManager.save({ themeState: { ...ThemeManager.getSettings(), panelTransparency: value } });
+    }
+    slider.oninput = () => preview(slider.valueAsNumber);
+    slider.onchange = commit;
+    panel.syncGlass = () => preview();
+    preview();
     function changeTone(tone, save = true) {
         const mobile = !panel.classList.contains('zero-pc');
         if (save)
             localStorage.setItem(mobile ? 'zero_mobile_skin' : 'zero_pc_skin', tone);
+        glass.hidden = tone !== 'paper' && tone !== 'night';
         if (panel.dataset.skin !== tone) {
             panel.dataset.skin = tone;
             host.dataset.pcSkin = tone;
@@ -394,7 +421,7 @@ export function initLayout(panel) {
             return;
         panel.mobileSkin = mobile;
         if (mobile)
-            quick.querySelector('.zc-font').before(mobileSkin);
+            quick.querySelector('h3').after(mobileSkin);
         else
             id('zero-settings-theme-body').prepend(mobileSkin);
         changeTone(ThemeManager.panelSkin(mobile), false);

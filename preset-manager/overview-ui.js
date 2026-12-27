@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { escapeHtml as esc } from "./utils.js?v=1.1.24";
-import { touchChoices } from "./touch-picker.js?v=1.1.24";
-import { overlayParent } from "./layers.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { escapeHtml as esc } from "./utils.js?v=1.1.25";
+import { touchChoices } from "./touch-picker.js?v=1.1.25";
+import { overlayParent } from "./layers.js?v=1.1.25";
 export { esc };
 export const chevron = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>';
 export const empty = text => `<div class="empty-state">${esc(text)}</div>`;

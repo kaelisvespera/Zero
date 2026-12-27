@@ -1,10 +1,10 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.24";
-import { readView } from "./migration.js?v=1.1.24";
-import { overlayParent } from "./layers.js?v=1.1.24";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.24";
-import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.24";
-import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.25";
+import { readView } from "./migration.js?v=1.1.25";
+import { overlayParent } from "./layers.js?v=1.1.25";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.25";
+import { escapeHtml, showBindRegexModal } from "./utils.js?v=1.1.25";
+import { anchorRow } from "../qr-snapshot/scroll-anchor.js?v=1.1.25";
 const h = s => escapeHtml(String(s ?? ''));
 const id = k => document.getElementById(k);
 const enabled = r => r.slot?.enabled ?? r.p.enabled ?? true;
@@ -323,7 +323,7 @@ export function initMobile(panel) {
             if (active())
                 render();
             else
-                import("./stitch.js?v=1.1.24").then(m => m.renderStitchList());
+                import("./stitch.js?v=1.1.25").then(m => m.renderStitchList());
         }
     }
     back.onclick = () => { classic = false; localStorage.zero_mobile_classic = '0'; sync(); };
@@ -416,7 +416,7 @@ export function initMobile(panel) {
                     if (JSON.stringify(sources.get(r.from).byId.get(r.id)?.p) !== JSON.stringify(r.p))
                         throw Error(__xT("OowSrOmKjpd-o-35tASj-pDQ7kynK2"));
                 }
-                const { performStitch } = await import("./stitch.js?v=1.1.24");
+                const { performStitch } = await import("./stitch.js?v=1.1.25");
                 if (await performStitch(rows.map(r => r.p), views[1].name, position, checks.map(el => el.checked), rows.map(r => r.from))) {
                     clearSelection();
                     resetFilter();
@@ -490,7 +490,7 @@ export function initMobile(panel) {
         }
         if (op === 'peek') {
             const row = v.rows[+el.closest('.zm-row').firstElementChild.dataset.r];
-            import("./editor.js?v=1.1.24").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.25").then(m => m.openQuickEditor(v.name, row.name, row.id, row.index));
             return;
         }
         if (el.hasAttribute('data-r')) {

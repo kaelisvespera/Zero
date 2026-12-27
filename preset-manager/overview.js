@@ -1,23 +1,22 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { ThemeManager } from "./theme.js?v=1.1.24";
-import { popupChoices } from "./migration-picker.js?v=1.1.24";
-import { caption, empty, esc, head, installSheet, more, segments, selectSegment, chevron } from "./overview-ui.js?v=1.1.24";
-import { stitchPage } from "./overview-join.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { ThemeManager } from "./theme.js?v=1.1.25";
+import { popupChoices } from "./migration-picker.js?v=1.1.25";
+import { empty, esc, head, installSheet, more } from "./overview-ui.js?v=1.1.25";
+import { stitchPage } from "./overview-join.js?v=1.1.25";
 const pages = {
     stitch: stitchPage,
-    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.24"); if (!page.signal.aborted)
+    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.25"); if (!page.signal.aborted)
         return mod.comparePage(page); },
-    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.24"); if (!page.signal.aborted)
+    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.25"); if (!page.signal.aborted)
         return mod.checkPage(page); },
-    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.24"); if (!page.signal.aborted)
+    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.25"); if (!page.signal.aborted)
         return mod.regexPage(page); },
-    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.24"); if (!page.signal.aborted)
+    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.25"); if (!page.signal.aborted)
         return mod.managePage(page); },
     settings: settingsPage
 };
 const routes = {
-    stitch: __xT("G22IzcUhDEWx-6-fAbhMmKTmOH3"), contrast: __xT("EyOyfZUhEjuijarl2baUjgDWmrr"), check: __xT("QxL88uK8oEKyJUu5U13k52"),
-    regex: __xT("0yDresFH7FFMQeegmbpsfsevbJD1U0"), manage: __xT("Ci5DYsijjL6TEJjA8TwCsRQxfSy17F2WoIK"), settings: __xT("3xkkjuK8_fWEt5u5FdBDyz")
+    stitch: __xT("aAILW2"), contrast: __xT("8uZzO0"), check: __xT("q9FohK"), regex: __xT("BSPsVz"), manage: __xT("xAPg02"), settings: __xT("M9ZftK")
 };
 const fields = {
     src: ['stitch-preset-source', 'stitch_a'], dest: ['stitch-preset-target', 'stitch_b'],
@@ -25,52 +24,23 @@ const fields = {
     check: ['check-preset-select', 'check_preset'], regex: ['regex-preset-source']
 };
 const el = id => document.getElementById(id);
-function settingsPage({ panel, main, signal, api, root }) {
+function settingsPage(page) {
+    const { root, panel, signal, api } = page;
     api.renderSettingsTab();
-    const font = +el('zero-setting-theme-fontsize').value;
-    const version = panel.querySelector('.zero-update-notes-badge')?.textContent;
-    const link = (id, title, sub) => `<button class="list-row" data-jump="${id}">${caption(title, sub)}${chevron}</button>`;
-    main.innerHTML = `<div class="split-grid">
-        <section class="group-panel">${head(__xT("JcbB2X6Nr91j2K"))}
-        <div class="list-rows">
-            <div class="list-row">${caption(__xT("mFGSSlHL8w1"), __xT("uqz_IoOikUgENrg9PbDCTPtC"))}<div class="row-aside">${segments('tone', [['paper', __xT("gkA_Iz")], ['night', __xT("ckA_Iz")]], panel.dataset.skin)}</div></div>
-            <div class="list-row">${caption(__xT("ykrMR2SU0wc"), __xT("BVPdd1ua1dM9zJ47"))}<div class="row-aside">${segments('size', [['12', __xT("VbuFV0")], ['14', __xT("OS7gV0")], ['16', __xT("h9VSf2")]], String(font))}</div></div>
-        </div></section>
-        <section class="group-panel">${head(__xT("RPSmasdfuTc9dAcoZr2"))}<div class="list-rows">
-            ${link('zero-main-snapshot', __xT("KJDGgY_C3YA"), __xT("c-pld5JearG9K9fZp7TcF8sbopEAyk_ViKv2T0"))}
-            ${link('zero-upgrade-btn', __xT("ekOXCwsq-Yb"), __xT("-gOELvtqBG5P6iPomh7lsCs4wAIGyQ3V68b"))}
-            <button class="list-row" data-advanced>${caption(__xT("wZjlyQ6N0BSnBK"), __xT("MvU55sH7XLpmHacP3METsBv7U7W66g8ryaXkr0470jjX1PXT"))}${chevron}</button>
-            ${link('notes', __xT("EubpdDqhkUbBhYPB"), version)}
-        </div></section>
-    </div>`;
-    const sync = () => {
-        const theme = main.querySelector('[data-tone="' + panel.dataset.skin + '"]');
-        if (theme)
-            selectSegment(theme);
-    };
-    el('zero-theme-shortcut').addEventListener('click', sync, { signal });
-    main.onclick = e => {
-        const btn = e.target.closest('button');
-        if (!btn)
+    const settings = el('zero-tab-settings');
+    root.hidden = true;
+    root.parentElement.classList.remove('z4-active');
+    settings.addEventListener('click', event => {
+        const summary = event.target.closest('.zero-update-notes>summary');
+        if (!summary)
             return;
-        const { tone, size, jump } = btn.dataset;
-        if (tone) {
-            panel.applyTone(tone);
-            sync();
-        }
-        if (size) {
-            $('#zero-setting-theme-fontsize').val(size).trigger('input');
-            root.style.setProperty('--z4-size', size + 'px');
-            selectSegment(btn);
-        }
-        if (jump === 'notes') {
-            const notes = panel.querySelector('.zero-update-notes-body');
-            if (notes)
-                panel.overview.page.sheet(__xT("EubpdDqhkUbBhYPB"), notes.outerHTML);
-        }
-        else if (jump)
-            el(jump)?.click();
-    };
+        const body = summary.parentElement.querySelector('.zero-update-notes-body');
+        if (!body)
+            return;
+        event.preventDefault();
+        page.sheet(__xT("EubpdDqhkUbBhYPB"), body.outerHTML);
+    }, { signal });
+    panel.syncQuickSize?.();
 }
 export function createOverview(panel, api) {
     const host = panel.querySelector('.zero-panel-body');
@@ -109,6 +79,8 @@ export function createOverview(panel, api) {
         });
     };
     const changed = e => {
+        if (current?.tab === 'settings')
+            return;
         if (e.detail?.collapseOnly)
             return;
         if (e.detail?.presetName && ['stitch', 'contrast', 'regex', 'check'].includes(current?.tab)) {
@@ -225,13 +197,17 @@ export function createOverview(panel, api) {
             if (signal.aborted)
                 return;
             console.warn(__xT("bhG6FW6W_vIcS5WhVy6M-YdEmF28_PGAI20"), tab, error);
-            main.innerHTML = `<section class="group-panel">${head(routes[tab].split(__xT("h13"))[0], more(routes[tab]))}${empty(error.message)}</section>`;
+            main.innerHTML = `<section class="group-panel">${head(routes[tab], more(routes[tab]))}${empty(error.message)}</section>`;
         }
     }
     const view = {
         primary: true, show, refresh, mayLeave,
-        reflect(tab) { if (!view.primary)
-            back.textContent = __xT("z9GqoGsxN_DrY2") + routes[tab]; },
+        reflect(tab) {
+            if (view.primary)
+                return;
+            back.hidden = tab === 'settings';
+            back.textContent = __xT("z9GqoGsxN_DrY2") + routes[tab];
+        },
         get page() { return current; },
         open() {
             if (running)

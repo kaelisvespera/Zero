@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
 export const touchLayout = () => innerWidth < 800 || touchDevice();
 export const touchDevice = () => (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse) and (hover:none)').matches) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -25,6 +25,14 @@ function open(field, button) {
     const dialog = document.createElement('dialog');
     dialog.id = 'zero-touch-options';
     const theme = getComputedStyle(button);
+    const owner = button.closest('[data-zero-skin],[data-pc-skin]');
+    if (owner) {
+        dialog.dataset.zeroSkin = owner.dataset.zeroSkin || owner.dataset.pcSkin;
+        const alpha = theme.getPropertyValue('--zero-glass-alpha');
+        if (alpha)
+            dialog.style.setProperty('--zero-glass-alpha', alpha);
+        dialog.toggleAttribute('data-solid', owner.hasAttribute('data-solid'));
+    }
     for (const key of ['text-color', 'modal-bg', 'accent-color', 'border-color']) {
         const name = '--zero-' + key, value = theme.getPropertyValue(name);
         if (value)

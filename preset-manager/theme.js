@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.25";
 export const BUILTIN_THEMES = {
     follow: {
         id: 'follow',
@@ -65,6 +65,17 @@ const DEFAULT_THEME_STATE = {
     }
 };
 export const ThemeManager = {
+    panelTransparency(value = this.getSettings().panelTransparency) {
+        return Number.isFinite(value) ? Math.max(0, Math.min(35, Math.round(value))) : 12;
+    },
+    applyGlass(root, value) {
+        const amount = this.panelTransparency(value);
+        if (root && root.style.getPropertyValue('--zero-glass-alpha') !== String((100 - amount) / 100)) {
+            root.style.setProperty('--zero-glass-alpha', String((100 - amount) / 100));
+            root.toggleAttribute('data-solid', amount === 0);
+        }
+        return amount;
+    },
     panelSkin(mobile) {
         const pref = localStorage.getItem(mobile ? 'zero_mobile_skin' : 'zero_pc_skin');
         if (['paper', 'night', 'indigo', 'original'].includes(pref))

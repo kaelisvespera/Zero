@@ -1,16 +1,16 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.24";
-import { overlayParent } from "./layers.js?v=1.1.24";
-import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.24";
-import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.24";
-import { rowBlocks } from "./row-blocks.js?v=1.1.24";
-import { openQuickEditor } from "./editor.js?v=1.1.24";
-import { scopeBar, glyph } from "./catalog.js?v=1.1.24";
-import { groupComparison } from "./result-groups.js?v=1.1.24";
-import { textDiff } from "./text-diff.js?v=1.1.24";
-import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.24";
-import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.24";
-import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.25";
+import { overlayParent } from "./layers.js?v=1.1.25";
+import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.25";
+import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.25";
+import { rowBlocks } from "./row-blocks.js?v=1.1.25";
+import { openQuickEditor } from "./editor.js?v=1.1.25";
+import { scopeBar, glyph } from "./catalog.js?v=1.1.25";
+import { groupComparison } from "./result-groups.js?v=1.1.25";
+import { textDiff } from "./text-diff.js?v=1.1.25";
+import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.25";
+import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.25";
+import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.25";
 let isRestoringContrastScroll = false;
 function phoneCompare(list) {
     if (list.phoneCompare)
@@ -950,7 +950,7 @@ export async function showComparisonDetail(index, allItems) {
             }
             catch { }
         };
-        import("./window.js?v=1.1.24").then(m => {
+        import("./window.js?v=1.1.25").then(m => {
             if (overlay.isConnected)
                 m.WindowManager.makeOverlayDraggable(overlay, overlay.querySelector('#comparison-overlay-header'), savePosition);
         });
@@ -1264,7 +1264,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showInjectVariableModal } = await import("./utils.js?v=1.1.24");
+        const { showInjectVariableModal } = await import("./utils.js?v=1.1.25");
         await showInjectVariableModal(prompt, targetPreset);
     });
     $('#comparison-overlay').on('click', '.zero-bind-regex-btn', async function () {
@@ -1276,7 +1276,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showBindRegexModal } = await import("./utils.js?v=1.1.24");
+        const { showBindRegexModal } = await import("./utils.js?v=1.1.25");
         await showBindRegexModal(prompt, targetPreset, () => {
             needsMatch = true;
             renderDetailContent();
@@ -1291,7 +1291,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const originPreset = isA ? nameA : nameB;
-        const { showCollectModal } = await import("./utils.js?v=1.1.24");
+        const { showCollectModal } = await import("./utils.js?v=1.1.25");
         await showCollectModal(prompt, originPreset);
     });
     $('#comparison-overlay').on('click', '.zero-overwrite-btn', async function () {
@@ -1322,10 +1322,10 @@ export async function showComparisonDetail(index, allItems) {
         tgtPrompt.forbid_overrides = srcPrompt.forbid_overrides;
         tgtPrompt.bound_regex_ids = Array.isArray(srcPrompt.bound_regex_ids) ? [...srcPrompt.bound_regex_ids] : [];
         try {
-            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.24");
+            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.25");
             const autoMigrate = UiStateManager.get().autoMigrateBoundRegex !== false;
             if (autoMigrate && Array.isArray(srcPrompt.bound_regex_ids) && srcPrompt.bound_regex_ids.length > 0) {
-                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.24");
+                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.25");
                 const migratedCount = migrateBoundRegexes(srcPresetObj, tgtPresetObj, srcPrompt.bound_regex_ids);
                 if (migratedCount > 0) {
                     console.log(`[Zero] Auto-migrated ${migratedCount} bound regexes to ${tgtPreset}`);

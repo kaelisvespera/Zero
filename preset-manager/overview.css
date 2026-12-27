@@ -23,8 +23,8 @@
     --diff-add-ink: #0a684b;
     --warn-bg: #fdf5e4;
     --warn-ink: #8f5608;
-    --shadow-sheet: 0 -8px 28px rgba(25, 46, 55, 0.14);
-    --shadow-modal: 0 14px 36px rgba(25, 46, 55, 0.16);
+    --shadow-sheet:none;
+    --shadow-modal:none;
     --radius-group: 10px;
     --radius-ctl: 7px;
     --fs-base: 14px;
@@ -45,8 +45,8 @@
     :where(input,select,textarea,button,label){padding:0;margin:0;font:inherit;color:inherit;text-shadow:none;box-shadow:none;letter-spacing:normal}
     :where(input,select,textarea,button){background:transparent;border:0;min-height:0;max-width:100%}
     button {cursor:pointer}
-    button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
-    :is(select,input:not([type=checkbox]),textarea):focus{outline:none!important;box-shadow:none!important;border-color:var(--accent)!important}
+    button:focus-visible,summary:focus-visible,[role=button]:focus-visible{outline:none}
+    :is(select,input:not([type=checkbox]),textarea):focus{outline:none!important;box-shadow:none!important}
     :is(select,input:not([type=checkbox]),textarea){margin:0!important;box-shadow:none!important}
     svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex:none}
     button:active:not(:disabled){opacity:.78}
@@ -111,8 +111,8 @@
     --diff-add-ink: #7be0b8;
     --warn-bg: #382b15;
     --warn-ink: #f0be6b;
-    --shadow-sheet: 0 -10px 30px rgba(0, 0, 0, 0.45);
-    --shadow-modal: 0 18px 42px rgba(0, 0, 0, 0.5);
+    --shadow-sheet:none;
+    --shadow-modal:none;
     color-scheme:dark
 }
 #zero-layer-root[data-pc-skin=indigo] .z4-ui,
@@ -157,7 +157,7 @@
     .segmented {display:inline-flex;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-ctl);padding:2px;gap:2px;}
     .seg-btn {height:calc(var(--select-h) - 6px);padding:0 10px;border-radius:5px;font-size:var(--fs-sm);color:var(--ink-secondary);transition:background-color 150ms ease-out, color 150ms ease-out;}
     .seg-btn:hover {color:var(--ink-primary);}
-    .seg-btn.is-active {background:var(--bg-surface);color:var(--accent);font-weight:600;box-shadow:0 1px 2px rgba(25, 46, 55, 0.08);}
+    .seg-btn.is-active {background:var(--bg-surface);color:var(--accent);font-weight:600;box-shadow:none;}
     .split-grid {display:grid;grid-template-columns:350px minmax(0, 1fr);gap:14px;align-items:start;}
     .split-grid.wide-left {grid-template-columns:420px minmax(0, 1fr);}
     .group-panel {background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-group);overflow:hidden;}
@@ -228,7 +228,7 @@
     .workspace{max-width:1260px}
     .field-inline select,.ctl-input,.ctl-textarea,.ctl-select{min-width:0;max-width:100%}
     .ctl-select{cursor:pointer;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-    [data-stitch-select]:focus-visible,[data-regex-select]:focus-visible,[data-mg-select]:focus-visible,.list-row:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+    [data-stitch-select]:focus-visible,[data-regex-select]:focus-visible,[data-mg-select]:focus-visible,.list-row:focus-visible{outline:none}
     .panel-head{gap:8px}
     .panel-title{overflow-wrap:anywhere}
     .panel-meta{overflow-wrap:anywhere}
@@ -265,7 +265,7 @@
     .plan-list li+li,.entry-copy+.entry-copy{border-top:1px solid var(--border)}
     .plan-list b{font-weight:520;overflow-wrap:anywhere}
     .plan-list small,.plan-list span{font-size:var(--fs-sm);color:var(--ink-muted)}
-    .plan-list .added{background:var(--bg-active);box-shadow:inset 3px 0 var(--accent)}
+    .plan-list .added{background:var(--bg-active);border-inline-start:3px solid var(--accent)}
     .plan-list .added span,.plan-list .added b{color:var(--accent);font-weight:660}
     .entry-copy{padding:12px 14px;overflow-wrap:anywhere;font-size:var(--fs-base)}
     .entry-copy p{color:var(--ink-secondary);font-size:var(--fs-sm);line-height:1.65;margin:6px 0 0;white-space:pre-wrap}
@@ -319,7 +319,7 @@
     .mg-section-head{gap:6px}
     .mg-section-head .panel-meta,.mg-group-count{white-space:nowrap}
     .mg-group-summary{color:var(--ink-primary);font-size:var(--fs-base);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-    .mg-group-summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+    .mg-group-summary:focus-visible{outline:none}
     .mg-group[open]>.mg-group-summary :is(.mg-group-name,.mg-group-count){color:var(--accent-hover)}
     .mg-item-content{overflow-wrap:anywhere}
     .mg-save{display:flex;justify-content:flex-end}
@@ -433,8 +433,8 @@
     .workspace[data-tab=diff] .field-inline,.field-inline .zero-touch-slot,.pick-preset .zero-touch-slot{flex:1}
     .z4-more{min-width:44px;height:44px;margin-block:-9px}
     .zero-touch-slot{height:44px;width:100%}
-    .zero-touch-slot>select.ctl-select {height:32px!important;min-height:32px!important;padding:0 23px 0 7px!important;background:var(--bg-surface)!important;border:1px solid var(--border)!important;border-radius:8px!important;max-width:100%;line-height:1.4!important}
-    .zero-touch-slot>.zero-touch-open{border:none!important;box-shadow:none!important;background:transparent!important;padding:0 5px!important}
+    .zero-touch-slot>select.ctl-select {height:32px!important;min-height:32px!important;padding:0 33px 0 9px!important;background:var(--bg-surface)!important;border:1px solid var(--border)!important;border-radius:8px!important;max-width:100%;line-height:1.4!important}
+    .zero-touch-slot>.zero-touch-open{border:none!important;box-shadow:none!important;background:transparent!important;padding:0 10px!important}
     .mg-editor .zero-touch-slot>select.ctl-select{height:44px!important}
     .dialog-card{max-height:min(93dvh,100%);padding-bottom:env(safe-area-inset-bottom,0px)}
     .dialog-card .form-grid-2{grid-template-columns:minmax(0,1fr)}
@@ -525,12 +525,12 @@
     #zero-layer-root #zero-overview :is(.pick-preset,.placement) .zero-choice{background:var(--bg-surface)}
     #zero-layer-root #zero-overview .zero-choice span{color:var(--ink-primary);font-weight:500}
     #zero-layer-root #zero-overview .pick-preset .zero-choice span{font-weight:600}
-    #zero-layer-root #zero-overview .zero-choice:focus-visible{outline:0!important;border-color:var(--accent)!important}
+    #zero-layer-root #zero-overview .zero-choice:focus-visible{outline:0!important}
     #zero-layer-root #zero-overview .placement .zero-choice{min-width:130px;max-width:170px}
     #zero-layer-root #zero-overview .workspace[data-tab=check] .control-bar .zero-choice{flex:0 1 220px}
 }
 
-#zero-layer-root #zero-preset-manager-panel.zero-pc .zero-tabs-nav .zero-tab-link.active{background:transparent!important}
+#zero-layer-root #zero-preset-manager-panel.zero-pc .zero-tabs-nav .zero-tab-link.active{background:var(--zg-active,transparent)!important;border-radius:10px}
 
 @layer zero-page-mode {
     #zero-layer-root .zero-panel-body.z4-active>.zero-tab-content{display:none!important}

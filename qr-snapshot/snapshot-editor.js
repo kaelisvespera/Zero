@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.24";
-import { buildGroupedLayout } from "./entry-layout.js?v=1.1.24";
-import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.24";
-import { presetOrderIds } from "./shared-groups.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { GroupManager, PresetManager, SnapshotManager, UiStateManager } from "./state.js?v=1.1.25";
+import { buildGroupedLayout } from "./entry-layout.js?v=1.1.25";
+import { rowBlocks } from "../preset-manager/row-blocks.js?v=1.1.25";
+import { presetOrderIds } from "./shared-groups.js?v=1.1.25";
 const pending = new WeakMap();
 let editingPanel;
 export function pendingEdits(snap) {

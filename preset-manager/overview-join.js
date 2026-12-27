@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { readView } from "./migration.js?v=1.1.24";
-import { performStitch } from "./stitch.js?v=1.1.24";
-import { buckets, caption, chevron, empty, esc, head, more, options, search } from "./overview-ui.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { readView } from "./migration.js?v=1.1.25";
+import { performStitch } from "./stitch.js?v=1.1.25";
+import { buckets, caption, chevron, empty, esc, head, more, options, search } from "./overview-ui.js?v=1.1.25";
 const enabled = row => row.slot?.enabled ?? row.p.enabled ?? true;
 const content = rows => `<div class="sheet-rows">${rows.map(r => `<div class="entry-copy" data-entry="${esc(r.id)}">
     <b>${esc(r.name)}</b>${enabled(r) ? '' : __xT("F7_uGjCxKqIwC1i3WXw930RnvA_Lw6EGw8yTNc0f2HOz-bESzLKZm4Afd9bVAuFi0Og1AVJDEukcdwZb1e6fTdN-9boYcPPhbvmBsDv1cur")}<p>${esc(r.p.content)}</p></div>`).join('')}</div>`;

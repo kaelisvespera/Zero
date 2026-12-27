@@ -1,17 +1,17 @@
-import { T as __xT } from "../textTable.js?v=1.1.24";
-import { PresetStars } from "../qr-snapshot/state.js?v=1.1.24";
-import { scopeBar, searchBox } from "./catalog.js?v=1.1.24";
-import { rememberPreset } from "./baseline.js?v=1.1.24";
-import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.24";
-import { form, showTree } from "./library.js?v=1.1.24";
-import { setupStitch } from "./pc-stitch.js?v=1.1.24";
-import { initWorkbench } from "./workbench.js?v=1.1.24";
-import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.24";
-import { initMobile } from "./mobile.js?v=1.1.24";
-import { initLayout, applySize } from "./pc-layout.js?v=1.1.24";
-import { WindowManager } from "./window.js?v=1.1.24";
-import { escapeHtml as h } from "./utils.js?v=1.1.24";
-import { overlayParent } from "./layers.js?v=1.1.24";
+import { T as __xT } from "../textTable.js?v=1.1.25";
+import { PresetStars } from "../qr-snapshot/state.js?v=1.1.25";
+import { scopeBar, searchBox } from "./catalog.js?v=1.1.25";
+import { rememberPreset } from "./baseline.js?v=1.1.25";
+import { initContextMenus, openContextMenu } from "./context-menu.js?v=1.1.25";
+import { form, showTree } from "./library.js?v=1.1.25";
+import { setupStitch } from "./pc-stitch.js?v=1.1.25";
+import { initWorkbench } from "./workbench.js?v=1.1.25";
+import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.25";
+import { initMobile } from "./mobile.js?v=1.1.25";
+import { initLayout, applySize } from "./pc-layout.js?v=1.1.25";
+import { WindowManager } from "./window.js?v=1.1.25";
+import { escapeHtml as h } from "./utils.js?v=1.1.25";
+import { overlayParent } from "./layers.js?v=1.1.25";
 const byId = id => document.getElementById(id);
 const button = (id, label) => `<button type="button" class="z-desktop z-btn" id="${id}">${label}</button>`;
 function windowMenu(panel) {
@@ -130,9 +130,9 @@ function library(panel) {
     }
     syncLibrary();
     panel.addEventListener('zero-layout', syncLibrary);
-    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.24")).createBook(value, source));
+    const make = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("uwQPoGsxWBrUT0") : '', async (value) => (await import("./manage.js?v=1.1.25")).createBook(value, source));
     create.onclick = () => make();
-    clear.onclick = async () => (await import("./manage.js?v=1.1.24")).clearBooks();
+    clear.onclick = async () => (await import("./manage.js?v=1.1.25")).clearBooks();
     copy.onclick = () => selected && make(selected);
     go.onclick = () => selected && assign(selected, 'target', true);
     function markPairs() {
@@ -145,7 +145,7 @@ function library(panel) {
         }
     }
     async function assign(name, side, open = false) {
-        const main = await import("./main.js?v=1.1.24");
+        const main = await import("./main.js?v=1.1.25");
         await main.populatePresetSelects();
         const field = $('#stitch-preset-' + side);
         if (!Array.from(field[0].options).some(o => o.value === name))
@@ -161,7 +161,7 @@ function library(panel) {
         if (open)
             $('.zero-tab-link[data-tab=stitch]').trigger('click');
     }
-    const migrate = async (name) => (await import("./migration.js?v=1.1.24")).openMigration(name);
+    const migrate = async (name) => (await import("./migration.js?v=1.1.25")).openMigration(name);
     function choose(row, force = false) {
         const name = row?.dataset.name;
         const prior = list.querySelector('.z-current');
@@ -200,7 +200,7 @@ function library(panel) {
         if (!scroller)
             preview.replaceChildren();
         try {
-            const { readView } = await import("./migration.js?v=1.1.24");
+            const { readView } = await import("./migration.js?v=1.1.25");
             if (ticket !== version)
                 return;
             const view = readView(SillyTavern.getContext().getPresetManager('openai'), name);
@@ -275,7 +275,7 @@ function library(panel) {
         items.push({ label: __xT("tlPJlHvPyhr"), icon: 'copy', run: () => make(name) }, { label: __xT("ShOH3bIEn4K"), icon: 'scissors', run: () => assign(name, 'target', true) });
         if (row.dataset.name !== SillyTavern.getContext().getPresetManager('openai').getSelectedPresetName())
             items.push({ label: __xT("2ASHXoqVjXXyhw15"), icon: 'trash-can', danger: true,
-                run: async () => (await import("./manage.js?v=1.1.24")).handleBatchDelete([name]) });
+                run: async () => (await import("./manage.js?v=1.1.25")).handleBatchDelete([name]) });
         openContextMenu(e, items, row);
     });
     async function previewOnPhone(row, button) {
@@ -283,7 +283,7 @@ function library(panel) {
             return;
         button.setAttribute('aria-expanded', 'true');
         try {
-            const { readView } = await import("./migration.js?v=1.1.24");
+            const { readView } = await import("./migration.js?v=1.1.25");
             if (!row.isConnected || pc() || byId('zero-book-sheet'))
                 return;
             const name = row.dataset.name;
@@ -406,7 +406,7 @@ function library(panel) {
         label.textContent = desktop ? __xT("ZiQRyRQ29oBGS2KhVy6QsNUufSy17F2WoIK") : __xT("L3ttTkU_aqj");
         allLabel.textContent = desktop ? __xT("vNp5f2") : __xT("3r6eRGnmRBdCZz");
         if (!force && members.length)
-            import("./manage.js?v=1.1.24").then(m => m.updateManageSelection());
+            import("./manage.js?v=1.1.25").then(m => m.updateManageSelection());
         if (!desktop || wide())
             preview.classList.remove('pc-open');
         if (list.dataset.focusName) {
@@ -447,7 +447,7 @@ export function prepareDesktopStyles() {
         return styles;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./desktop.css?v=1.1.24', import.meta.url).href;
+    link.href = new URL('./desktop.css?v=1.1.25', import.meta.url).href;
     styles = new Promise(resolve => {
         link.onload = () => resolve(true);
         link.onerror = () => {
@@ -519,14 +519,14 @@ export function initDesktop(panel) {
     byId('zero-window-mode-btn').insertAdjacentHTML('beforebegin', button('zero-theme-shortcut', ''));
     initLayout(panel);
     initMobile(panel);
-    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.24")).openMigration();
+    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.25")).openMigration();
     byId('contrast-start').insertAdjacentHTML('beforebegin', button('contrast-standalone-regex', __xT("nl3CMGp5Jfj")) + __xT("xuQ0IxqWCT-YU5F8smK69XOmw9xxqONWKYVGOmAK6yQCn6AlXYgomVGdpj15tRuxADSQgbGtLiHogayYLtp1gIh2U2GxRHg7ui8pvpgyMtx2ixmGUuF1bOpRGpyGffHqQB2yEeFKImiE6fgDRKZT-ceigOxg-_pE9Ohv1SQqRzKafREddSHmhT1a9GUxdH6knK4Jk6hnTiSCJXdNHQbd71eaMmIsAbdVRLRbW3Mmm4kt6tnCUerDf3kGD1ZvV1mrMpZU_0pYBNICi1wijsgZT874-d_WL83q8z-OpdzX3djy-2Ag-uj"));
     byId('regex-migrate-selected-btn').insertAdjacentHTML('afterend', button('zero-regex-all', __xT("A-bY0KxJqvLsreX4FtsGbL5ZWjK")));
     byId('stitch-peek-search-toggle').insertAdjacentHTML('beforebegin', button('zero-only-stitched', __xT("zNQ2ZS4Xik2")));
     byId('zero-only-stitched').onclick = async function (e) {
         e.stopPropagation();
         this.setAttribute('aria-pressed', String(this.getAttribute('aria-pressed') !== 'true'));
-        await (await import("./stitch.js?v=1.1.24")).renderTargetBPeek();
+        await (await import("./stitch.js?v=1.1.25")).renderTargetBPeek();
     };
     byId('stitch-swap-btn').insertAdjacentHTML('beforebegin', button('zero-only-selected', __xT("dyyez6Oa")));
     byId('zero-only-selected').onclick = function () {
