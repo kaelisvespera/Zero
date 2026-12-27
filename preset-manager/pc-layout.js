@@ -1,10 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { glyph } from "./catalog.js?v=1.1.25";
-import { createPickers } from "./migration-picker.js?v=1.1.25";
-import { installCheckControls } from "./pc-inspect.js?v=1.1.25";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.25";
-import { ThemeManager } from "./theme.js?v=1.1.25";
-import { WindowManager } from "./window.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { glyph } from "./catalog.js?v=1.1.26";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.26";
+import { ThemeManager } from "./theme.js?v=1.1.26";
+import { WindowManager } from "./window.js?v=1.1.26";
 const paths = {
     "stitch": "M4 5h4c6 0 4 14 10 14h3m-4-4 4 4-4 4M4 19h4c1 0 2-1 3-3m3-8c1-2 2-3 4-3h3M17 1l4 4-4 4",
     "diff": "M12 3v18M9 5H4v14h5m6-14h5v14h-5",
@@ -100,7 +98,7 @@ function mountSettings(panel, changeTone) {
     });
     defaults.onclick = async () => {
         if (confirm(__xT("SSV2DpTWmzHrPWDKEKJLVwrS2an5NMR8oLJc7Fop4y8fv0CP0VF7PzVeiTI4aiW5_Kog3QPffS250FLcBjYaDwiw_BFhtJcGey8B6g5urxHWYJur"))) {
-            (await import("./main.js?v=1.1.25")).resetPreferences();
+            (await import("./main.js?v=1.1.26")).resetPreferences();
             changeTone('paper');
             syncMode();
         }
@@ -231,57 +229,6 @@ function mountSettings(panel, changeTone) {
 export function initLayout(panel) {
     const nav = panel.querySelector('.zero-tabs-nav');
     nav.insertAdjacentHTML('beforeend', `<span class="pc-brand">${logo}${__xT("jLDvefdHHMnX1I_QXmM7--6_mZQJZzxJ-C6vsgXGFO7n6jHgJlHu6ZaIp6KcZMFha4xpkKuhvM1sIJ96XBpkGgB0LHdzDXET5grmeK")}`);
-    installCheckControls(panel);
-    id('regex-list').insertAdjacentHTML('afterend', '<aside id="pc-regex-aside"></aside>');
-    const regexTab = id('zero-tab-regex');
-    const columns = document.createElement('div');
-    columns.className = 'pc-regex-columns';
-    regexTab.append(columns);
-    columns.append(id('regex-list'), id('pc-regex-aside'));
-    const pickers = createPickers(id('zero-layer-root'), true, { enabled: () => panel.classList.contains('zero-pc') });
-    const controls = panel.querySelectorAll('#regex-preset-source,#regex-preset-target,#stitch-preset-source,#stitch-preset-target,#contrast-preset-a,#contrast-preset-b,#check-preset-select');
-    for (const field of controls)
-        pickers.attach(field);
-    panel.syncPresetPickers = pickers.sync;
-    panel.dismissPresetPicker = pickers.dismiss;
-    const syncPickers = () => {
-        pickers.dismiss();
-        for (const field of controls) {
-            field.hidden = panel.classList.contains('zero-pc');
-        }
-        pickers.sync();
-    };
-    syncPickers();
-    panel.addEventListener('zero-layout', syncPickers);
-    window.addEventListener('resize', () => pickers.dismiss());
-    new ResizeObserver(() => {
-        if (!panel.classList.contains('zero-pc') || regexTab.classList.contains('zero-tab-inactive') || panel.clientWidth < 850 || !regexTab.offsetWidth)
-            return;
-        if (!id('pc-regex-work') && !id('zero-regex-lab')) {
-            regexTab.querySelector('.pc-current .z-test-rule, .zero-regex-row:first-child .z-test-rule')?.click();
-        }
-    }).observe(regexTab);
-    panel.addEventListener('click', e => {
-        if (!e.target.closest('.zero-tab-link:not(.active),#zero-history-undo,#zero-history-redo,#regex-refresh-btn,#regex-swap-btn,#zero-regex-all,#regex-migrate-selected-btn,.zero-regex-single-migrate-btn,.zero-regex-single-import-btn,.zero-regex-bind-prompts-btn'))
-            return;
-        const lab = id('pc-regex-work');
-        if (lab && !lab.mayLeave()) {
-            e.stopImmediatePropagation();
-            e.preventDefault();
-        }
-    }, true);
-    for (const select of regexTab.querySelectorAll('select')) {
-        let previous;
-        select.addEventListener('focus', () => previous = select.value);
-        select.addEventListener('change', e => {
-            const lab = id('pc-regex-work');
-            if (lab && !lab.mayLeave()) {
-                select.value = previous;
-                e.stopImmediatePropagation();
-            }
-            previous = select.value;
-        }, true);
-    }
     const actions = id('zero-history-undo').parentElement;
     actions.classList.add('pc-tools');
     const toolIcons = { 'zero-history-undo': 'undo', 'zero-history-redo': 'redo', 'zero-window-reset-btn': 'reset',
@@ -295,7 +242,7 @@ export function initLayout(panel) {
     }
     paintWindow();
     new MutationObserver(paintWindow).observe(win, { childList: true });
-    const theme = id('zero-theme-shortcut');
+    const commands = id('zero-page-tools');
     const mobileSkin = document.createElement('label');
     mobileSkin.className = 'zm-skin';
     mobileSkin.innerHTML = `${__xT("KyqirwAf-5pucNM3DREji8iMIisWfUQmhN05AufIJzKUNgNUqA022PqZH6aTn66C_gFIQtixCkLMKgG_8yH9-a6vCnj6reemlAgDatvbhf0Ss4vJecgjnFi-qMVpQv5GKESaOmSoddJt7N21E_p8e9GKJRBWoJNG")}${Object.entries(tones).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
@@ -351,20 +298,20 @@ export function initLayout(panel) {
         el.title = title;
         el.setAttribute('aria-label', title);
         el.innerHTML = glyph(svg);
-        theme.before(el);
+        commands.before(el);
         return el;
     }
     const logButton = shortcut('log', __xT("o3BgK5E8xf1"), historyPath);
     logButton.hidden = UiStateManager.get().enablePresetOpLog === false;
     logButton.onclick = async () => {
-        const qr = await import("../qr-snapshot/ui.js?v=1.1.25");
+        const qr = await import("../qr-snapshot/ui.js?v=1.1.26");
         const pm = window.SillyTavern?.getContext?.()?.getPresetManager?.('openai');
         if (panel.isConnected)
             qr.openOpLogModal(pm?.getSelectedPresetName?.());
     };
     const camera = shortcut('snapshot', __xT("KJDGgY_C3YA"), paths.snapshot);
     camera.onclick = async () => {
-        const [main, qr] = await Promise.all([import("./main.js?v=1.1.25"), import("../qr-snapshot/ui.js?v=1.1.25")]);
+        const [main, qr] = await Promise.all([import("./main.js?v=1.1.26"), import("../qr-snapshot/ui.js?v=1.1.26")]);
         main.closePanel();
         if (panel.style.opacity === '0')
             await qr.openUI();
@@ -402,8 +349,6 @@ export function initLayout(panel) {
         if (panel.dataset.skin !== tone) {
             panel.dataset.skin = tone;
             host.dataset.pcSkin = tone;
-            theme.innerHTML = icon(tone === 'night' ? 'sun' : 'moon');
-            theme.title = tone === 'night' ? __xT("0a0MDgdBXhj") : __xT("0a0MDvHBXhj");
         }
         if (!mobile)
             host.removeAttribute('data-mobile');
@@ -412,9 +357,9 @@ export function initLayout(panel) {
         const select = mobile ? field : panel.querySelector('.pc-skin select');
         if (select)
             select.value = tone;
-        mobileSkin.syncPickers?.();
     }
     panel.applyTone = changeTone;
+    panel.toggleTone = () => changeTone(panel.dataset.skin === 'night' ? 'paper' : 'night');
     const syncSkin = () => {
         const mobile = !panel.classList.contains('zero-pc');
         if (panel.mobileSkin === mobile)
@@ -428,7 +373,6 @@ export function initLayout(panel) {
     };
     panel.addEventListener('zero-layout', syncSkin);
     syncSkin();
-    theme.onclick = () => changeTone(panel.dataset.skin === 'night' ? 'paper' : 'night');
     for (const key of ['select', 'bgurl', 'opacity'])
         id('zero-setting-theme-' + key).addEventListener('input', () => {
             if (panel.classList.contains('zero-pc'))
@@ -437,22 +381,5 @@ export function initLayout(panel) {
     const sync = mountSettings(panel, changeTone);
     panel.addEventListener('zero-layout', () => { paintTabs(panel); sync(); });
     panel.addEventListener('zero-settings-ready', sync);
-    for (const [key, path] of Object.entries({
-        'stitch-swap-btn': 'swap', 'stitch-mode-toggle': 'checklist', 'stitch-search-toggle': 'search', 'stitch-peek-search-toggle': 'search',
-        'contrast-search-toggle': 'search', 'contrast-diff-only-toggle': 'filter', 'manage-manual-matches': 'settings',
-        'contrast-summary-btn': 'summary', 'regex-migrate-selected-btn': 'export', 'regex-swap-btn': 'swap', 'regex-refresh-btn': 'reset', 'check-refresh-btn': 'reset',
-        'regex-select-all': 'checklist', 'regex-select-invert': 'swap', 'regex-select-range': 'diff'
-    })) {
-        const el = id(key);
-        el.classList.add('pc-glyph');
-        el.insertAdjacentHTML('afterbegin', icon(path));
-    }
-    for (const key of ['stitch', 'regex', 'contrast']) {
-        const setup = panel.querySelector('.' + key + '-setup');
-        for (const [index, text] of [__xT("g7VHnidywCW"), __xT("gyVHnDQ-cv2")].entries()) {
-            const label = setup.children[index].querySelector('span');
-            label.insertAdjacentHTML('afterend', '<b class="z-desktop pc-tag">' + text + '</b>');
-        }
-    }
     sync();
 }

@@ -1,89 +1,13 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { getPresetPrompts, escapeHtml, debounce, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.25";
-import { overlayParent } from "./layers.js?v=1.1.25";
-import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.25";
-import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.25";
-import { rowBlocks } from "./row-blocks.js?v=1.1.25";
-import { openQuickEditor } from "./editor.js?v=1.1.25";
-import { scopeBar, glyph } from "./catalog.js?v=1.1.25";
-import { groupComparison } from "./result-groups.js?v=1.1.25";
-import { textDiff } from "./text-diff.js?v=1.1.25";
-import { prepareDiff, attachDiff, renderDiffRows, previews } from "./pc-work.js?v=1.1.25";
-import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.25";
-import { highlightText as highlightTextUtil } from "../qr-snapshot/search-util.js?v=1.1.25";
-let isRestoringContrastScroll = false;
-function phoneCompare(list) {
-    if (list.phoneCompare)
-        return list.phoneCompare;
-    const search = document.getElementById('contrast-search-container');
-    const field = document.getElementById('contrast-search-input');
-    field.placeholder = __xT("L619Y9sf0LFHnSPW");
-    field.classList.add('zc-search');
-    const toggle = document.getElementById('contrast-search-toggle');
-    toggle.title = __xT("vxL0rkvFgm6MFbpx");
-    toggle.setAttribute('aria-label', __xT("vxL0rkvFgm6MFbpx"));
-    toggle.setAttribute('aria-expanded', 'false');
-    const scopes = scopeBar([['all', __xT("vNFnf2")], ['changed', __xT("2i5mAbto")], ['onlyA', __xT("dygOliiT")], ['onlyB', __xT("dygOliMT")], ['same', __xT("83wYW2")]], () => {
-        if (localStorage.getItem('zero_contrast_diff_only') === 'true') {
-            localStorage.setItem('zero_contrast_diff_only', 'false');
-            const diff = document.getElementById('contrast-diff-only-toggle');
-            diff.setAttribute('aria-pressed', 'false');
-            diff.style.removeProperty('background');
-            diff.style.removeProperty('color');
-            diff.style.removeProperty('border-color');
-        }
-        list.filterPhone?.();
-        restoreScroll();
-    });
-    scopes.classList.add('zc-diff-scopes');
-    search.before(scopes);
-    const foot = document.createElement('div');
-    foot.className = 'zc-compare-foot';
-    foot.innerHTML = __xT("pm7R_Dh_4nECdR-YckxBGhC-AFzjnfFQ6sM2rfDNgDLMsRCzU_a6IwJvd7d_D2iRhwev7R5XBFykMYkJBbfwJkDYJwbBMPWT7_dH8pxumk_C5D5hRY6jidRJYtxs0Yi7n6FDV2gR4qfP08bYgljkYR2ZckBkT-d5MClQKy56ZyZS95Mp_PdpWiioZhG6Y7OkE2F1jtjQpKXF-vwP43h90-5W7KdFgqh3AvAGfBEAlBIT_7PKDEZ8mppDwThPZsaW5LfV0Xibpo6X8z");
-    list.after(foot);
-    const [choose, preview] = foot.children;
-    const update = n => {
-        choose.textContent = __xT("2idx-_lT") + n + __xT("3Fx08Tll") + (n ? __xT("OkjP-z") : __xT("vNp5f2"));
-        preview.disabled = !n;
-    };
-    update(0);
-    return list.phoneCompare = { scopes, choose, preview, update };
-}
-function scrollScope() {
-    const tab = document.querySelector('.zero-pc #zero-tab-contrast');
-    if (tab)
-        return tab.querySelector('.zero-sub-tab.active')?.dataset.sub || 'all';
-    return 'phone-' + (document.getElementById('contrast-list')?.phoneCompare?.scopes.value || 'all');
-}
-export function initScroll() {
-    const saveScrollDebounced = debounce((scrollTop) => {
-        const nameA = $('#contrast-preset-a').val();
-        const nameB = $('#contrast-preset-b').val();
-        const sub = scrollScope();
-        if (nameA || nameB) {
-            localStorage.setItem(`zero_scroll_contrast_${nameA}_${nameB}_${sub}`, scrollTop);
-        }
-    }, 150);
-    $('#contrast-list').off('scroll.zero-contrast').on('scroll.zero-contrast', function () {
-        if (isRestoringContrastScroll)
-            return;
-        saveScrollDebounced($(this).scrollTop());
-    });
-}
-export function restoreScroll() {
-    const nameA = $('#contrast-preset-a').val();
-    const nameB = $('#contrast-preset-b').val();
-    const sub = scrollScope();
-    if (nameA || nameB) {
-        const savedScroll = localStorage.getItem(`zero_scroll_contrast_${nameA}_${nameB}_${sub}`) || 0;
-        const $list = $('#contrast-list');
-        isRestoringContrastScroll = true;
-        $list.scrollTop(savedScroll);
-        setTimeout(() => {
-            isRestoringContrastScroll = false;
-        }, 50);
-    }
-}
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { getPresetPrompts, escapeHtml, savePresetWithoutRegexToast, syncBoundRegexOnPromptToggle } from "./utils.js?v=1.1.26";
+import { overlayParent } from "./layers.js?v=1.1.26";
+import { touchLayout } from "./touch-picker.js?v=1.1.26";
+import { createPickers, popupChoices } from "./migration-picker.js?v=1.1.26";
+import { openQuickEditor } from "./editor.js?v=1.1.26";
+import { textDiff } from "./text-diff.js?v=1.1.26";
+import { prepareDiff } from "./pc-work.js?v=1.1.26";
+const refreshComparison = () => document.getElementById('zero-preset-manager-panel')?.overview?.refresh();
+import { GroupManager, zeroTranslate, HistoryManager, getStringSimilarityFromInfos, getBigrams } from "../qr-snapshot/state.js?v=1.1.26";
 function getPromptGroupName(presetName, identifier) {
     if (!presetName || !identifier)
         return __xT("NKklG9u4");
@@ -130,7 +54,7 @@ export async function showManualLinksManager() {
     const links = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
     const key = `${nameA}::${nameB}`;
     const pairLinks = links[key] || {};
-    const pc = !!document.querySelector('.zero-pc #contrast-list');
+    const pc = !!document.querySelector('#zero-preset-manager-panel.zero-pc');
     if (!nameA || !nameB || nameA === nameB)
         return toastr.info(__xT("Vn0cOo9RH4-hm62lHa5_O_1A6z1"));
     if (!pc && Object.keys(pairLinks).length === 0) {
@@ -139,9 +63,11 @@ export async function showManualLinksManager() {
     }
     const promptsA = await getPresetPrompts(nameA);
     const promptsB = await getPresetPrompts(nameB);
+    const byIdA = new Map(promptsA.map(p => [String(p.identifier), p]));
+    const byIdB = new Map(promptsB.map(p => [String(p.identifier), p]));
     const rows = Object.entries(pairLinks).map(([idA, idB]) => {
-        const pA = promptsA.find(p => p.identifier === idA);
-        const pB = promptsB.find(p => p.identifier === idB);
+        const pA = byIdA.get(idA);
+        const pB = byIdB.get(idB);
         const nameA_str = pA ? (pA.name || pA.identifier) : idA;
         const nameB_str = pB ? (pB.name || pB.identifier) : idB;
         return `
@@ -190,7 +116,7 @@ export async function showManualLinksManager() {
             links[key] = { ...next, [a]: b };
             localStorage.setItem('zero_manual_links', JSON.stringify(links));
             $('#links-manager-modal').remove();
-            performAutoMatch(true);
+            refreshComparison();
         };
     }
     $('#links-manager-modal').on('click', function (e) {
@@ -210,31 +136,17 @@ export async function showManualLinksManager() {
         $(this).parent().remove();
         if (Object.keys(pairLinks).length === 0)
             $('#links-manager-modal').remove();
-        performAutoMatch();
+        refreshComparison();
     });
     $('#clear-all-links').on('click', () => {
         HistoryManager.record();
         delete links[key];
         localStorage.setItem('zero_manual_links', JSON.stringify(links));
         $('#links-manager-modal').remove();
-        performAutoMatch(true);
+        refreshComparison();
     });
     $('#close-links-manager').on('click', () => $('#links-manager-modal').remove());
 }
-let _contrastCache = {
-    key: null,
-    matched: null,
-    onlyA: null,
-    onlyB: null,
-    allItems: null,
-    manualMatched: null
-};
-export function clearContrastCache() {
-    _contrastCache = { key: null, matched: null, onlyA: null, onlyB: null, allItems: null, manualMatched: null };
-}
-window.addEventListener('zero-content-updated', () => {
-    clearContrastCache();
-});
 export async function compareEntries(nameA, nameB, signal) {
     const promptsA = await getPresetPrompts(nameA);
     const promptsB = await getPresetPrompts(nameB);
@@ -362,380 +274,6 @@ export async function compareEntries(nameA, nameB, signal) {
     });
     prepareDiff(allItems, nameA, nameB, hasPromptDifference);
     return { promptsA, promptsB, allItems };
-}
-export async function performAutoMatch(forceRefresh = false) {
-    const nameA = $('#contrast-preset-a').val();
-    const nameB = $('#contrast-preset-b').val();
-    const $list = $('#contrast-list');
-    if (nameA === nameB || (!nameA && !nameB)) {
-        window.zero_contrast_allItems = [];
-        if ($list.closest('.zero-pc').length)
-            renderMatchResults([], [], [], []);
-        else if ($list.length) {
-            const list = $list[0];
-            const ui = phoneCompare(list);
-            delete list.phoneChoice;
-            list.disposeDiffRows?.();
-            delete list.filterPhone;
-            ui.choose.onclick = ui.preview.onclick = null;
-            ui.scopes.counts(0, 0, 0, 0, 0);
-            ui.update(0);
-            delete $list[0].compareView;
-            $list[0].onchange = null;
-            $list.html(`<p style="text-align: center; opacity: 0.5; margin-top: 20px;">${nameA ? __xT("4Zpx3RYRkneX3rOGFAFnnpO35VrDbDReP2jAbK") : __xT("VYrnpagyDLvkNeSxJBwjlqox")}</p>`);
-        }
-        if (nameA)
-            toastr.info(__xT("4Zpx3RYRkneX3rOGFAFnnpO35VrDbDReP2jAbK"));
-        return;
-    }
-    const cacheKey = `${nameA}::${nameB}`;
-    if (!forceRefresh && _contrastCache.key === cacheKey && _contrastCache.allItems) {
-        window.zero_contrast_allItems = _contrastCache.allItems;
-        renderMatchResults(_contrastCache.matched, _contrastCache.onlyA, _contrastCache.onlyB, _contrastCache.allItems, _contrastCache.manualMatched);
-        restoreScroll();
-        return;
-    }
-    if (!$list[0]?.compareView)
-        $list.html(__xT("mKbWebn4bLq-9vVRBnSQfaCaGCAuBr1imIagMNui-fUmfxOxisHeamYmKxRLIS_zFX6jKn8fvMyKJXBsU_9jeZ4JicRIa0cBHqsTCQqSAcp8qjyhIiAIHYqSpcs9O9upe6RU0dAGpt8Pjs_djrPjQgTa7wagRoHEjSrZqySWHaF4gGSKfOxC2n5aENYkPKBoRUjzuccndUjjhbGIkEOdyzKHpfLWZclYa5GyFyhwfaqxKgOjks0I6_MJXXpY4VQfRLUoxz2Emxj"));
-    try {
-        const { promptsA, allItems } = await compareEntries(nameA, nameB);
-        const query = $('#contrast-search-input').val()?.trim();
-        const queryLower = query?.toLowerCase();
-        let filteredItems = allItems;
-        const pc = $list.closest('.zero-pc').length > 0;
-        if (queryLower && !pc) {
-            const activeFilters = [];
-            $('.contrast-search-filter-badge.active').each(function () {
-                activeFilters.push($(this).data('filter'));
-            });
-            filteredItems = allItems.filter(item => {
-                const matchPromptWithFilters = (p) => {
-                    if (!p)
-                        return false;
-                    const name = activeFilters.includes('name') ? (p.name || p.identifier || '').toLowerCase() : '';
-                    const content = activeFilters.includes('content') ? (p.content || '').toLowerCase() : '';
-                    const note = activeFilters.includes('note') ? (p.fav_note || '').toLowerCase() : '';
-                    const origin = activeFilters.includes('origin') ? (p.fav_origin_preset || '').toLowerCase() : '';
-                    return (name && name.includes(queryLower)) ||
-                        (content && content.includes(queryLower)) ||
-                        (note && note.includes(queryLower)) ||
-                        (origin && origin.includes(queryLower));
-                };
-                return matchPromptWithFilters(item.a) || matchPromptWithFilters(item.b);
-            });
-        }
-        const matched = filteredItems.filter(i => i.type === 'matched');
-        const manualMatched = filteredItems.filter(i => i.type === 'manual');
-        const onlyA = filteredItems.filter(i => i.type === 'onlyA');
-        const onlyB = filteredItems.filter(i => i.type === 'onlyB');
-        const positions = new Map(promptsA.map((p, i) => [p.identifier, i]));
-        const orderedItems = pc ? filteredItems.slice().sort((x, y) => (positions.get(x.idA) ?? Infinity) - (positions.get(y.idA) ?? Infinity)) : [...matched, ...manualMatched, ...onlyA, ...onlyB];
-        window.zero_contrast_allItems = orderedItems;
-        renderMatchResults(matched, onlyA, onlyB, orderedItems, manualMatched, allItems);
-    }
-    catch (e) {
-        console.error('[Zero] Auto match failed:', e);
-        $list.html(__xT("rQtjUxbJpJEK5CkEz_LD8sQEJjfRZHmYXgQeZWExwjKDSy5pVxd9Kh42sFoDPvlbYi8A2D9AkJMC-8hCK4pJ9wUbK4hGCGu-geA8-g9vWc_IWPXyj2xdUvTxLgmqObsGwErpACH_xcw1QOHyHfuVNPlk9pWRvGQNQnCj7-zjlGBx2bWPsyWmf7e311rLri8ZVXObEjoh1XtIHVXTIxdNPK"));
-    }
-}
-function mobilePreviews(list, items) {
-    const slots = list.querySelectorAll('.zm-diff');
-    if (!slots.length)
-        return;
-    const fill = slot => {
-        const pair = previews(items[slot.closest('.contrast-row').dataset.index], true);
-        slot.innerHTML = '<div><b>A</b><span>' + pair.A + '</span></div><div><b>B</b><span>' + pair.B + '</span></div>';
-    };
-    if (!window.IntersectionObserver) {
-        slots.forEach(fill);
-        return;
-    }
-    const observer = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-            if (!entry.isIntersecting || !list.contains(entry.target))
-                continue;
-            observer.unobserve(entry.target);
-            fill(entry.target);
-        }
-    }, { root: list, rootMargin: '160px 0px' });
-    slots.forEach(slot => observer.observe(slot));
-    list.disposeDiffRows = () => { observer.disconnect(); delete list.disposeDiffRows; };
-}
-export function renderMatchResults(matched, onlyA, onlyB, allItems, manualMatched = [], unfiltered = allItems) {
-    const $list = $('#contrast-list');
-    const list = $list[0];
-    if (!list)
-        return;
-    const desktop = $list.closest('.zero-pc').length > 0;
-    const presetA = $('#contrast-preset-a').val(), presetB = $('#contrast-preset-b').val();
-    const scope = JSON.stringify([desktop, presetA, presetB]);
-    const previous = list.compareView;
-    const same = previous?.scope === scope;
-    const top = same ? list.scrollTop : null;
-    const choices = new Set();
-    for (const item of unfiltered) {
-        item.pairId = JSON.stringify([item.idA, item.idB]);
-        if (same && previous.choices.has(item.pairId))
-            choices.add(item.pairId);
-    }
-    list.compareView = { scope, choices };
-    list.disposeDiffRows?.();
-    $list.empty();
-    const query = $('#contrast-search-input').val()?.trim();
-    const queryLower = query?.toLowerCase();
-    const activeFilters = [];
-    if (queryLower) {
-        $('.contrast-search-filter-badge.active').each(function () {
-            activeFilters.push($(this).data('filter'));
-        });
-    }
-    if (desktop)
-        $list.html(renderDiffRows(allItems));
-    else {
-        const subNavHtml = __xT("B-Pe0fbI4l7JXjzZz3QNyTMESlRHZflvvf0Glv6AQvK3rSEkoWL2WFrOeAf0Nn1WMFX1iLuwK4Vfm5DtEXWHjVY0RRsJFRDBE2BYzt15cVHYYdhLQq7hUcWtVmhmiWnforFPhYEsPMQfChuhLAVuUG7x4HvkzKmhr4HYNCYZEzDvIo5n_2v0EzMPaHYzOikH_sOl_H3--GjpH7QG_Z_bV89w0DT1nrweXzgqRlxlgb_bb13pGrI8Lu41Mmtfjaq-SLfOkEzb4LEH-BT2QJ0fBmQ-dgU7rHvlEEKVwBeTUnzAuUGt1voyFn4_IQHdxmLr8780StqgvzWp_tmll78Jilw94UoKiXWqzd7BkTA0uTIpqR035yCCb0qNQnt9isA0cUC1nfsPoOEKGFmR5dIHqGLVWiLiIpT9eUoThjo6NfiXftrDfJGl07ch1Ya01zlxLw0DeT10jwJthfZS_PJZ0DBJPfiD3RhF5hkHIIYNnqA3QM79vUgvgsnRH6ptwomWarsbmgK_ppVk5cvY8UKEjtYyL5Sc102ZJZTdaG1YVUdfTj9lCiSjVNgw3ZVn6G_OpBr7Xby9_wfaxlO-SdDZvKNmsvVw-6oigtK0tNOSo-X6eHwsa8diTKOxitPk_9IgXC3AlKkckrGCQbSFMWBF-d9_NcxLr5XgPLL90Lsrusa9cplG2HqJXDdkcoQDjTfOUshnGwTR0Crjb-K3soOfeyo4Ays4UOxaia65e0ANhF64-q_y5tBkzcehkmue5Tbi6tomgUY8rfeniV4zL6NASZ63_1nIquweyUAW2tJ4tevIRII9Kul9hMpJUepTI0BWenbTGdSTX-eIr2i9jF1d0ClcRR1_cr0bj4lgmaHjYVVWx32b9bTzANBKfHGsSHdqXg-X6iNMv5auYM3Q5vpgdCCiJ2hQORq5vyLOplUPgcCTLTsPXXBvd4GVbTbXmDcedugCau2dg6A57mPaAedZVXV_RriPCRwEY0jG8XrJVnbM1MDQN8w7efjrQWqX690xACEMz9xg8DiP7nfe5ZPc74wrzx09kVqDDS49JNP8qcoifDWx-Cr8MILti717c4IJngeb4GOswxO5MjhbrAmyDzOV4j8FcGfyJW-aKfIfBEhxevXXQZNHCMaPiTRGCHCWC3VG9HonO6uh2DD1RenYrX_wslekwqx5FqLHXS0dCRW3adodLMeWuougRxNRUHOSc4ZWHjIYGE5_3S4FcbdIPujLDMNmR3fCzadP38A38tCFV1t-L9Aoyisk-vGgBoAeil8kQkHPvytt7Mqigi-nb75pEFNC4_JtcLMWTC3NJj-qwnuSXIrTHHGpy0KNLYivzTC_zL31sVQsFTDpkYI3_bijP95h7K1iCDbnCZ8AVOQ7haqUGXgoT56THbA6N7WBact_Wsb4D3vHpROc1GRfkSV3dqMzWp2nfu8klAiBTSWsyDyTQIKRZxze1KhCF6u3KefWpRGYX8HeRbZ71l8CJJDjIfjSMtNdXuRz5g4UeR-AGCgh-rMrvl7wDmYTZO-gdAr-xW3M2etHsXa4h14_kqRBnqYbT-KdbaABXfJnosQWAnONZiFZ_Lwsn8YMbbKGL8jMMSukb2O31fzjHuDn7oCgJT_meFkYBqEyRW6_OIpRY-sQWws_yK");
-        $list.append(subNavHtml);
-        const indices = new Map(allItems.map((item, i) => [item, i]));
-        const buildRow = (item) => {
-            const name = item.name;
-            const type = item.type;
-            let status = '';
-            let color = '';
-            let actions = '';
-            if (type === 'matched' || type === 'manual') {
-                const hasChange = item.kind === 'changed';
-                if (item.score !== undefined) {
-                    const pct = Math.round(item.score * 100);
-                    status = `${__xT("nkgQKLgDkZz")}${pct}% (${hasChange ? __xT("2i5mAbto") : __xT("b08fGdFp")})`;
-                }
-                else {
-                    status = hasChange ? __xT("2i5mAbto") : __xT("b08fGdFp");
-                }
-                color = hasChange ? 'var(--SmartThemeQuoteColor)' : 'inherit';
-                if (type === 'manual') {
-                    actions = `<button class="zero-icon-btn unlink-trigger" data-ida="${item.idA}${__xT("ZavSImet9NyR_m5i-ZkkZ5z-SvlIX30uTw7J3u4x7rnd7FKldfqm65jMg6yZHuE68rb9DyOgrzl66AQGkJUFMBzvvnvM0ua7z21OqIBpGGBJNYfSpAbi9n-zH6B-jpIJ5IZSwDXhwyXnIW_5-O6yv_YOaBOmRIi4yekhVY4XsbzkLvxIjcAgdRY6NqSPZr6ShTWOOK6xXOqkaFmAGUEBxQgnKzkwBG-76JLhx1ECbBXyJwvwpC0PpQul8xH2IubEko-kJO-a38_23aZfiNEfm1ku5mLPzQqlKsx9INJyEI70kXh4M6PU5X7LmXRe5Q8cUgdiU-FvvC8Z1_ZWWShm-Vl5FPAPA4Ans8l6SIxn784ycdd7TeiuXUh36dwTVdwaFnYuMLOTYSbgnSy0wKohOIEiLy2hcNp3gZwiupXPvHuY9qxs7MAZyimEegWhsqpy0mjamJZSNCFQWtstE94QKg-1WPfkgCJW")}`;
-                }
-            }
-            else if (type === 'onlyA') {
-                status = __xT("mH9qokExYPb9T0");
-                color = 'var(--SmartThemeShadowColor)';
-            }
-            else if (type === 'onlyB') {
-                status = __xT("mH9qokFxYPb9T0");
-                color = 'var(--SmartThemeQuoteColor)';
-            }
-            const isNameFilterActive = !queryLower || activeFilters.includes('name');
-            let displayName = '';
-            if ((type === 'matched' || type === 'manual') && item.a && item.b) {
-                const nameValA = item.a.name || item.a.identifier || __xT("NKAroly-");
-                const nameValB = item.b.name || item.b.identifier || __xT("NKAroly-");
-                if (nameValA !== nameValB) {
-                    const dispA = queryLower ? highlightTextUtil(nameValA, query, isNameFilterActive) : escapeHtml(nameValA);
-                    const dispB = queryLower ? highlightTextUtil(nameValB, query, isNameFilterActive) : escapeHtml(nameValB);
-                    displayName = `${dispA} <i class="fa-solid fa-arrow-right" style="opacity: 0.5; margin: 0 4px; font-size: 11px;"></i> ${dispB}`;
-                }
-            }
-            if (!displayName) {
-                displayName = queryLower ? highlightTextUtil(name || __xT("NKAroly-"), query, isNameFilterActive) : escapeHtml(name || __xT("NKAroly-"));
-            }
-            const p = item.a || item.b;
-            let metaHtml = '';
-            const hasMeta = p && (p.fav_origin_preset || p.fav_note || (Array.isArray(p.bound_regex_ids) && p.bound_regex_ids.length > 0));
-            if (hasMeta) {
-                const isOriginFilterActive = !queryLower || activeFilters.includes('origin');
-                const isNoteFilterActive = !queryLower || activeFilters.includes('note');
-                metaHtml += `<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 11px; flex-wrap: wrap;">`;
-                if (p.fav_origin_preset) {
-                    const highlightedOrigin = queryLower ? highlightTextUtil(p.fav_origin_preset, query, isOriginFilterActive) : escapeHtml(p.fav_origin_preset);
-                    metaHtml += `<span style="background: rgba(255,255,255,0.05); border: 1px solid var(--SmartThemeBorderColor); padding: 1px 6px; border-radius: 4px; font-size: 10px; display: inline-flex; align-items: center; gap: 4px;"><i class="fa-solid fa-map-pin"></i> ${highlightedOrigin}</span>`;
-                }
-                if (p.fav_note) {
-                    const highlightedNote = queryLower ? highlightTextUtil(p.fav_note, query, isNoteFilterActive) : escapeHtml(p.fav_note);
-                    metaHtml += `${__xT("Yt6bI6aS73pSi3-g7_Fqiww5OW9JSOAT74u0TCPc6ohAweoVDcfCyelAKmNUe5Bw9Ap3aTqx9EzefrBpFV7kQPpiufu-YOMtYcVwCnp7vjcbtXUEDKBY-ZGWO8cHqoVSp2pBHFVBXLf8mYk_4ito8XTm9cYAhDz3B6jeMt96TL6mcJVH30FOMdlxpFGNY7UuROAvMYJLyd7IQoKHn7aNbZk9ADe2j9sWw2MfyVY_JsL-A2U8yquwae4RrtzfCZTnrLG-nczQVemT5jjSP9ONu1ZIlRlLeRP3O4TS29uEE2dkuZD7JtxNNYg77nBd7GFfE3NOJuiVz28Lx3rtwFt-8suUqyZbBqADrV5rbByZMr62jKXQjEnrR-pe9JpDoFI-ADmmqiFNUsNYpo6TGWqiAz")}${highlightedNote}</span>`;
-                }
-                if (Array.isArray(p.bound_regex_ids) && p.bound_regex_ids.length > 0) {
-                    metaHtml += `${__xT("9T3wwcImnoP9T_qerKNO2NlNn54EwqnPV3EzLb4pGpeA6CggetlQpWLKlJkcZC_Lk12anAxHenqn1hdK5b9HSl_fO7C0Bjf1xoVIF93RHtwBefKU4XQvl6eOjzFRia7yAxKjWGepj8rtfGiXIODzwcboIkozpFPgBbo1FF45KdELSFL6XD2X0a3ZxeQA0QlzT50VYf_ToE8WNutf1q6l1-nyybpwqlIAmocNfd9261iNAyv5K5cYAcgWTMUX3g9JwBO8s_WHBRGnjir5nUl1NSiFbx9xUpxCxJ1mSozvtuduTS7C9W9rAfvG7wbH6a-7g1fwSor6C1T2FFhZML8NdQqW_YxFAYVKakq_ADpgewNHk5vQ-8Y9v60-yHj_XkYQGUN_jsXrLkYevJ2B2TIKWjwXN_D0dzi66KLWRlebx6Fw7JzB5yc09Oe2LtmKg-UuO_NQR6yUNBfn46Ydp3HMyl4tIcxS5pslivw__RNPP70QbZ3QYXnsIJEA0PVyuvolzjUTg2vCtYqAt6Gd7zpJWUZXHTGVoI5rwLO8KNzdDR52EzlwCF71pvrLkWU7etErhW2Ct6bKsOAT3427CSD9RmOn36b_U0E05dUVVRDM8SzLMogne5TEZ1GavdgEy-WqX9t5FeFU2W1")}${p.bound_regex_ids.length}${__xT("avQ61c2SODzJ1MIqid5yoHSsB6fOysFCC2G8b5Ql3hCcAOr2cf_9dMp8RlPiIouhy7i3v49IPNh5EZhIlyVjA1bgAADZ4bVgJPRI9vbHFzFr4AA06A47CQz_")}${p.bound_regex_ids.length})</span>`;
-                }
-                metaHtml += `</div>`;
-            }
-            return `
-            <div class="contrast-row interactable" data-index="${indices.get(item)}" data-type="${type}" data-kind="${item.kind}" style="
-                display: flex;
-                align-items: center;
-                gap: 10px;
-                padding: 8px 12px;
-                background: rgba(255,255,255,0.03);
-                border-radius: 6px;
-                font-size: 13px;
-                cursor: pointer;
-                margin-bottom: 4px;
-            ">
-                <input type="checkbox" ${choices.has(item.pairId) ? '' : 'checked'} style="flex-shrink: 0;" onclick="event.stopPropagation()">
-                <div style="flex: 1; overflow: hidden; display: flex; flex-direction: column; min-width: 0;">
-                    <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${displayName}</div>
-                    ${metaHtml}
-
-                </div>
-                <div class="zm-change" style="font-size: 11px; color: ${color}; opacity: 0.8; flex-shrink: 0;">${status}</div>
-                ${actions}${glyph("M9 5l7 7-7 7")}
-                ${item.kind === 'changed' && item.a?.content !== item.b?.content ? '<div class="zm-diff"></div>' : ''}
-
-            </div>
-        `;
-        };
-        const htmlMatched = rowBlocks(matched.map(buildRow), 128);
-        const htmlManual = rowBlocks(manualMatched.map(buildRow), 128);
-        const htmlOnlyA = rowBlocks(onlyA.map(buildRow), 128);
-        const htmlOnlyB = rowBlocks(onlyB.map(buildRow), 128);
-        $('#sub-content-matched').html(htmlMatched);
-        $('#sub-content-manual').html(htmlManual);
-        $('#sub-content-onlyA').html(htmlOnlyA);
-        $('#sub-content-onlyB').html(htmlOnlyB);
-        mobilePreviews(list, allItems);
-    }
-    $list.off('click', '.contrast-row').on('click', '.contrast-row', function (e) {
-        if (e.target.closest('input,label,[data-sync]'))
-            return;
-        const edit = e.target.closest('.pc-edit-side');
-        if (edit) {
-            const side = edit.dataset.side.toLowerCase();
-            const prompt = allItems[Number(this.dataset.index)]?.[side];
-            if (prompt)
-                openQuickEditor($('#contrast-preset-' + side).val(), prompt.name, prompt.identifier);
-            return;
-        }
-        const $unlinkBtn = $(e.target).closest('.unlink-trigger');
-        if ($unlinkBtn.length) {
-            e.stopPropagation();
-            const idA = $unlinkBtn.data('ida');
-            const nameA = $('#contrast-preset-a').val();
-            const nameB = $('#contrast-preset-b').val();
-            const links = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
-            const key = `${nameA}::${nameB}`;
-            if (links[key]) {
-                delete links[key][idA];
-                if (Object.keys(links[key]).length === 0)
-                    delete links[key];
-                localStorage.setItem('zero_manual_links', JSON.stringify(links));
-                performAutoMatch();
-            }
-            return;
-        }
-        showComparisonDetail(parseInt($(this).data('index')), window.zero_contrast_allItems);
-    });
-    if (desktop) {
-        delete list.filterPhone;
-        delete list.phoneChoice;
-        if (list.phoneCompare)
-            list.phoneCompare.choose.onclick = list.phoneCompare.preview.onclick = null;
-        attachDiff(list, allItems, presetA, presetB, () => performAutoMatch(true), choices);
-        if (same)
-            list.scrollTop = top;
-        else
-            restoreScroll();
-        return;
-    }
-    const ui = phoneCompare(list);
-    const rows = Array.from(list.querySelectorAll('.contrast-row'), row => ({
-        row, item: allItems[Number(row.dataset.index)], box: row.querySelector('input')
-    }));
-    let showing = [], selected = 0;
-    function accept(entry, checked) {
-        const { box, item } = entry;
-        box.checked = checked;
-        choices[checked ? 'delete' : 'add'](item.pairId);
-    }
-    list.onchange = e => {
-        const row = e.target.closest('.contrast-row');
-        if (!row || row.hidden || !e.target.matches('input') || row.closest('.zero-sub-content')?.style.display === 'none')
-            return;
-        choices[e.target.checked ? 'delete' : 'add'](allItems[row.dataset.index].pairId);
-        selected += e.target.checked ? 1 : -1;
-        ui.update(selected);
-    };
-    ui.choose.onclick = () => {
-        for (const entry of showing)
-            accept(entry, !selected);
-        selected = selected ? 0 : showing.length;
-        ui.update(selected);
-    };
-    list.phoneChoice = () => showing.filter(r => r.box.checked).map(r => r.item);
-    ui.preview.onclick = () => startComparison();
-    const refreshGroups = groupComparison($list[0].querySelector('.zero-sub-tabs'), Array.from($list[0].querySelectorAll('.zero-sub-content')), allItems, presetA, presetB);
-    const empty = document.createElement('p');
-    empty.className = 'zc-empty';
-    empty.textContent = __xT("1gqWesLM26X5kwyHIvN1GCrpjqsj_2");
-    list.append(empty);
-    const mode = list.querySelector('.zc-match-type');
-    touchChoices([mode]);
-    if (same && previous.mode)
-        mode.value = previous.mode;
-    mode.onchange = () => {
-        ui.scopes.select(mode.value === 'all' ? 'all' : 'match', false);
-        list.filterPhone();
-        list.scrollTop = 0;
-    };
-    const counts = { changed: 0, onlyA: 0, onlyB: 0, same: 0 };
-    for (const { item } of rows)
-        counts[item.kind]++;
-    ui.scopes.counts(rows.length, counts.changed, counts.onlyA, counts.onlyB, counts.same);
-    list.filterPhone = () => {
-        const diff = localStorage.getItem('zero_contrast_diff_only') === 'true';
-        if (diff && ui.scopes.value === 'all')
-            ui.scopes.select('diff', false);
-        const scope = ui.scopes.value;
-        const key = scope === 'match' || scope === 'diff' ? 'all' : scope;
-        if (scope !== 'match')
-            mode.value = 'all';
-        const type = list.compareView.mode = mode.value;
-        showing = [];
-        selected = 0;
-        for (const entry of rows) {
-            const { item, row, box } = entry;
-            const hidden = (diff && item.kind === 'same') || (key !== 'all' && item.kind !== key) || (type !== 'all' && type !== item.type);
-            if (row.hidden !== hidden)
-                row.hidden = hidden;
-            if (!hidden) {
-                showing.push(entry);
-                if (box.checked)
-                    selected++;
-            }
-        }
-        empty.hidden = !!showing.length;
-        ui.update(selected);
-        refreshGroups();
-    };
-    if (!same)
-        ui.scopes.select('all', false);
-    list.filterPhone();
-    if (!same)
-        restoreScroll();
-    if (same)
-        list.scrollTop = top;
-}
-export async function startComparison() {
-    const tab = document.querySelector('.zero-pc #zero-tab-contrast');
-    if (tab?.compareQueue) {
-        const items = tab.compareQueue();
-        if (!items.length)
-            return toastr.info(__xT("0XbZbIem87D03RQgal9buyulhldACnt9BgUwx2"));
-        return showComparisonDetail(0, items);
-    }
-    const phone = document.querySelector('.zm-mobile #contrast-list');
-    if (phone) {
-        const queue = phone.phoneChoice?.();
-        if (!queue?.length)
-            return toastr.info(__xT("VYLpOBQZV58_xspH2JqdBmQS"));
-        return showComparisonDetail(0, queue);
-    }
-    const firstChecked = document.querySelector('#contrast-list .contrast-row:not([hidden]) input:checked')?.closest('.contrast-row');
-    if (!firstChecked) {
-        const first = document.querySelector('.zero-pc .contrast-row:not([hidden])');
-        if (first)
-            return showComparisonDetail(Number(first.dataset.index), window.zero_contrast_allItems);
-        toastr.info(__xT("VYLpOBQZV58_xspH2JqdBmQS"));
-        return;
-    }
-    showComparisonDetail(Number(firstChecked.dataset.index), window.zero_contrast_allItems);
 }
 let stopDetailUpdates;
 export async function showComparisonDetail(index, allItems) {
@@ -950,7 +488,7 @@ export async function showComparisonDetail(index, allItems) {
             }
             catch { }
         };
-        import("./window.js?v=1.1.25").then(m => {
+        import("./window.js?v=1.1.26").then(m => {
             if (overlay.isConnected)
                 m.WindowManager.makeOverlayDraggable(overlay, overlay.querySelector('#comparison-overlay-header'), savePosition);
         });
@@ -1060,6 +598,8 @@ export async function showComparisonDetail(index, allItems) {
                                     ${typeof window.translate === 'function' && pA.content ? `<button class="zero-trans-btn interactable" data-target="a" data-original="${escapeHtml(pA.content)}${__xT("ac-n9YnS1eljnfs3mH2df__YbfMG3kMvmNzWYNWJbuNc43NS-4kGBS4WcLJVu5h3JYGB0o8pLlURpO8CPp3AzdmOKGgL2eMoclV14GnOeFGfgG0PhBYLvX9kjERMBiWM-xBDlu6NC2zrUOa5M2mPSM1UPbBw4zlsvH86U-jWR4A-LcWJoTxt2ZsYcJh0V7smvVd6_35YAQayzL6eZGxNXhscTj7ziQA-NDBNnXNZl6Q0P7aBygBDL8BhU-lFmU8L72A_rAo2t2okhJ_hnF-PMSRqqKuB4ryG9Kc1gsQG0zCY6bbBTjfW0-JxvknfrF2OF3BOci67juir1PcB2vDD8RYJtrS4_KDYjPYngGKUG-ran3WavU6k6Bm7TvTcHKTa3ybxOozsYISEI9p5J8eNDsE-NtSCTWnOxfSS0jUsKubltETz7wOiRKBuI28vslwKYflFpnczaD50Gvf8qgqiqCIKDY_U7jflOW4sqUb1cG5dDhp99OFJbWZdsj8_QAk3jjbtnTqB2TT1DNfp5HGN9Ap56r_tMTv4Hj_Kp6A-oUnLrz")}` : ''}${__xT("FVa6s9xo-Tfgo-7P_RO21NHBFKKmn2yIw36UC-X_VMak3j9HBAn_wRp3OOhj8lWQuGLNDV8zAjHCuZwIW_ERaPWci0t-TleGvrvTNsaGpv07-6tk7ZifA6aUia0TpWQZ5bxPB36qm6I15r3TspFGRFmpH8VwnWITdOL_fKRxc2lnXoW6RBE-l_BO4YZRQqthNn7y2a35e-hmbkps8_hAbrhE_X3HZj-Itz8ql4z_29FNw6CkK3alVtULKhu81E9hsLw-0-_i9lR6okYPbFVPTfT_Rr1RH5M0yR2I2HnvP1flblPE4kKRgDAKxyxWuV9Qzb7KDqJTOAZ24VQ45TX3LV9510xkHnPxT62XX959dptdD_BFnayHowYzo8YEm2UOBDgSfZ1mjZTHsZnOfjRdxtqm_Joj47tvWVV9T_R25gc7HhOZfo_rEXKj-KI3xDAB57QDoqhZwAiQX6yeWOntYxuwNu6TqSl15qHI4HVlGS16LMAyUh9Muw2pjARWpJ1OZkmQfDvpXwcdbKaUYPKy9QdKywu__7c2fBLcG7DtZyUuPMEezXnZlGtw52MYXIS1GODkuaA0Mb0Jf48pVV61ZfFIGR5-FPyV0YXUmkDDSW88-REt23OdmM_X-EjtKMx2fWygW33uKz91S8umxOPPm9SAAM00ks_aEQ5YP4B3-pKsqWdwUXFtvsn5BO33w2-oalKDIZcYF2BT0eEROQ53GjOnBUyWIqqLceBV_XTCV_7QMuZ8LkqDh6TmVvlcnsAuDP1tLjG44x0SzysawCIcvEMMucjloeKWMdERM9KM1xdrmePh7ZBONxcE67r-AelJ_CDXq41X6Fpl0TNWdqNjJ3aZ7nysfMHzN4bpdnDMetjjKYPIr9aoxffl6OqGszLGEMFftctpMna9rA_pm7G0KU9iCtAgTjSmIfjBvpMSDLOyczYhHRLh3nNxqFWOa5jDW8ygSRjKpJNyzY83BiIEinMZSrBkLSzqZNbceA_W2JcxBrXkhIEHBuDnA33v6wcNBfO4XTcABi0focfVeS1n1M4YuwHZztui1dbYlmvliHn2VSb9Rj_iPv6wnps4X7MOMdFViQeDXSDOVzP0EftMomSRKWkc_DbDOIFs6oc8CCYMfvH20pZ-rsE8HmdE5XDfiaCGmUulObRg1e6RuRIuFUU_n94I_LP8tbSyII2oXIK3itkvXv-6wzmKnFjMLalKJ0rZki75fDgejfFfrOCFZXuS3s01AAqRGxLNzZ83xSMs8ku13I3BfA0FrBTpfi4NhkJnCA8VUO05QWO-e34lqrGzXaoH0MKBE0GcNXv1d60rXmnHeifQf7LPy0Cp1hM2QITedNyC9oX_Idy-UjodZQR__BMNQwRtjLkksyDiyo3l6u71149NOh6DLabRh2")}${pA.bound_regex_ids?.length ? 'var(--zero-accent-color, var(--SmartThemeQuoteColor))' : 'inherit'}${__xT("O8ai8HIT8QV2F2q2XfdZU5Ll6DAcvZJHUAmAbi1OcJRxPdo__LtFTKVrtQRuPoz-VxRoEK86RyhRFyGsCTASgetZHhZzz7ZtD9a9nZEM5c_e92N6exA0_Avuz-NlaLvtC0eMJwO6rxPBrnoIW8ApzpFnP4xeR3wWJXZrkufSLj8hC75SZZ36oLum4sJBDZw9axg2UxRqhhbTb-niEsVFM4C5wEuUnM5STnZn7qSgskQNBOV8jwkS9fR1N222o-thONyb0Kc2dkk4ETHC2L0YztVO9KgWymoeajlGZxCXsvZBnv5QSZ3nyGJG0XbSyFIoj3fNVNs0f92sk2MnRAIsiRN1_c-UpgmfwoBGmNYw_NZZTkMW9nCua6eetTZ3EJzpESRiBALMoCiKd6BP2ypjyuxkQIGSInpzVbKOqa1dPBDtzYM8DrMJwGNHnVh3LtyZHYBnvifCcUBuu3fCw4fN8KuoMFXj1ZyzJFlDzse0c-TdTOiNbW8lvSEV4asyWDvDnrOu_QQU79AjiHjGGqGuDYo1PcTqQVl8vksYgiYb92IcqDNqCu1fFFl8_KvYin6qge9jIgQWFFrH96M3Mz97TkvWPyL4kdusnLh0tRLwQ6Ij7X_h-e0KpdJ1aBjOMO1YOlNACBvEQH21wWsa5qmsY2wgNuaPLWsv0gn3NnRBpeeACZLTupsGS2uD2qEKRZoNyR91aImrradoBecI-3fDhMB1Kh1R3tHq84v0E4Bo0osROisjtJ_cV2sxk-aKr4d6SVBPuQZdKusOEdy7WC2KtBr02L8-xrHCV2jsxSL_TprXx57CVjPYXUVesm2pScSJ2qlgSDhawzTjoFOiqwQ8otsc1AKILywydGmXgvsvPEnv30caVJ1ji2VGbpOj5rn5nY-Xi2nXftjEhqwYy6V9eRZbnxKL5AAIx_hu4kn1qWtVOw11Iiy7Vwc3PzphBwzUekm2hrikqNn0Bg9yHT3HoKLIlpUpKNzkC5EZTACGbzYCDJJykhwO0amqjh4vxCIVWq5BSLV2WOUl96CH564iW0Ki6wgipqSI4f_5qcb5SlgZQJ5_YzG7G8rFqKsYbANYIYJVz49DCQYZxDWWVe4iUSt-i6gCBChmrw5MdEp9l38loTflvuzlbeibqsRHOPbkUQIjVUVjeqLiRiCo6bL5wV4rACTG__AKb_BUPqJ-nRZZKwJs74n45gVCpqVJw5CvvKiP7PCaUsw6Ip6WNtUZBhfuqbSutRafVaVyPtBWh9VTd5SusAkSXaHf4MiOxVg2LNvcIjhhNTE6kVJe5l80VozXEnQlcXK8rylbDeA5lnCqri_O_aywdIb3e6afaFHJtnjtLxrwuWPypVUtE7kkteLSHHOdBTtdPyfvbigeEqmpYq1dWaf4S6D5b7N8E8Ls_SydWVDRj6cnlz")}${escapeHtml(nameA)}" data-item="${nameStr}" data-identifier="${escapeHtml(pA.identifier || '')}${__xT("Ac5uq-PlDcR3FR6yyKirTNa_sFFhXQU3gDfxoyOr6fR-lbe8qlUvDObY49SZkjE_kF6XKpuPJ4n8zv2EtZyV-HBiLv53sYDPVfC7xoBAChw02svfcmd-2aDaHq3U5BsEhTiT-VQxvA7rehAN0OUIlNmLktseyQTEYmVtPuIDPXLCpcSuOICgokHjkVzDnW6NgurTUdx9LTBlDP-Fe9lrCIOcM5ttVRfMkr_iIoNrSNsW5mr0XTbeLFptq1sJJEwmX82-CmWqfVOuKIihc5T_tFUEaTKK1i0MpF_nAl-jjSjHtXNRnudD3QmH1R3xmy0KLi8m4gKtA-xmgYSUpd4uK3evG4ZRVS0kehN7QtW6XSHH2oQbG37VdXmDYznPjB_lKmQNyZ2c2krltCZHHi6OCSVTlO_2jiF454RfcwKyHFNupL8VVpWmH9wQnKvza-e-9lD8iAJodHkixbzpcstopx-yooTSGZzg9RmbvEBVEXzuSaORaxNFx1r48_DX5RWdfYpVDdTsnxZtE3cbtErc5QP_4zoV793XFiQr9NODZbxp1zA-1TcjXl7TmQk1PmPJLHZGgJh9W41MvgLF5xln5cEWrI0adY5ve0ZIFjnlP49UMiT3Ok8rWE44h0lFq1EcBy6T_tkeNsBaieA_BGav72YmREEdRqz42vzC2sB-QWqvRZQiqwyU0GeYxKYa0siymlwe6hgoL1PK_BujAQtKYtJw45KqiFs_WhcSArD1pyHis5PYg0WtUzoQP8zETn9towTj05bm8SB5vOPJiE8No0")}${escapeHtml(pA.content)}${__xT("GlrPPilVhUhOdBy5-xG0ph1gobkuAkSo0_pGkcY8naDawYAQO-EQKymGaQKRQ1L7ELfyet4npid-POGdWsYmLKCBTr9UMUxswaJjXzoTSKgJNrWdZlsGfZGMj_A5aPazAcqMNOBFAZYULYj5oI96gYRzeQ7FuoUALZubnAt9in72oJ0fXwS6ExPoTOOWwy7yzLu6Qh9_xTx1qZ-lA4aXFgS2iDuL2J3bv0iaT_fohlKdDQTvYZG_O67RO-YeowjyLRjT5tpAF-31tP5TZGBk9TN4GHUs4-2moLdH4gM9Alw-XkI2daVkdI7tr_qo3jPZ3gdCOxTEG_Wta5bv_7Xra7fATl4cTeM0gjqQi7gHdFwjRpG2AOYNRWv7ckPCxGTe3LHV210g_27OJD3rSK-3CSaE0_nbEnlwf7XnZkMvwXYBm7Zt-BkBL7rfEYeL-ad5LX2N_8b8zdtPFdzTHcyZGnJbWLCd3InjQH-lj42ggIXNBK2JOzuY_7AsEWqtYHXXuGu6mbqloi-cOynREcWHDlA02eYeTWqnBA-Iz1wfJ2InXK3u0IK6fhs9LOZauZz4j-46geoccB2P_KS5wmgFOdMNiztyWqroPK9M2A7z8cXaOSzkQroTEEjQkUiXJwqoPW7ID-pWcgiDLjbrCoyP7ckIDAju8DCoQ9hh87J7nlkfDJMCPZq6YJhkUYLiDHyw7VwQk0JE0zgS0b301MZjp4P6mYt1pNBXlyj54qNcO6iZSjKpVEtofFeMp-tW4e8qqKewkU3AIiB5IrRonFGX0OHhsLSBfNKjiiNWBcTYLNYceCrcCpC5yKr2cojQG2AaQzNXlHbns3ucpnhIgijQ7M9QmcZu70U7Y7a-wo0UezJ4xBd7EVyFktfm2W7zrtsz7GGq121i6TbIZHQC8vU424eqhMvFrE84W1ACoVG8Ru8GGaKfWjvwRWrlVCHX3tsKMgsVwj0MuJPRLfreWLsLpZk2BkxnwvNS-KaAVRcsLPDmlKp3yfWyEMX-bTJQIbBaXuOoVDUtRoa2JmK0iTb_QbO1jQ-r8ROqIT6JunzAJOISDro18ICKt_kXwOVoZ-Y2lmKId2tJDXlYl6b8tCymsp6thBZ8K1zoSdaLLcSBwwa4JKyw9crTC70nABEAqjRFikHMSTe36p94NoGuEzW9WU8bbD3tyZfdBdge23sZgHP0JO0yVUA5c9AvPW0KNtuwlTXRYFybKE4vnYLcwrQ4nj6Ve7TnPhTKlyZRBpDloa1-dmg5_5DhR7glfyYvwgS-E7pA65hMuNPRI-Rq30XDu_w4EB2l43qScSTwmjTPyd2niLWLpEp6Ail_FulpXSNs-m12sYIWeYn3RgP107gwyDR6PJVwFOEGVBBZrsOk1dOdgGUVxcL56_qsncuu5u9HsBt701e9AeoxTTsxYS5hVwJ2dsAx4SPGBUHrEAXWdIhNccd8iW4sV0QL5uqn0gU48BkUW9yli_lQtFODQ0_r4N5OYzomS9Zgd7BVgCfPFnNYnAnp1lCg_pOGnQ_5MQII5R2phc-kgFIC1MK5YHVXzns5yHc_myL-mu7uM9iM7kw823WQO7CJJlgyFFk1mc4rvx5puy_dshKUaH1ZDbPygnJwp0uVw5JYhQrVjZ1ae0X5AoLShxU7G5rHUYy5cOf_0Hj1J4aeLkDn5x-i")}${isMatched ? diff.left : escapeHtml(pA.content || __xT("NFxYfp-T"))}</div>
                         </div>`;
                 }
+                if (pA && pB && contrastNavMiddle)
+                    contentHtml += getNavButtonsHtml(navState.canPrev, navState.canNext, 'margin:12px 0;grid-column:1/-1');
                 if (pB) {
                     const nameStr = escapeHtml(pB.name || pB.identifier || __xT("NKAroly-"));
                     contentHtml += `
@@ -1115,7 +655,7 @@ export async function showComparisonDetail(index, allItems) {
         stopDetailUpdates?.();
         $('#comparison-overlay').remove();
         if (needsMatch)
-            performAutoMatch(true);
+            refreshComparison();
     });
     $('#comparison-overlay').on('keydown', '#toggle-comp-params', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -1264,7 +804,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showInjectVariableModal } = await import("./utils.js?v=1.1.25");
+        const { showInjectVariableModal } = await import("./utils.js?v=1.1.26");
         await showInjectVariableModal(prompt, targetPreset);
     });
     $('#comparison-overlay').on('click', '.zero-bind-regex-btn', async function () {
@@ -1276,7 +816,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const targetPreset = isA ? nameA : nameB;
-        const { showBindRegexModal } = await import("./utils.js?v=1.1.25");
+        const { showBindRegexModal } = await import("./utils.js?v=1.1.26");
         await showBindRegexModal(prompt, targetPreset, () => {
             needsMatch = true;
             renderDetailContent();
@@ -1291,7 +831,7 @@ export async function showComparisonDetail(index, allItems) {
         if (!prompt)
             return;
         const originPreset = isA ? nameA : nameB;
-        const { showCollectModal } = await import("./utils.js?v=1.1.25");
+        const { showCollectModal } = await import("./utils.js?v=1.1.26");
         await showCollectModal(prompt, originPreset);
     });
     $('#comparison-overlay').on('click', '.zero-overwrite-btn', async function () {
@@ -1322,10 +862,10 @@ export async function showComparisonDetail(index, allItems) {
         tgtPrompt.forbid_overrides = srcPrompt.forbid_overrides;
         tgtPrompt.bound_regex_ids = Array.isArray(srcPrompt.bound_regex_ids) ? [...srcPrompt.bound_regex_ids] : [];
         try {
-            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.25");
+            const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.26");
             const autoMigrate = UiStateManager.get().autoMigrateBoundRegex !== false;
             if (autoMigrate && Array.isArray(srcPrompt.bound_regex_ids) && srcPrompt.bound_regex_ids.length > 0) {
-                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.25");
+                const { migrateBoundRegexes } = await import("./utils.js?v=1.1.26");
                 const migratedCount = migrateBoundRegexes(srcPresetObj, tgtPresetObj, srcPrompt.bound_regex_ids);
                 if (migratedCount > 0) {
                     console.log(`[Zero] Auto-migrated ${migratedCount} bound regexes to ${tgtPreset}`);
@@ -1392,10 +932,13 @@ export async function showComparisonDetail(index, allItems) {
 }
 export function pruneManualLinks(currentPresets) {
     const links = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
+    const names = new Set(currentPresets);
     let changed = false;
     for (const key of Object.keys(links)) {
-        const [pA, pB] = key.split('::');
-        if (!currentPresets.includes(pA) || !currentPresets.includes(pB)) {
+        const [pA, pB, extra] = key.split('::');
+        if (extra != null)
+            continue;
+        if (!names.has(pA) || !names.has(pB)) {
             delete links[key];
             changed = true;
         }
@@ -1403,7 +946,7 @@ export function pruneManualLinks(currentPresets) {
     if (changed)
         localStorage.setItem('zero_manual_links', JSON.stringify(links));
 }
-export async function showContrastSummaryModal(nameA, nameB) {
+export async function showContrastSummaryModal(nameA, nameB, items) {
     if (!nameA)
         nameA = $('#contrast-preset-a').val();
     if (!nameB)
@@ -1416,61 +959,12 @@ export async function showContrastSummaryModal(nameA, nameB) {
         toastr.warning(__xT("4Zpx3RYRkneX3rOGFAFnnpO35VrDbDRedGbGgz"));
         return;
     }
-    const promptsA = await getPresetPrompts(nameA);
-    const promptsB = await getPresetPrompts(nameB);
-    const links = JSON.parse(localStorage.getItem('zero_manual_links') || '{}');
-    const keyPair = `${nameA}::${nameB}`;
-    const pairLinks = links[keyPair] || {};
-    const displayed = document.querySelector('.zero-pc #zero-tab-contrast')?.summaryItems?.(nameA, nameB);
-    const usedB = new Set();
-    const byIdentifier = new Map(promptsB.map(p => [p.identifier, p]));
-    const mapBByName = new Map();
-    promptsB.forEach(p => {
-        const key = (p.name || p.identifier).trim();
-        if (!mapBByName.has(key))
-            mapBByName.set(key, p);
-    });
-    const matchedList = [];
-    const onlyAList = [];
-    if (displayed) {
-        for (const x of displayed) {
-            if (x.b)
-                usedB.add(x.b.identifier);
-            if (x.a && x.b)
-                matchedList.push({ a: x.a, b: x.b });
-            else if (x.a)
-                onlyAList.push(x.a);
-        }
-    }
-    else
-        promptsA.forEach(pA => {
-            const idA = pA.identifier;
-            let pB = null;
-            if (pairLinks[idA]) {
-                const idB = pairLinks[idA];
-                pB = byIdentifier.get(idB);
-            }
-            if (!pB && !usedB.has(idA))
-                pB = byIdentifier.get(idA);
-            if (!pB) {
-                const key = (pA.name || pA.identifier).trim();
-                if (mapBByName.has(key)) {
-                    pB = mapBByName.get(key);
-                }
-            }
-            if (pB) {
-                usedB.add(pB.identifier);
-                mapBByName.delete((pB.name || pB.identifier).trim());
-                matchedList.push({ a: pA, b: pB });
-            }
-            else {
-                onlyAList.push(pA);
-            }
-        });
-    const onlyBList = promptsB.filter(p => !usedB.has(p.identifier));
+    const displayed = items ?? (await compareEntries(nameA, nameB)).allItems;
+    const matchedList = displayed.filter(x => x.a && x.b);
+    const onlyAList = displayed.filter(x => !x.b).map(x => x.a);
+    const onlyBList = displayed.filter(x => !x.a).map(x => x.b);
     const modifiedList = [];
     const unchangedList = [];
-    prepareDiff(matchedList.map(x => Object.assign(x, { idA: x.a.identifier, idB: x.b.identifier })), nameA, nameB, hasPromptDifference);
     matchedList.forEach(({ a, b, left, right, kind, changes }) => {
         const hasChange = kind !== 'same';
         if (hasChange) {
@@ -1517,8 +1011,8 @@ export async function showContrastSummaryModal(nameA, nameB) {
     $(`#${modalId}`).remove();
     const timestamp = new Date().toLocaleString();
     let mdReport = __xT("YibbsK4TKwqjIp3alui0y6uabE4GNBr5L1-ZM-luz591BwnW14iJzSfjWxmOf5bkWQgnk4hqWsx1-5ISrLCn6TX370gzaxLl");
-    mdReport += `${__xT("XNVoWL4NUvkSzs8S__Bk6AS_GZXYwDjheZCx_ms2")}${nameA}${__xT("VoV_G7H3kZz")}${promptsA.length}${__xT("VoWASlZkn1z")}`;
-    mdReport += `${__xT("d3JkammyScqFR7Yo2FYgLJGGbDniLJPhE9_0DFzWsrK")}${nameB}${__xT("VoV_G7H3kZz")}${promptsB.length}${__xT("VoWASlZkn1z")}`;
+    mdReport += `${__xT("XNVoWL4NUvkSzs8S__Bk6AS_GZXYwDjheZCx_ms2")}${nameA}${__xT("VoV_G7H3kZz")}${matchedList.length + onlyAList.length}${__xT("VoWASlZkn1z")}`;
+    mdReport += `${__xT("d3JkammyScqFR7Yo2FYgLJGGbDniLJPhE9_0DFzWsrK")}${nameB}${__xT("VoV_G7H3kZz")}${matchedList.length + onlyBList.length}${__xT("VoWASlZkn1z")}`;
     mdReport += `${__xT("qsojiAu_IUHC9Emc8G-yhOgqZ0HPTumx")}${timestamp}\n\n`;
     mdReport += __xT("2baNaZFIOdoLgQTXVVuiGNiIy3krjz");
     mdReport += `${__xT("XNVoW5u8rT9_D3hH0Pu_UM1IJC8rh9jheZCx_ms2")}${onlyBList.length}${__xT("3FxBOlmT")}`;

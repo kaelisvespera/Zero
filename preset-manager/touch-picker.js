@@ -1,4 +1,4 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
 export const touchLayout = () => innerWidth < 800 || touchDevice();
 export const touchDevice = () => (navigator.maxTouchPoints > 0 && matchMedia('(pointer:coarse) and (hover:none)').matches) || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -188,7 +188,7 @@ export function touchChoices(fields) {
             field.parentElement?.firstChild?.nodeValue?.trim() || field.previousElementSibling?.textContent?.trim().slice(0, 30) || __xT("-DE3DpU_ik2"));
         button.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         button.onclick = e => { e.preventDefault(); e.stopPropagation(); open(field, button); };
-        if (field.style.flexGrow === '1' || field.classList.contains('zero-preset-select') || field.closest('.zm-pick'))
+        if (field.style.flexGrow === '1' || field.classList.contains('zero-preset-select'))
             slot.style.flex = '1 1 0%';
         else if (field.style.width)
             slot.style.width = field.style.width;

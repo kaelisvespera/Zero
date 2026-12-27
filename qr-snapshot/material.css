@@ -1,6 +1,6 @@
 
 :is(#zero-layer-root,#zero-modal,#zero-op-log-modal,#zero-migration-modal,#zero-touch-options):is([data-pc-skin=paper],[data-zero-skin=paper]) {
-    --zg-fg:rgba(12,34,43,var(--zg-ink-alpha));--zg-sub:rgba(43,70,79,var(--zg-ink-alpha));--zg-key:rgba(3,92,80,var(--zg-ink-alpha));--zg-on:white;--zg-active:rgba(188,233,220,var(--zg-ink-alpha));
+    --zg-fg:rgba(12,34,43,var(--zg-ink-alpha));--zg-sub:rgba(43,70,79,var(--zg-ink-alpha));--zg-key:rgba(3,92,80,var(--zg-ink-alpha));--zg-on:white;--zg-active:rgba(208,226,222,var(--zg-ink-alpha));
     --zg-bg:#ebf3f2;--zg-card:rgba(255,255,255,calc(.67 + (var(--zg-alpha) - .88) * 1.23));--zg-bar:rgba(255,255,255,calc(.54 + (var(--zg-alpha) - .88) * 1.23));
     --zg-band:rgba(201,226,227,calc(.34 + (var(--zg-alpha) - .88) * 0.21));--zg-pin:#eef8f7;--zg-field:rgba(72,101,109,var(--zg-ink-alpha));
     --zg-line:rgba(29,68,75,calc(.25 + (var(--zg-alpha) - .88) * 0.21));--zg-rim:rgba(255,255,255,calc(.87 + (var(--zg-alpha) - .88) * 0.21));--zg-warn:rgba(141,40,42,var(--zg-ink-alpha));

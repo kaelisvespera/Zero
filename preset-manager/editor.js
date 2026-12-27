@@ -1,15 +1,14 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { touchLayout } from "./touch-picker.js?v=1.1.25";
-import { popupChoices } from "./migration-picker.js?v=1.1.25";
-import { rememberPreset } from "./baseline.js?v=1.1.25";
-import { WindowManager } from "./window.js?v=1.1.25";
-import { overlayParent } from "./layers.js?v=1.1.25";
-import { mountFindReplace } from "./find-replace.js?v=1.1.25";
-import { getPresetRegexScripts, escapeHtml, syncBoundRegexOnPromptToggle, showVariableRenameModal, showCollectModal, showBindRegexModal } from "./utils.js?v=1.1.25";
-import { Checker } from "./checker.js?v=1.1.25";
-import { readView } from "./migration.js?v=1.1.25";
-import { commitView } from "./pc-work.js?v=1.1.25";
-import { GroupManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { touchLayout } from "./touch-picker.js?v=1.1.26";
+import { popupChoices } from "./migration-picker.js?v=1.1.26";
+import { rememberPreset } from "./baseline.js?v=1.1.26";
+import { WindowManager } from "./window.js?v=1.1.26";
+import { overlayParent } from "./layers.js?v=1.1.26";
+import { mountFindReplace } from "./find-replace.js?v=1.1.26";
+import { getPresetRegexScripts, escapeHtml, syncBoundRegexOnPromptToggle, showVariableRenameModal, showCollectModal, showBindRegexModal } from "./utils.js?v=1.1.26";
+import { readView } from "./migration.js?v=1.1.26";
+import { commitView } from "./pc-work.js?v=1.1.26";
+import { GroupManager, StitchOrigins } from "../qr-snapshot/state.js?v=1.1.26";
 function compactEditor(editor, preset, prompt, presetName) {
     const get = id => editor.querySelector('#' + id);
     const el = (tag, cls, label) => {
@@ -616,25 +615,6 @@ export async function openQuickEditor(presetName, itemName, identifier, itemInde
             closeEditor();
             if (form?.changed() || item.bound_regex_ids?.length)
                 syncBoundRegexOnPromptToggle(null, presetName).catch(console.warn);
-            if ($('#zero-tab-check').is(':visible:not(.zero-tab-inactive)')) {
-                Checker.render('check-results-container', presetName);
-            }
-            else if ($('#zero-tab-stitch').is(':visible:not(.zero-tab-inactive)')) {
-                const { renderStitchList } = await import("./stitch.js?v=1.1.25");
-                await renderStitchList(true);
-            }
-            else if ($('#zero-tab-contrast').is(':visible:not(.zero-tab-inactive)')) {
-                if ($('#comparison-overlay').is(':visible')) {
-                }
-                else {
-                    const { performAutoMatch } = await import("./contrast.js?v=1.1.25");
-                    await performAutoMatch(true);
-                }
-            }
-            else if ($('#zero-tab-manage').is(':visible:not(.zero-tab-inactive)')) {
-                const { renderManageTab } = await import("./manage.js?v=1.1.25");
-                await renderManageTab();
-            }
         }
         catch (e) {
             console.error('[Zero] Save failed:', e);

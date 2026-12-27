@@ -58,8 +58,8 @@
 #zero-layer-root .zero-pc .zero-tabs-nav #zero-upgrade-btn {width:auto;border:1px solid var(--z-accent);color:var(--z-accent);padding:0 9px!important;white-space:nowrap;margin-right:4px}
 #zero-layer-root .zero-pc .zero-tabs-nav #zero-window-mode-btn {opacity:1!important;width:auto;padding:0 7px!important;color:inherit}
 #zero-layer-root .zero-pc .pc-window-label {display:inline}
-#zero-layer-root .zero-pc .zero-tabs-nav #zero-theme-shortcut {margin-left:5px}
-#zero-layer-root .zero-pc .zero-tabs-nav #zero-theme-shortcut::before {content:"";border-left:1px solid var(--z-line);height:18px;margin-right:3px}
+#zero-layer-root .zero-pc .zero-tabs-nav .z8-tools {margin-left:5px}
+#zero-layer-root .zero-pc .zero-tabs-nav .z8-tools::before {content:"";border-left:1px solid var(--z-line);height:18px;margin-right:3px}
 @container zero-panel (max-width:1050px){
     .pc-brand small {display:none}
     #zero-layer-root .zero-pc .zero-tabs-nav {gap:4px;padding:0 9px!important}
@@ -151,79 +151,4 @@
     .pc-dimensions label {min-width:106px}
     .pc-settings-main .zero-settings-body>div {flex-wrap:wrap}
 }
-
-#zero-layer-root .zero-pc .pc-glyph>i,#zero-layer-root .zero-pc span:has(+.pc-tag),#zero-layer-root :where(.pc-sides,.pc-issue,#pc-regex-aside) {display:none!important}
-#zero-layer-root .zero-pc .pc-glyph {display:inline-flex;align-items:center;justify-content:center;min-width:30px}
-#zero-layer-root .zero-pc .pc-tag {font-size:12px;padding:5px 8px;line-height:1.3;letter-spacing:0;white-space:nowrap;border-radius:4px;background:var(--z-tint);color:var(--z-accent)}
-#zero-layer-root .zero-pc .pc-tag:has(+select[id$=target]),#zero-layer-root .zero-pc .pc-tag:has(+#contrast-preset-b) {background:var(--z-quiet);color:var(--pc-secondary)}
-#zero-layer-root .zero-pc :is(.regex-setup,.contrast-setup,.stitch-setup) select:not(#regex-filter-select){
-    border:none!important;background:transparent!important;font-size:15px!important;font-weight:600;color:inherit;text-overflow:ellipsis
-}
 .zero-pc option {background:var(--z-surface);color:var(--pc-primary)}
-#zero-layer-root .zero-pc :is(#contrast-search-input,#stitch-search-input,#stitch-peek-search-input,.pc-library-search){
-    padding:6px 24px 6px 12px!important;background:var(--z-quiet)!important;border:1px solid var(--z-line)!important;
-    height:34px!important;font-size:13px!important;border-radius:6px!important;color:inherit;flex-shrink:0;
-}
-#zero-layer-root .zero-pc .pc-library-search {width:100%}
-#zero-layer-root .zero-pc :is(.zero-sub-tab,.zero-check-sub-tab) {border-radius:6px;font-size:13px!important;cursor:pointer;padding:9px!important;text-align:center}
-#zero-layer-root .zero-pc :is(.zero-sub-tab,.zero-check-sub-tab).active {color:var(--z-accent)!important;background:var(--z-tint)!important;font-weight:600}
-#zero-layer-root .zero-pc #manage-import {color:inherit}
-#zero-layer-root .zero-pc #zero-tab-manage>div:first-child::before {content:'预设库';font-size:17px;font-weight:650;margin-right:auto;align-self:center}
-#zero-layer-root .zero-pc #manage-preset-list .manage-preset-row[hidden] {display:none!important}
-
-#zero-layer-root .zero-pc :is(#check-refresh-btn,#stitch-swap-btn,#regex-swap-btn,#regex-refresh-btn) {width:auto!important;gap:6px;padding:4px 7px!important;font-size:13px;white-space:nowrap}
-#zero-layer-root .zero-pc #check-refresh-btn::after {content:"重新检查"}
-#zero-layer-root .zero-pc .pc-current {background:var(--z-tint)!important;box-shadow:inset 3px 0 var(--z-accent)}
-@container zero-panel (min-width:850px){
-    #zero-layer-root #zero-preset-manager-panel.zero-pc #zero-tab-manage {padding-right:calc(100% - clamp(325px,30%,420px) + 12px)!important}
-    #zero-layer-root #zero-preset-manager-panel.zero-pc #zero-preset-preview {inset:0 0 0 clamp(325px,30%,420px);padding:0}
-    #zero-preset-preview header {margin:0}
-    #zero-preset-preview header strong {font-size:16px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-    #zero-layer-root #zero-preset-preview summary {padding:12px 16px}
-    #zero-layer-root #zero-preset-preview details button {padding:13px 20px;border-radius:0}
-    #zero-layer-root .zero-pc #zero-tab-manage .manage-preset-row {min-height:55px}
-    #zero-layer-root .zero-pc #zero-tab-contrast #contrast-search-container {display:flex!important;grid-column:1;grid-row:2;padding:0!important;margin:0!important;align-self:center}
-    .zero-pc #contrast-search-container[style*="display: none"] #contrast-search-filters,
-    .zero-pc :is(#contrast-search-container,#stitch-search-container)>div>span:first-child {display:none!important}
-    #zero-layer-root .zero-pc #zero-tab-contrast .contrast-setup>div:last-child {grid-column:2;flex-wrap:wrap;align-content:center}
-    #zero-layer-root .zero-pc #zero-tab-contrast .contrast-setup>div:last-child>* {flex:1 0 auto!important;white-space:nowrap;font-size:12px}
-    #zero-layer-root .zero-pc #contrast-start::after {font-size:13px}
-    #zero-layer-root .zero-pc #contrast-start {font-size:0!important;background:#087567!important;color:white!important}
-    .zero-pc .zero-sub-tabs {position:sticky;top:0;background:var(--z-surface);z-index:2;padding:6px 0;border-bottom:1px solid var(--z-line)}
-    .zero-pc .pc-side .pc-different {background:var(--z-tint)}
-    .zero-pc .pc-side:first-child .pc-different {background:color-mix(in srgb,#ed6464 12%,transparent)}
-    #zero-layer-root .zero-pc .pc-side .pc-edit-side {float:right;padding:2px 6px;font-size:12px;border:0;color:var(--z-accent)}
-    .zero-pc .pc-missing {text-align:center;color:var(--pc-secondary)}
-    #zero-layer-root .zero-pc #check-results-container>div:first-child {margin:0!important}
-    #zero-layer-root .zero-pc #check-results-container>div:first-child>div {display:flex;align-items:center;justify-content:center;gap:12px;background:var(--z-quiet)!important;border:none!important}
-    #zero-layer-root .zero-pc #check-results-container>div:first-child>div>div {font-size:14px!important;opacity:1!important}
-    #zero-layer-root .zero-pc #check-sub-xml:has(.pc-issue) {flex:1;min-height:0;position:static;padding-right:65%;overflow:auto}
-    #zero-layer-root .zero-pc #check-results-container:has(#check-sub-xml .pc-issue):has(.zero-check-sub-tab.active[data-sub=xml]) {overflow:hidden!important;position:relative}
-
-    #zero-layer-root .zero-pc .pc-issue {display:flex!important;flex-direction:column;gap:14px;position:absolute;inset:100px 0 0 35%;padding:20px 24px;overflow:auto;border-left:1px solid var(--z-line);background:var(--z-surface)}
-    .pc-issue .pc-warning {font-size:13px;color:var(--pc-primary);border-left:3px solid #cd8a28;padding:12px;background:var(--z-quiet);white-space:pre-wrap;max-height:90px;overflow:auto;flex-shrink:0}
-    .pc-issue small,.pc-issue label {color:var(--pc-secondary);font-size:13px}
-    .pc-issue h2,.pc-rule-pane h3 {margin:0;border:none;font-size:18px}
-    .pc-issue textarea {display:block;margin-top:8px;width:100%;min-height:150px;resize:vertical;font-size:14px;line-height:1.8!important;color:var(--pc-primary)!important}
-    .pc-buttons {display:flex;align-items:center;justify-content:space-between}
-    #zero-layer-root .zero-pc .check-issue-row {border-radius:0!important;margin:0!important;border:0!important;border-bottom:1px solid var(--z-line)!important;cursor:pointer;padding:12px!important}
-    .zero-pc .check-issue-row>div:nth-child(2)>div:not(:first-child) {display:none}
-    .zero-pc .check-issue-row>div:nth-child(2)>div:first-child {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-    #zero-layer-root .zero-pc #zero-tab-regex {position:relative}
-    #zero-layer-root .zero-pc .pc-regex-columns {display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);flex:1;min-height:0}
-    #zero-layer-root .zero-pc #regex-list {width:auto;padding-right:10px;box-sizing:border-box}
-    #zero-layer-root #zero-preset-manager-panel.zero-pc .zero-regex-row-header {display:flex!important;gap:10px!important}
-    #zero-layer-root .zero-pc #pc-regex-aside {display:block!important;position:static;overflow:auto;border-left:1px solid var(--z-line);padding:22px;color:var(--pc-secondary)}
-    .zero-pc .pc-rule-pane {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;color:var(--pc-primary)}
-    .pc-rule-pane :is(header,h3,footer) {grid-column:1/-1}
-    .pc-rule-pane header {display:flex;align-items:center;gap:14px;padding-bottom:14px;border-bottom:1px solid var(--z-line);overflow-wrap:anywhere}
-    .pc-rule-pane header strong {color:var(--z-accent);font-size:13px}
-    .pc-rule-pane header span {font-size:17px;font-weight:650}
-    .pc-rule-pane label {font-size:13px;color:var(--pc-secondary);display:grid;gap:8px;min-width:0}
-    .pc-rule-pane :is(textarea,input) {font-size:14px;width:100%;min-height:40px;color:var(--pc-primary)!important}
-    .pc-rule-pane textarea {min-height:170px;resize:vertical}
-    .pc-rule-pane #z-replace {height:40px;min-height:40px}
-    #zero-layer-root .pc-rule-pane #z-output {background:var(--z-quiet);border-color:transparent}
-    .pc-rule-pane footer {display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:12px;color:var(--pc-secondary)}
-    .zero-pc #zero-regex-all {color:white!important;background:#087567!important}
-}

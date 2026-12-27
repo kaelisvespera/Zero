@@ -1,8 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
 const dismiss = new Map(Object.entries({
     'zero-overview-sheet': '[data-back]',
-    'zero-book-sheet': '[data-back]',
-    'zero-library-form': '[data-lib=cancel]', 'zero-library-report': 'button',
+    'zero-library-form': '[data-lib=cancel]',
     'zero-op-log-modal': '#close-zero-op-log-modal',
     'zero-quick-editor': '#close-quick-editor', 'comparison-overlay': '#close-comparison',
     'links-manager-modal': '#close-links-manager', 'move-modal': '#close-move-modal',
@@ -12,7 +11,7 @@ const dismiss = new Map(Object.entries({
     'zero-inject-var-modal': '#close-inject-var-modal', 'zero-var-rename-modal': '#close-rename-var-modal',
     'zero-batch-var-modal': '#close-batch-var-modal', 'zero-batch-entry-var-modal': '#close-batch-entry-var-modal',
     'zero-replace-confirm-modal': '#close-step-replace-modal', 'zero-upgrade': '[data-back]',
-    'zero-diff-update': '[data-back]', 'zero-phone-review': '[data-back]', 'zero-regex-lab': '[data-back]'
+    'zero-diff-update': '[data-back]'
 }));
 let host, shield, observer, panel;
 const dirty = new WeakSet();
@@ -104,30 +103,22 @@ export function mountLayers(el, close) {
             top.querySelector(dismiss.get(top.id))?.click();
             return;
         }
-        for (const id of ['zero-window-options', 'zero-stitch-actions', 'manage-folder-form', 'manage-folder-move-form']) {
+        for (const id of ['zero-window-options', 'zero-stitch-actions']) {
             const menu = document.getElementById(id);
             if (!menu || menu.hidden || !menu.getClientRects().length)
                 continue;
-            if (menu.contains(target) || (id === 'zero-stitch-actions' && !menu.classList.contains('zero-context') && menu.previousElementSibling?.contains(target)))
+            if (menu.contains(target))
                 return;
             if (id === 'zero-stitch-actions')
                 menu.remove();
-            else if (id === 'zero-window-options')
+            else
                 menu.hidden = true;
-            else {
-                if (id === 'manage-folder-form' && $('#manage-folder-name').val() && !confirm(__xT("p8at-rhDgzpjtEoIzeZ"))) {
-                    e.stopImmediatePropagation();
-                    e.preventDefault();
-                    return;
-                }
-                document.getElementById(id === 'manage-folder-form' ? 'manage-folder-cancel' : 'manage-folder-cancel-move').click();
-            }
             e.stopImmediatePropagation();
             e.preventDefault();
             return;
         }
         if (target === shield && (!e.detail || !start || start === shield)) {
-            if (panel.dismissPresetPicker?.()) {
+            if (panel.overview?.page?.main.dismissPicker?.()) {
                 e.stopImmediatePropagation();
                 e.preventDefault();
                 return;
@@ -168,7 +159,6 @@ export function raisePanel() {
 export function lowerPanel() {
     if (!host)
         return;
-    panel.dismissPresetPicker?.();
     observer.disconnect();
     const toast = host.querySelector('#toast-container');
     if (toast)

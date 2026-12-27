@@ -1,13 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.25";
-import { groupComparison } from "./result-groups.js?v=1.1.25";
-import { textDiff } from "./text-diff.js?v=1.1.25";
-import { icon } from "./workbench.js?v=1.1.25";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.25";
-import { readView } from "./migration.js?v=1.1.25";
-import { insertPrompts } from "./stitch-data.js?v=1.1.25";
-import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.25";
-import { overlayParent } from "./layers.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { GroupManager, HistoryManager, PresetManager, getOpenai } from "../qr-snapshot/state.js?v=1.1.26";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.26";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.26";
+import { readView } from "./migration.js?v=1.1.26";
+import { insertPrompts } from "./stitch-data.js?v=1.1.26";
+import { escapeHtml, migrateBoundRegexes, savePresetWithoutRegexToast } from "./utils.js?v=1.1.26";
+import { overlayParent } from "./layers.js?v=1.1.26";
 const h = x => escapeHtml(String(x ?? ''));
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const busy = new Set();
@@ -45,7 +43,7 @@ export async function commitView(view, before, itemName) {
         busy.delete(name);
     }
 }
-function update(items, a, b, reverse, refresh) {
+export function update(items, a, b, reverse, refresh) {
     if (!a || !b || a === b)
         return toastr.info(__xT("Vn0cOo9RH4-hm62lHa5_O_1A6z1"));
     const modal = document.createElement('div');
@@ -68,7 +66,7 @@ function update(items, a, b, reverse, refresh) {
     for (const g of target.groups)
         groups.set(g.name, groups.has(g.name) ? null : g);
     const destination = x => groups.get(source.byId.get(String(x[from].identifier))?.group?.name);
-    const syncRegex = $('#contrast-auto-migrate-regex-toggle').prop('checked');
+    const syncRegex = UiStateManager.get().autoMigrateBoundRegex !== false;
     const available = new Set((source.draft.target.extensions?.regex_scripts || []).map(r => String(r.id || r.scriptName)));
     const blocked = x => syncRegex && x[from].bound_regex_ids?.some(id => !available.has(String(id)));
     const placement = x => {
@@ -88,7 +86,7 @@ function update(items, a, b, reverse, refresh) {
     const find = s => modal.querySelector(s), checks = Array.from(modal.querySelectorAll('input:enabled'));
     const selected = () => checks.filter(el => el.checked).map(el => candidates[Number(el.dataset.i)]);
     const apply = find('.z-primary');
-    const count = () => { apply.disabled = !selected().length; apply.textContent = __xT("_8g82sLsnD07sz") + selected().length + __xT("Wi0uhK"); };
+    const count = () => { const n = selected().length; apply.disabled = !n; apply.textContent = __xT("_8g82sLsnD07sz") + n + __xT("Wi0uhK"); };
     count();
     modal.onchange = count;
     let saving = false;
@@ -238,195 +236,4 @@ export function prepareDiff(items, a, b, hasDiff) {
             x.changes.push(__xT("TFQzp2"));
         x.kind = x.changes.length ? 'changed' : 'same';
     }
-}
-function clip(text, n) {
-    if (text.length <= n)
-        return text;
-    return text.slice(0, /[\uDC00-\uDFFF]/.test(text[n]) ? n - 1 : n);
-}
-export function previews(x, compact = false) {
-    const a = String(x.a?.content ?? ''), b = String(x.b?.content ?? '');
-    const limit = compact ? 86 : 240;
-    const plain = s => h(clip(s, limit)) + (s.length > limit ? __xT("HP3") : '');
-    if (!x.a || !x.b || a === b)
-        return { A: plain(a), B: plain(b) };
-    let first = 0;
-    while (first < a.length && a[first] === b[first])
-        first++;
-    let start = Math.max(0, first - (compact ? 12 : 60));
-    if (start && /[\uDC00-\uDFFF]/.test(a[start]))
-        start--;
-    const parts = textDiff(a.slice(start, start + 300), b.slice(start, start + 300), 2048);
-    function side(text, key) {
-        let html = start ? __xT("HP3") : '', remaining = limit;
-        for (const part of parts) {
-            if (!part[key])
-                continue;
-            const s = clip(part[key], remaining);
-            if (!s)
-                break;
-            html += part.same ? h(s) : `<mark class="wb-${key.toUpperCase()}">${h(s)}</mark>`;
-            remaining -= s.length;
-            if (!remaining || s.length < part[key].length)
-                break;
-        }
-        return html + (text.length > start + limit ? __xT("HP3") : '');
-    }
-    return { A: side(a, 'a'), B: side(b, 'b') };
-}
-function diffCells(x) {
-    const preview = previews(x);
-    const cell = (p, group, side) => p ? `<div class="pc-side"><div><b>${h(p.name || p.identifier)}</b> <small>${h(group)}</small>
-        <button class="pc-edit-side" data-side="${side}${__xT("f8ojiQs_P51ORd85vpbYXgQqiaGFAFmx")}${side}">${icon('edit')}</button></div><p>${preview[side]}</p></div>` : __xT("I-SC2bfwluEVGX_dWW_lI_d7iqpXhQFruwfIepyIT_UiK_-fMJNN8VrAcj5QHfRzLb1ZRhELVwkE3tHZeZpBCFdBDcrfrFGsnv0Bjy-o935ztj_1pb4HmV6LQ60");
-    const how = x.moved ? x.changes.filter(t => [__xT("skSvW2"), __xT("8bNetz")].includes(t)).join(__xT("hr3")) :
-        x.type === 'manual' ? __xT("yS9nVz") : x.score != null ? __xT("yOQdASlT") + Math.round(x.score * 100) + '%' : !x.a || !x.b ? __xT("NKkBGegF") : x.idA === x.idB ? __xT("ph8KVK") : x.how || __xT("-NgvW2");
-    const state = { changed: __xT("2i5mAbto"), same: __xT("83wYW2"), onlyA: __xT("dygOliiT"), onlyB: __xT("dygOliMT") }[x.kind];
-    return `${cell(x.a, x.left, 'A')}<div class="wb-middle">
-        <label title="${h(x.changes.join(__xT("3FDRl_lT")))}"><input type="checkbox"><b class="${x.kind}">${state}</b></label>
-        <div>${x.b && x.kind !== 'same' ? __xT("I-SZ2SVwlR9dGXSdWx3NI3O7lvhxhkErXVfPe0tI2kU4KKlf89l381bAZWLxHfFzBh1GRpyLrwAF390E6EgR871GyB7qapU4_HCzMuqSxiaftIV1Ob49mWTLQ60") : ''}${__xT("tXb5dJIhk7zauwOzk2JRk03_BR_h6PXTZ7hbyt_hXVMHNsBtk3ePhzf2UyKc9TEKJ_fZBMcKzzryTEYHqQ_7ekQ-p3GjgikEWJhbMw7AgTY-H413LwNJCmfEQ_lGpm9-W46rH7kS")}${icon('diff')}</button>
-        ${x.a && x.kind !== 'same' ? __xT("I-SZ2SVwlR9dGXSdWx3NI3O7lvhxhkErXVfPe0tI2kU4KKlf89ll81bAZWLxHfFzBh1GRpyLrwAF390E6EgR871Gyx7qapU4_PCzMuqSxiaftIV1Ob49mWTLQ60") : ''}</div>
-        ${x.type === 'manual' ? `<button class="unlink-trigger" data-ida="${h(x.idA)}${__xT("P_j7ZHaUB1S1XwtExkeQadUnPtBehYWqEBQCYNS9vbmx6EiSoHvxJ9ZZE6mB8SFUzAhrIFGPblrsFingsrtJSz")}` : `<small>${h(how)}</small>`}
-        </div>${cell(x.b, x.right, 'B')}`;
-}
-export function renderDiffRows(items) {
-    const large = items.length > 60 && typeof IntersectionObserver !== 'undefined';
-    return items.map((x, i) => {
-        const normal = (p, g) => !p || String(p.name || p.identifier).length + (g || '').length <= 32;
-        const lazy = large && normal(x.a, x.left) && normal(x.b, x.right);
-        const brief = p => !p || !/[\r\n]/.test(p.content) && String(p.content || '').length <= 16;
-        const cls = lazy ? ' wb-windowed' + (brief(x.a) && brief(x.b) ? ' wb-brief' : '') : '';
-        return `<div class="contrast-row interactable wb-diff-row${cls}" data-index="${i}" data-type="${x.type}" data-kind="${x.kind}">${lazy ? '' : diffCells(x)}</div>`;
-    }).join('') + __xT("cAmqSz75NpYHC7TB8_jyZkF7gQ8mMRPRDHVr3Rd4LO_qUq9qbo-YvPJAIkN-UAg0oBuy-cc13_Og7TKdBKZARTDj5LtkS2AMQYZOd_f_WgGHYSiKpeXJe2");
-}
-function observeDiffRows(list, items, checked) {
-    const lazy = list.querySelectorAll('.wb-windowed');
-    if (!lazy.length)
-        return;
-    const mount = row => {
-        if (row.firstChild)
-            return;
-        const i = Number(row.dataset.index);
-        row.innerHTML = diffCells(items[i]);
-        row.querySelector('input').checked = checked.has(items[i].pairId);
-    };
-    const tab = list.closest('#zero-tab-contrast');
-    const observer = new IntersectionObserver(entries => {
-        if (tab.classList.contains('zero-tab-inactive'))
-            return;
-        for (const { target: row, isIntersecting } of entries) {
-            if (!list.contains(row))
-                continue;
-            if (isIntersecting)
-                mount(row);
-            else if (row.firstChild && !row.contains(document.activeElement))
-                row.replaceChildren();
-        }
-    }, { root: list, rootMargin: '280px 0px' });
-    for (const row of lazy)
-        observer.observe(row);
-    list.disposeDiffRows = () => {
-        observer.disconnect();
-        delete list.disposeDiffRows;
-    };
-    return mount;
-}
-export function attachDiff(list, items, a, b, refresh, checked) {
-    const tab = list.closest('#zero-tab-contrast'), bar = tab.querySelector('.zd-footer'), nav = tab.querySelector('.zero-sub-tabs');
-    const rows = Array.from(list.querySelectorAll('.contrast-row'));
-    if (!list.querySelector('.zd-empty'))
-        list.insertAdjacentHTML('beforeend', __xT("0Jhvw6zL5WfGgGybPdRypwho2zOXb5ALaHaC4UkuD_MBDdJ1wPHxk4YG17gJELUzX7QCcqcgdCIRJyRqvgjCzP5bcVS560UB2zB"));
-    const filters = { all: [__xT("vNFnf2"), () => true], changed: [__xT("2i5mAbto"), x => x.kind === 'changed'], onlyA: [__xT("dygOliiT"), x => x.kind === 'onlyA'], onlyB: [__xT("dygOliMT"), x => x.kind === 'onlyB'], move: [__xT("zmlTlzTEPvGFg2"), x => x.moved], same: [__xT("83wYW2"), x => x.kind === 'same'], manual: [__xT("2iryGokT"), x => x.type === 'manual'], matched: [__xT("Jvm_lFPNUkA"), x => x.type === 'matched'] };
-    nav.innerHTML = Object.entries(filters).map(([key, [name, hit]]) => {
-        const total = items.filter(hit).length;
-        return `<button class="zero-sub-tab" data-sub="${key}" title="${name}${__xT("3FDRl_lT")}${total}${__xT("VoWASl0ko1z")}${name}<small>${total}</small></button>`;
-    }).join('');
-    tab.summaryItems = (left, right) => a === left && b === right && rows[0]?.isConnected ? items : null;
-    const keyOf = row => items[row.dataset.index].pairId;
-    if (checked.size)
-        for (const row of rows) {
-            if (row.firstChild && checked.has(keyOf(row)))
-                row.querySelector('input').checked = true;
-        }
-    const mount = observeDiffRows(list, items, checked);
-    const updateGroupCounts = groupComparison(nav, [list], items, a, b);
-    const selected = () => items.filter(x => checked.has(x.pairId));
-    let visible = [];
-    const count = () => bar.querySelector('small').textContent = `${__xT("iKQYfklT")}${visible.length} / ${items.length}${__xT("-0w7OhKsMc-T7gFHTQwuhK")}${checked.size}${__xT("Wi0UJ2")}`;
-    const only = tab.querySelector('#wb-only');
-    const show = key => {
-        if (!Object.hasOwn(filters, key))
-            key = 'all';
-        if (key === 'same' && only.checked) {
-            only.checked = false;
-            localStorage.zero_contrast_diff_only = 'false';
-        }
-        for (const btn of nav.children)
-            btn.classList.toggle('active', btn.dataset.sub === key);
-        const query = tab.querySelector('#contrast-search-input').value.trim().toLowerCase(), scope = tab.querySelector('#wb-scope').value;
-        const hit = p => p && (scope ? [p[scope === 'origin' ? 'fav_origin_preset' : scope === 'note' ? 'fav_note' : scope]] : [p.name, p.content, p.fav_origin_preset, p.fav_note]).some(t => String(t || '').toLowerCase().includes(query));
-        for (const row of rows) {
-            const x = items[row.dataset.index];
-            const hidden = !!((only.checked && x.kind === 'same') || !filters[key][1](x) || (query && !hit(x.a) && !hit(x.b)));
-            if (row.hidden !== hidden)
-                row.hidden = hidden;
-        }
-        visible = rows.filter(r => !r.hidden);
-        updateGroupCounts();
-        if (mount)
-            visible.slice(0, 7).forEach(row => { if (!row.closest('.zr-body[hidden]'))
-                mount(row); });
-        list.querySelector('.zd-empty').hidden = !!visible.length;
-        localStorage.setItem('zero_pc_contrast_filter', key);
-        count();
-        list.scrollTop = 0;
-    };
-    tab.applyFilter = show;
-    tab.compareQueue = () => visible.filter(r => !checked.size || checked.has(keyOf(r))).map(r => items[r.dataset.index]);
-    nav.onclick = e => { const key = e.target.closest('[data-sub]')?.dataset.sub; if (key)
-        show(key); };
-    list.onchange = e => {
-        const row = e.target.closest('.contrast-row');
-        if (row)
-            checked[e.target.checked ? 'add' : 'delete'](keyOf(row));
-        count();
-    };
-    list.onclick = e => {
-        const btn = e.target.closest('[data-sync]');
-        if (btn)
-            update([items[btn.closest('.contrast-row').dataset.index]], a, b, btn.dataset.sync === 'b', refresh);
-    };
-    bar.querySelector('[data-all]').onclick = () => {
-        const add = visible.some(r => !checked.has(keyOf(r)));
-        for (const row of visible) {
-            checked[add ? 'add' : 'delete'](keyOf(row));
-            const box = row.querySelector('input');
-            if (box)
-                box.checked = add;
-        }
-        count();
-    };
-    tab.querySelector('[data-update]').onclick = () => {
-        if (!rows[0]?.isConnected || a !== $('#contrast-preset-a').val() || b !== $('#contrast-preset-b').val())
-            return toastr.info(__xT("1NL26NjkHBpgpfl27ruB-UTkkxPU-0ff"));
-        update(checked.size ? selected() : visible.map(r => items[r.dataset.index]), a, b, false, refresh);
-    };
-    bar.querySelector('[data-follow]').onclick = () => {
-        const left = $('#stitch-preset-source').val(), right = $('#stitch-preset-target').val();
-        if (!left || !right || left === right)
-            return toastr.info(__xT("4Zh4bELiJZT-7J7_axTyqmtoJp9I3nSmo1k5ZK"));
-        $('#contrast-preset-a').val(left);
-        localStorage.setItem('zero_last_a', left);
-        $('#contrast-preset-b').val(right).trigger('change');
-    };
-    bar.querySelector('[data-version]').onclick = () => {
-        const [old, next] = JSON.parse(sessionStorage.getItem('zero_version_pair') || '[]');
-        if (!old || !next || ![old, next].every(n => manager().getCompletionPresetByName(n))) {
-            toastr.info(__xT("L4-yfSgwQurXTz0eQ0122DojlVe2N7kdBNWs581qWqpPE4xCaQenoqexAyX7fiyf"));
-            return document.getElementById('zero-upgrade-btn').click();
-        }
-        $('#contrast-preset-a').val(old);
-        localStorage.setItem('zero_last_a', old);
-        $('#contrast-preset-b').val(next).trigger('change');
-    };
-    show(localStorage.getItem('zero_pc_contrast_filter'));
 }

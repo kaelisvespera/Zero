@@ -1,24 +1,22 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { touchLayout, touchChoices } from "./touch-picker.js?v=1.1.26";
 export function createPickers(modal, inline = false, options = {}) {
     if (!inline && !options.card && touchLayout()) {
         return { attach(field) { touchChoices([field]); }, sync() { }, dismiss() { return false; } };
     }
     const card = options.card || (inline ? modal : modal.querySelector('.z-work'));
-    const local = options.local === true;
+    const local = inline;
     const fields = new WeakMap();
-    const buttons = inline && !local ? new Set() : null;
     const menu = document.createElement('div');
     menu.className = 'zu-menu';
-    menu.id = options.menuId || (inline ? 'zr-menu' : 'zu-menu');
+    menu.id = options.menuId || ('zu-menu');
     menu.hidden = true;
     menu.innerHTML = __xT("QdAlY-y8UR6pKTMBVStNC_0tIbCIesgBL7dS5ekwxODYfUsSE1zi52LoCJ_tMA1MQXu6VpROIoUeulC7T4JwWHjZxFsbg9l1_J_TdPkwUhCL4EZXi-5nLEK11IEullAUlrwvbtWEhu3UkjwtOLdKkBVDkf1-8_gz5XCJIGZGz7m_3FGLwx1Wvi5wBgpkYX0KvCsaY5L5pvPHCA_xNdfJE4i_0mwTddwXZWkpc5dm");
-    if (local) {
+    if (local)
         menu.classList.add('zero-choice-menu');
-        if (typeof menu.showPopover === 'function')
-            menu.popover = 'manual';
-    }
-    else
+    if ((local || options.card) && typeof menu.showPopover === 'function')
+        menu.popover = 'manual';
+    if (!local)
         card.append(menu);
     const search = menu.firstElementChild, list = menu.lastElementChild;
     search.id = menu.id + '-search';
@@ -29,11 +27,10 @@ export function createPickers(modal, inline = false, options = {}) {
         const button = trigger;
         button.setAttribute('aria-expanded', 'false');
         trigger = model = marked = null;
-        if (local) {
-            if (menu.popover && menu.matches(':popover-open'))
-                menu.hidePopover();
+        if (menu.popover && menu.matches(':popover-open'))
+            menu.hidePopover();
+        if (local)
             menu.remove();
-        }
         menu.hidden = true;
         list.replaceChildren();
         if (restore)
@@ -44,7 +41,7 @@ export function createPickers(modal, inline = false, options = {}) {
         if (!field)
             return;
         const text = field.selectedOptions[0]?.text || __xT("g8px-4tk");
-        const value = inline && !local && !field.value ? text.replace(/^--\s*|\s*--$/g, '') : text;
+        const value = text;
         if (button.firstElementChild.textContent !== value)
             button.firstElementChild.textContent = value;
         const hint = field.disabled && field.title ? field.title : text;
@@ -56,7 +53,7 @@ export function createPickers(modal, inline = false, options = {}) {
     function sync() {
         if (options.enabled && !options.enabled())
             return;
-        for (const button of buttons || card.querySelectorAll(local ? '.zero-choice' : '.zu-picker'))
+        for (const button of card.querySelectorAll(local ? '.zero-choice' : '.zu-picker'))
             syncButton(button);
     }
     const observer = inline ? new MutationObserver(sync) : null;
@@ -75,26 +72,16 @@ export function createPickers(modal, inline = false, options = {}) {
             button.insertAdjacentHTML('beforeend', '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
         }
         if (inline) {
-            if (local) {
-                button.classList.add('zero-choice');
-                field.classList.add('zero-choice-model');
-                if (field.getAttribute('aria-label'))
-                    button.setAttribute('aria-label', field.getAttribute('aria-label'));
-                if (field.classList.contains('zero-preset-select'))
-                    button.classList.add('zero-snapshot-choice');
-            }
-            else {
-                button.classList.add('z-desktop');
-                buttons.add(button);
-            }
+            button.classList.add('zero-choice');
+            field.classList.add('zero-choice-model');
+            if (field.getAttribute('aria-label'))
+                button.setAttribute('aria-label', field.getAttribute('aria-label'));
+            if (field.classList.contains('zero-preset-select'))
+                button.classList.add('zero-snapshot-choice');
             field.after(button);
-            if (local)
-                syncButton(button);
+            syncButton(button);
             $(field).on('change.zeroPickup', sync);
             observer.observe(field, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'selected'] });
-            const regex = field.closest('.regex-setup');
-            if (regex)
-                regex.syncPickers = sync;
         }
         else
             field.replaceWith(button);
@@ -112,7 +99,7 @@ export function createPickers(modal, inline = false, options = {}) {
             search.value = '';
             search.hidden = field.length < 8;
             menu.hidden = false;
-            if (local && menu.popover && menu.isConnected)
+            if (menu.popover && menu.isConnected)
                 menu.showPopover();
             const rect = openedAt = button.getBoundingClientRect();
             const below = innerHeight - rect.bottom;
@@ -243,7 +230,7 @@ export function popupChoices(card, fields = card?.querySelectorAll('select'), to
         return touchChoices(fields);
     let actions = localMenus.get(card);
     if (!actions) {
-        actions = createPickers(card, true, { local: true, menuId: 'zero-choices-' + (++choiceNumber) });
+        actions = createPickers(card, true, { menuId: 'zero-choices-' + (++choiceNumber) });
         localMenus.set(card, actions);
         card.dismissPicker = actions.dismiss;
     }

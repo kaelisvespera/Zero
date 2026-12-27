@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { popupChoices } from "./migration-picker.js?v=1.1.25";
-import { overlayParent } from "./layers.js?v=1.1.25";
-import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.25";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { popupChoices } from "./migration-picker.js?v=1.1.26";
+import { overlayParent } from "./layers.js?v=1.1.26";
+import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.26";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.26";
 export function syncTheme() {
     try {
         if (window.parent && window.parent !== window) {
@@ -307,20 +307,6 @@ async function saveToFavoritePreset(presetName, prompts, isNewPreset = false, or
         if (activeName === presetName) {
             refreshNativePresetManager(pm);
         }
-        if (isNewPreset) {
-            try {
-                const { addPresetToCache } = await import("./main.js?v=1.1.25");
-                addPresetToCache(presetName);
-            }
-            catch (e) {
-                console.warn('[Zero] Failed to add preset to cache:', e);
-            }
-        }
-        import("./main.js?v=1.1.25").then(({ populatePresetSelects }) => {
-            populatePresetSelects();
-        }).catch(e => {
-            console.warn('[Zero] Failed to populate preset selects after fav save:', e);
-        });
     }
     catch (e) {
         console.error('[Zero] saveToFavoritePreset failed:', e);
@@ -765,7 +751,7 @@ const _debouncedRegexSave = debounce(async (pm, targetPresetName, presetObj, isA
 }, 150);
 export async function syncBoundRegexOnPromptToggle(toggledItems = null, presetName = '') {
     try {
-        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.25");
+        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.26");
         const state = UiStateManager.get();
         if (state.autoToggleBoundRegex === false)
             return;
@@ -896,9 +882,7 @@ export async function syncBoundRegexOnPromptToggle(toggledItems = null, presetNa
         });
         if (regexChanged) {
             const isActive = pm.getSelectedPresetName() === targetPresetName;
-            if ($('#zero-tab-regex').is(':visible:not(.zero-tab-inactive)')) {
-                import("./regex-tab.js?v=1.1.25").then(m => m.renderRegexList());
-            }
+            window.dispatchEvent(new CustomEvent('zero-content-updated', { detail: { presetName } }));
             _debouncedRegexSave(pm, targetPresetName, presetObj, isActive);
         }
     }
@@ -1057,7 +1041,7 @@ export async function showInjectVariableModal(promptOrName, presetName = '', onS
         else {
             newContent = getGeneratedContent();
         }
-        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.25");
+        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.26");
         HistoryManager.record();
         prompt.content = newContent;
         const pId = prompt.identifier;
@@ -1504,12 +1488,7 @@ export function showStepByStepReplaceModal({ matches, searchVal, replaceVal, pre
     $modal.find('#close-step-replace-modal').on('click', finishProcess);
     $modal.find('#step-btn-replace').on('click', () => {
         const item = matches[currentIndex];
-        const delta = item.doReplace();
-        for (let i = currentIndex + 1; i < matches.length; i++) {
-            if (matches[i].promptObj === item.promptObj) {
-                matches[i].matchIndex += delta;
-            }
-        }
+        item.apply = true;
         replacedCount++;
         currentIndex++;
         updateStepView();
@@ -1522,12 +1501,7 @@ export function showStepByStepReplaceModal({ matches, searchVal, replaceVal, pre
     $modal.find('#step-btn-all').on('click', () => {
         while (currentIndex < matches.length) {
             const item = matches[currentIndex];
-            const delta = item.doReplace();
-            for (let i = currentIndex + 1; i < matches.length; i++) {
-                if (matches[i].promptObj === item.promptObj) {
-                    matches[i].matchIndex += delta;
-                }
-            }
+            item.apply = true;
             replacedCount++;
             currentIndex++;
         }

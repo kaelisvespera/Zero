@@ -1,13 +1,14 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.25";
-import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.25";
-import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.25";
-import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.25";
-import { readView } from "./migration.js?v=1.1.25";
-import { writeRules } from "./regex-tab.js?v=1.1.25";
-import { replaceWorker } from "./regex-lab.js?v=1.1.25";
-import { getPresetRegexScripts } from "./utils.js?v=1.1.25";
-import { buckets, caption, empty, esc, head, more, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { installLibraryActions, editGroup, form as nameForm } from "./library.js?v=1.1.26";
+import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.26";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.26";
+import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.26";
+import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.26";
+import { readView } from "./migration.js?v=1.1.26";
+import { writeRules, installRegexActions } from "./regex-tab.js?v=1.1.26";
+import { replaceWorker } from "./regex-lab.js?v=1.1.26";
+import { getPresetRegexScripts } from "./utils.js?v=1.1.26";
+import { buckets, caption, empty, esc, head, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.26";
 const field = (label, html) => `<label class="form-row"><span class="field-label">${label}</span>${html}</label>`;
 const input = (key, value) => `<input class="ctl-input" data-${key} value="${esc(value)}">`;
 const saveButton = label => `<button class="z4-btn z4-btn-primary" data-submit>${label}</button>`;
@@ -19,31 +20,41 @@ function editorList(page, config) {
     main.innerHTML = `<div class="control-bar">${config.tools}
         <input type="search" class="ctl-input search-input" value="${esc(s.query)}" placeholder="${config.search}" aria-label="${config.search}"></div>
         <div class="split-grid">
-            <section class="group-panel">${head(config.title, tag('', more(config.actions)))}<div class="list-rows"></div></section>
+            <section class="group-panel">${head(config.title, tag(''))}<div class="list-rows"></div></section>
             ${mobile ? '' : '<section class="group-panel" data-editor></section>'}
         </div>`;
     const list = main.querySelector('.list-rows'), right = main.querySelector('[data-editor]');
     const searchField = main.querySelector('input[type=search]');
     let stop, mounted;
-    const release = () => { stop?.(); stop = null; mounted = null; page.dirty = false; };
+    const release = () => {
+        stop?.();
+        stop = null;
+        mounted = null;
+        page.dirty = false;
+        if (right)
+            right.oninput = right.onchange = null;
+    };
     signal.addEventListener('abort', release, { once: true });
     function open(i, editing = false) {
         const item = config.rows[i];
         if (!item) {
             release();
+            s.key = null;
             right.innerHTML = empty(__xT("6KnWz7jYwy9VspQS19W"));
             return;
         }
         if (!page.mayLeave())
             return;
-        if (item === mounted && !editing) {
+        if (item === mounted && !editing && !page.dirty) {
             list.querySelector('[data-open="' + i + '"]')?.parentElement.classList.add('is-selected');
             return;
         }
         const def = config.edit(item, i);
         if (mobile && page.dialog())
             page.dismiss(false);
-        release();
+        const overReader = editing && !mobile && !!def.preview;
+        if (!overReader)
+            release();
         mounted = item;
         s.key = item.key;
         if (!mobile) {
@@ -58,14 +69,30 @@ function editorList(page, config) {
                 form.querySelector('[data-back]').insertAdjacentHTML('beforebegin', edit);
             }
             else {
-                right.innerHTML = head(item.name, edit) + def.preview;
+                right.innerHTML = head(item.name, edit + __xT("FBr0oHi6MtGPAuOrhigHjccakBRB3SkljArEI2Pe5v4gBWLF3J_hqlwJvHc3zFZExTXc68INhTctltWKFMq4WnZIV6rxURkhvRYtnx3EpTPt9ldcjVEP18I1StEXOlGOex-FXirmIQMErRhs1_cPb1nz38_fuJdCAnitpnDyXqPJ2K")) + def.preview;
+                right.querySelector('[data-hide-book]').onclick = () => {
+                    release();
+                    right.innerHTML = empty(__xT("vAzCo1VOWmJ7rHOOG9cviHd-"));
+                    const row = list.querySelector('[data-open="' + i + '"]');
+                    row?.parentElement.classList.remove('is-selected');
+                    row?.focus({ preventScroll: true });
+                };
                 form = right;
             }
+            const title = form.querySelector(mobile ? '.dialog-title' : '.panel-title');
+            title.classList.add('mg-title');
+            title.innerHTML = '<span>' + esc(item.name) + '</span><small>' + esc(def.count) + '</small>';
             stop = def.read(form);
             form.querySelector('[data-edit-now]').onclick = () => select(i, true);
             return;
         }
-        if (mobile)
+        let stopEditor;
+        if (overReader)
+            form = page.sheet(def.mobileTitle, def.body, saveButton(def.save), () => {
+                stopEditor?.();
+                page.dirty = false;
+            });
+        else if (mobile)
             form = page.sheet(def.mobileTitle, def.body, saveButton(def.save), release);
         else {
             right.innerHTML = head(def.title, tag(def.meta)) + def.body;
@@ -73,7 +100,7 @@ function editorList(page, config) {
             form = right;
         }
         const find = key => form.querySelector('[data-' + key + ']');
-        const value = key => find(key).value;
+        const value = key => find(key).type === 'checkbox' ? find(key).checked : find(key).value;
         const submit = find('submit');
         const sync = () => {
             page.dirty = def.dirty(value);
@@ -96,7 +123,11 @@ function editorList(page, config) {
                     submit.disabled = !page.dirty;
             }
         });
-        stop = def.mount?.(find, value);
+        const dispose = def.mount?.(find, value);
+        if (overReader)
+            stopEditor = dispose;
+        else
+            stop = dispose;
         sync();
     }
     const select = (i, editing = false) => {
@@ -123,11 +154,13 @@ function editorList(page, config) {
     }
     if (selection) {
         const actions = list.parentElement.querySelector('.pair-end');
-        actions.insertAdjacentHTML('afterbegin', __xT("XX1hAlsxt4uWqxOh1vKsqDVbkvan9q6uMw8pulMcq5Gp4j7-cX0SolGpYaj2mkgCDPo4P6N82TwCpvaNJJMjGV3D-i9ROM-O-DRZGSfC2S-KniRx3sPoFiwo6O2IMZ8JoUTNvdYiwIOEIo7-Lk3CueoeY1xHdua6NB9I2kDnMy6tGNBEgTxG84TKUP0qUSwogjV-vxNKzIeloo_a5K7EMkndC6cyM2"));
+        actions.insertAdjacentHTML('beforeend', __xT("4NWC6Ov_yb97xQ32rERghNZg_XC62GB18t33qVVj4vMQMpuyXOCUE_XJCcwYFArRwcMtsS-VrIGyo42kulz4U8Dycez10tHOLGpm-kCxAjvkET3ijLH1cjbnCPw8clooFyxznQfQH8zHjvxte8K3Y6tZRzYeOXkOlJYU8-cYr7tY_tthF9LkpJd_clDpuBqB3mjqmrgxY-zakEfqLVWJVxV_zBr"));
         modeButton = actions.querySelector('[data-batch]');
         list.insertAdjacentHTML('beforebegin', __xT("zbhDishUiJWU7T3T8Spjb3WP4XsDSsuKKJ3aTyb9N3MvBdJuFBtoLFLIA2GUES4iQx66PIzBWndjPEAvRsRJbvpJ592enq7Y2i-SRBKlpgxKBVSglCfavRfjRnn7Gb4PR1VbKr2fh-tMzD9bqlNfnX0GaPfh7fsCcn_iBvFZfUVPmI1Et72_49_hu3fPLgrUITyPAB1srCYcxiIfd0qXqzU4ehXA3VNDV0kuE77eOaHWTR1NT4bXcg2SHacdWuqiCTTCUeZzaqSifphdRyixhcqQa4l_B1B1JTc9keZiQhAIgwlnICLRY_7nXmC1XcNADfHenMpNpUejRv2QST-Isy3vyn3AWu_hDpJ7Xr5fhTKJgU3H5IsFjkDjE-XL7hQTll3T0H84yzpwubyJM2IA0mCYb4Ej84fCVG1hAcEO-ytpoBOqqqHaNQbQjCXIlqm36gs2_TVEV8CBPAbd_y4x3GVdtQAPlMzwaeZcWn2buxoS71Wpg5rEM9RnhP6wIhpTBuJXCjHuKRwm5qKM"));
         toolbar = list.previousElementSibling;
         modeButton.onclick = () => {
+            if (!page.mayLeave())
+                return;
             batch = !batch;
             selection.clear();
             toolbar.hidden = !batch;
@@ -161,13 +194,19 @@ function editorList(page, config) {
             config.batch(Array.from(selection, i => config.rows[i].name), button.hasAttribute('data-move'));
         };
     }
+    let painted, selectionMode;
     function draw() {
         const visible = [];
         const q = s.query.toLowerCase().trim();
-        const html = config.rows.map((row, i) => {
-            if (!config.match(row, q))
-                return '';
-            visible.push(i);
+        for (const [i, row] of config.rows.entries())
+            if (config.match(row, q))
+                visible.push(i);
+        if (selectionMode === batch && painted?.length === visible.length && visible.every((i, n) => painted[n] === i))
+            return;
+        painted = visible;
+        selectionMode = batch;
+        const html = visible.map(i => {
+            const row = config.rows[i];
             const pick = batch ? '<label class="z8-pick"><input type="checkbox" data-choose="' + i + __xT("sgO4eA2sQoCbdnjdLnSuelv1QnMKjgnE30EcUQGe57qcbK") + esc(row.name) + '" ' + (selection.has(i) ? 'checked' : '') + '></label>' : '';
             return `<div class="list-row">${pick}<button class="row-main" data-open="${i}">${caption(row.name, row.sub)}</button>${config.end(row, i)}</div>`;
         }).join('');
@@ -180,12 +219,16 @@ function editorList(page, config) {
             syncSelection();
         }
         list.classList.toggle('z4-list-big', visible.length > 60);
+        list.classList.toggle('z8-selecting', batch);
         list.innerHTML = html || empty(config.empty);
         main.querySelector('.panel-meta').textContent = visible.length + config.unit;
         if (!page.dirty) {
             const index = visible.find(i => config.rows[i].key === s.key) ?? visible[0];
-            if (mobile)
-                list.querySelector('[data-open="' + index + '"]')?.parentElement.classList.add('is-selected');
+            if (mobile) {
+                s.key = config.rows[index]?.key;
+                if (!batch)
+                    list.querySelector('[data-open="' + index + '"]')?.parentElement.classList.add('is-selected');
+            }
             else
                 select(index);
         }
@@ -196,6 +239,10 @@ function editorList(page, config) {
             return;
         if (btn.dataset.open !== undefined) {
             const index = +btn.dataset.open;
+            if (batch) {
+                btn.parentElement.querySelector('[data-choose]').click();
+                return;
+            }
             if (mobile) {
                 list.querySelector('.is-selected')?.classList.remove('is-selected');
                 btn.parentElement.classList.add('is-selected');
@@ -208,6 +255,25 @@ function editorList(page, config) {
     };
     search(searchField, q => { s.query = q; draw(); }, signal);
     draw();
+    if (s.locate) {
+        const target = s.locate;
+        delete s.locate;
+        const index = config.rows.findIndex(x => x.key === target.key);
+        const button = list.querySelector('[data-open="' + index + '"]');
+        if (!button) {
+            toastr.info(__xT("i-LtdXmKjp5Xne35tASj-pDQvhRGX0"));
+            return draw;
+        }
+        page.located = true;
+        button.scrollIntoView({ block: 'nearest' });
+        if (mobile)
+            select(index);
+        const pane = mobile ? page.dialog() : right;
+        if (target.entry != null)
+            pane?.revealEntry?.(String(target.entry));
+        if (!mobile)
+            button.focus({ preventScroll: true });
+    }
     return draw;
 }
 function regexPreview(find, value) {
@@ -286,9 +352,10 @@ export function regexPage(page) {
         });
         Object.assign(row.rule, patch);
     }
+    installRegexActions(page, name, rows);
     editorList(page, {
         tools: `${__xT("oLxpRPUTqoR_D7e5OWpYY9F_NT0W6ihDOgCwi2CX_-bBctgpZldbStNVUxLo4DfxdEvoF3vQ6hhxMQ4Ry3N7-fbAWfBbHhGB3XZmgC4auMHIKW_MZgKKujXDPFhhfFtd5QkiTg9020xV3jL1X-Qbok5x5hnDpNjR0RYSipXn")}${picker('regex', __xT("0azz2zC0sHQx0KUk"), name)}</label>`,
-        title: __xT("wh_blhSll32"), actions: __xT("lFmXzN38obc1csu5Xni1y2"), search: __xT("G_iUqEFaMeggDoHhDAOt7Okc"), empty: __xT("KogjQbcZDpT_mf310TOZjYea5Hx"), unit: __xT("Wi0uhK"), rows,
+        title: __xT("wh_blhSll32"), search: __xT("G_iUqEFaMeggDoHhDAOt7Okc"), empty: __xT("KogjQbcZDpT_mf310TOZjYea5Hx"), unit: __xT("Wi0uhK"), rows,
         match: (r, q) => !q || contains(r.name, q) || contains(r.sub, q) || contains(r.rule.replaceString, q),
         end: switchHTML,
         toggle: (i, btn) => page.save(async () => {
@@ -301,63 +368,118 @@ export function regexPage(page) {
             const raw = row.sub || '';
             const parts = raw.match(/^\/([\s\S]*)\/([a-z]*)$/i);
             const flags = parts?.[2] ?? '', pattern = parts?.[1] ?? raw, replacement = row.rule.replaceString ?? '';
+            const flagsUI = [['user', __xT("9kdqD1Fq3fA"), row.rule.placement?.includes(1)], ['bot', __xT("V3iFNrFq-VA"), row.rule.placement?.includes(2)], ['markdown', __xT("dygL8hsU"), row.rule.markdownOnly], ['prompt', __xT("zNodDRX1sAr"), row.rule.promptOnly]];
             const body = `<div class="panel-body form-stack">
                 <div class="form-grid-2">${field(__xT("zqPblpIXODb"), input('name', row.name))}${field(__xT("wy3y2vGoF0gIN6mX31JblBubcrgnjz"), input('flags', flags))}</div>
                 <input type="hidden" data-wrapped value="${parts ? '1' : ''}">
                 ${field(__xT("z18TRlZKcpxHw0"), input('pattern', pattern))}
                 ${field(__xT("ezz-nbsw"), `<textarea class="ctl-textarea mono" rows="2" data-replacement>${esc(replacement)}</textarea>`)}
-                ${field(__xT("eh8BgRSdLB1"), '<textarea class="ctl-textarea mono" rows="3" maxlength="4000" data-sample></textarea>')}${__xT("OzaBGRaf7KfIql0NhTcmkiZ7fbsrIX_Ur9mAmEKyq5yBDX6sleO7zOHoL-s0UyQtkbleJ_QO7yBSNm5NNgzjK0I6hfnvxfBzSjnu8S0xdEBcMxxvuWZl40nFNOGiqGxexocd8jscULQxuYeb-ZD10IOxGnMlEFX4gsAy2HvDa3kaO65gv2OZYSSueCn7y7P6dA-y_exCKo3t7E1ijh9GnZ_Yx7AKq5pB3JFoxdJ1-IvWB4lHMm8TyTPzbdyKS82WJ9IUb6GDxxDtPwJv_YysO6r4gbHLs0Z0-oh3uDJaQ9vTSpaEwAim400JPkhmKxwipuR0tH94GiCX2m5MF8xyxA5ukJDRLJPaoSY9q8fTXV2zne5UYKN_-EJtp2HcUDzsEHrF6ApfEQsVSpv41p0js2J2E76N7WL4ins207UDADiKQCv6hDcvpT2ZwwawQvaWOuOS3-B8m2eXfh2cg7R79KMDfraw0WgLhhj5LKxw")}`;
+                ${field(__xT("eh8BgRSdLB1"), '<textarea class="ctl-textarea mono" rows="3" maxlength="4000" data-sample></textarea>')}${__xT("SNcg89ffs1e1DfVEydFjdZYuilNoKJYTnnSQjhVP0Vv1FYSMxFzi9LBmixrhr6quQzvsN8l4jYnTnkD_15W6pEkwb2XD2xY-RN9wYJNhda8qqNI5eh_aLaiVXtULOl4Xt9sS5LIouy8gDxR8c_U64YPdyYNA1ZW6JkhoQFrxaDRV6FV71xx8X4dw6LEYh8fQdl9B0giHZcy9ZOHPgndxZUymJTDfxKjeHVudG0eOj9nv30z0egaCj82_w0YKgV99lhws_ywetKwfOdhHAZD6kg7ek4UwK_ZYDAwn57IjeXn_ObrHxomk5OzFZZ6YY8jZfS-e-JLvJzyw8uBBrP2W-K3UKQdW9qTUtbrYuXruuh9vNneQUCkd6lHseUFzFNHvvxZKq5ryJ68ICfuliQV8oKuF9d8T8nVR8y1ykxhpSfWcS1TbsOuLVFIlny5YpUwbtgMz1cjQ4xQaBHkWNrRRrwFs66Eqc92wOqyWKQtLYIMWMcF1XBml8BPlmxtHdUQgVAlhhjMmeQ3L-fY3UxWSuSwLvjqII4xLuEePJxS-10KFNhPstK0D6g4meVs_vKyYMiQBmPrfx5asitG8ICoQv_bOpdgsz1jZ3rGaJV4zebbkTD4l7jW9x1YO")}${flagsUI.map(([key, label, on]) => `<label><input type="checkbox" data-${key} ${on ? 'checked' : ''}> ${label}</label>`).join('')}</div></details>
+            </div>`;
             return { body, title: __xT("J8H9gO6NOYiTZ0"), mobileTitle: __xT("J8H9gO6NOYiTZ0"), meta: row.rule.disabled ? __xT("2irIG_F7") : __xT("2idso_F7"),
                 save: __xT("uNAS_wvcJfj"), success: __xT("tchaXhMG7_zYv2"), mount: regexPreview,
-                dirty: v => v('name') !== row.name || v('pattern') !== pattern || v('flags') !== flags || v('replacement') !== replacement,
+                dirty: v => v('name') !== row.name || v('pattern') !== pattern || v('flags') !== flags || v('replacement') !== replacement || flagsUI.some(([key, , on]) => v(key) !== !!on),
                 async commit(v) {
                     const scriptName = v('name').trim();
                     if (!scriptName || !v('pattern'))
                         throw Error(__xT("_rCUgliZHSt_jDNkQw6j-WWrmhPwM0"));
                     if (v('pattern') !== pattern || v('flags') !== flags)
                         new RegExp(v('pattern'), v('flags'));
-                    await write(row, { scriptName, findRegex: patternOf(v), replaceString: v('replacement') });
+                    const patch = { scriptName, findRegex: patternOf(v), replaceString: v('replacement') };
+                    if (flagsUI.some(([key, , on]) => v(key) !== !!on)) {
+                        const placement = new Set(row.rule.placement || []);
+                        for (const [key, id] of [['user', 1], ['bot', 2]])
+                            placement[v(key) ? 'add' : 'delete'](id);
+                        Object.assign(patch, { placement: [...placement], markdownOnly: v('markdown'), promptOnly: v('prompt') });
+                    }
+                    await write(row, patch);
                     page.state.key = row.rule.id || scriptName;
                 }
             };
         }
     });
 }
-function groupList(groups) {
-    return `${__xT("zbQl8TZULEKMS94Qrih-w2q2JSB2FnCzbTu55LoYk3u0CiUDerc5j_RcO_NX-upyQVccj4Fw4eV5J46Ss6YBAOOdZ4dmRLx-fSEIZbCiF5XMKzWckJach9KqIAkD03x4iMcL8oa0GeUhj6mE2X2Wj-KrD8gksV2vjMSBu6JBIO3xgvbdbgK-cIS23a8HDfQxlepOjHcoThfUTWoxycsN7zWqvGSu0WrkUISlIbQVJWFo-WRZOXyY-fGtwjRg6c8WodUy4_guXEf_YXsPn_W")}${groups.length}${__xT("uwz5Pesx8db7sz")}${groups.reduce((n, g) => n + g.rows.length, 0)}${__xT("1TST4N5kjFLTEaRQVDkuMyTWVmI-6YGeIoiyt4zU0HPEkD6VhWckhsrS55ElEQrxes__bsJT_8UXRwJK858WDWsKBd8CRvKxUKXvE-9TfA2cILL-jjH56DpNVIYwOFrv")}${groups.map((g, i) => `<details class="mg-group" data-group-index="${i}">
+function groupList(groups, count) {
+    const title = count ? __xT("FBrFo1e6M7ofAuQrh-21jcKa6jTS3g4lZAdmIbgeLq40BV-F79_-qiPJVPIPzFWEZaXc6qwNR6ISlaxKaLqqWnXv4Ka-WrJHdRv1n43E2lZL97_cnVEP18H1hyEUO76O-B-FkqNv9V0Phe1sYS8bbVYzAs3uuqICzMitpneyoqPJ2K") + count + '</span></div>' : '';
+    return `<section class="mg-overview">${title}
+        <div class="group-list">${groups.map((g, i) => `<details class="mg-group" data-group-index="${i}">
             <summary class="mg-group-summary"><svg class="mg-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>
             <span class="mg-group-name">${esc(g.name)}</span><span class="mg-group-count">${g.rows.length}${__xT("nLDwEVSH2nn61IPQ7MUz-tG_B1QCZAbJtE6vsggGpg7X6cggSsMtSbtF12QAfsuhhw4Rk3thEnH5Ina66jhZGbA0YPd4DX8TwOrmeK")}`).join('') || empty(__xT("XbyPCGHyF9x"))}</div></section>`;
 }
-function mountReading(container, groups) {
+function mountReading(container, groups, name, editing = false) {
     const rows = container.querySelector('.group-list');
-    function add(part) {
+    let frame = 0;
+    const measure = () => {
+        frame = 0;
+        const buttons = rows.querySelectorAll('.mg-group[open] [data-full][aria-expanded="false"]');
+        const clipped = Array.from(buttons, btn => {
+            const p = btn.previousElementSibling;
+            return p.dataset.short === 'true' || p.scrollHeight > p.clientHeight + 1;
+        });
+        buttons.forEach((btn, i) => { btn.hidden = !clipped[i]; });
+    };
+    const schedule = () => { if (!frame)
+        frame = requestAnimationFrame(measure); };
+    let width;
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(([entry]) => {
+        if (width !== entry.contentRect.width) {
+            width = entry.contentRect.width;
+            if (rows.querySelector('.mg-group[open]'))
+                schedule();
+        }
+    }) : null;
+    observer?.observe(rows);
+    function add(part, until = 0) {
         const list = part.querySelector('.mg-items') || part.appendChild(document.createElement('div'));
         list.className = 'mg-items';
         const entries = groups[part.dataset.groupIndex].rows;
-        const start = list.childElementCount, end = Math.min(start + 24, entries.length);
+        const start = list.childElementCount, end = Math.min(Math.max(start + 24, until), entries.length);
+        if (editing && !start && groups[part.dataset.groupIndex].id != null) {
+            const rename = document.createElement('button');
+            rename.textContent = __xT("Dxwbgb5uO8rtJap0");
+            rename.type = 'button';
+            rename.dataset.renameGroup = '';
+            part.insertBefore(rename, list);
+        }
         const fragment = document.createDocumentFragment();
         for (let i = start; i < end; i++) {
             const row = entries[i], enabled = row.slot?.enabled ?? row.p.enabled ?? true;
             const block = document.createElement('article');
             const body = String(row.p.content ?? '');
             block.className = 'mg-item';
+            block.dataset.entry = row.id;
             block.innerHTML = '<header><b></b><small></small></header><p></p>';
             block.querySelector('b').textContent = row.name;
             const label = block.querySelector('small');
             label.textContent = enabled ? __xT("0NIjW2") : __xT("rRFqj0");
             label.classList.toggle('is-on', enabled);
-            block.querySelector('p').textContent = body.length > 110 ? body.slice(0, 110) + __xT("HP3") : body || __xT("XbyPCGp5rv3");
-            if (body.length > 110) {
+            const text = block.querySelector('p');
+            text.textContent = body.slice(0, 320) || __xT("cRsKZT--oY09Q0");
+            text.dataset.short = String(body.length > 320);
+            if (body) {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.dataset.full = String(i);
+                button.hidden = body.length <= 320;
                 button.setAttribute('aria-expanded', 'false');
                 button.textContent = __xT("blfH3e43rv3");
                 block.append(button);
             }
+            if (editing) {
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.textContent = __xT("hS6r2eHyF9x");
+                edit.dataset.editEntry = i;
+                const move = document.createElement('button');
+                move.type = 'button';
+                move.textContent = __xT("npM_l-HyF9x");
+                move.dataset.moveEntry = i;
+                block.append(edit, move);
+            }
             fragment.append(block);
         }
         list.append(fragment);
+        schedule();
         let more = part.querySelector('[data-next]');
         if (end === entries.length) {
             more?.remove();
@@ -372,14 +494,31 @@ function mountReading(container, groups) {
         more.textContent = __xT("mePCqSlT") + Math.min(24, entries.length - end) + __xT("Wi0uhK");
     }
     const reveal = e => {
-        if (e.target.matches('details.mg-group[open]') && e.target.children.length === 1)
+        if (!e.target.matches('details.mg-group[open]'))
+            return;
+        if (e.target.children.length === 1)
             add(e.target);
+        else
+            schedule();
     };
     const read = e => {
         const button = e.target.closest('button');
         const part = button?.closest('.mg-group');
         if (!part)
             return;
+        const group = groups[part.dataset.groupIndex];
+        if (button.hasAttribute('data-rename-group'))
+            return nameForm(__xT("Dxwbgb5uO8rtJap0"), __xT("-uyl-0"), group.name, value => editGroup(name, 'rename', String(group.id), value));
+        if (button.hasAttribute('data-move-entry')) {
+            const row = group.rows[button.dataset.moveEntry];
+            import("./stitch.js?v=1.1.26").then(m => m.showMoveModal([row.p], name));
+            return;
+        }
+        if (button.hasAttribute('data-edit-entry')) {
+            const row = group.rows[button.dataset.editEntry];
+            import("./editor.js?v=1.1.26").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
+            return;
+        }
         if (button.hasAttribute('data-next')) {
             add(part);
             return;
@@ -389,17 +528,34 @@ function mountReading(container, groups) {
         const row = groups[part.dataset.groupIndex].rows[button.dataset.full];
         const open = button.getAttribute('aria-expanded') !== 'true';
         button.setAttribute('aria-expanded', String(open));
-        button.textContent = open ? __xT("1brq2G43rv3") : __xT("blfH3e43rv3");
+        button.textContent = open ? __xT("HpbK80") : __xT("blfH3e43rv3");
         const text = String(row.p.content);
-        button.previousElementSibling.textContent = open ? text : text.slice(0, 110) + __xT("HP3");
-        if (!open)
-            button.scrollIntoView({ block: 'nearest' });
+        const p = button.previousElementSibling;
+        p.classList.toggle('full', open);
+        p.textContent = open ? text : text.slice(0, 320);
+        if (!open) {
+            schedule();
+            button.closest('.mg-item').scrollIntoView({ block: 'nearest' });
+        }
     };
     rows.addEventListener('toggle', reveal, true);
     rows.addEventListener('click', read);
-    if (groups.length === 1)
-        rows.firstElementChild.open = true;
+    container.revealEntry = id => {
+        const group = groups.findIndex(g => g.rows.some(r => String(r.id) === id));
+        if (group < 0)
+            return;
+        const part = rows.children[group];
+        const index = groups[group].rows.findIndex(r => String(r.id) === id);
+        part.open = true;
+        add(part, index + 1);
+        const item = part.querySelector('.mg-items').children[index];
+        item.classList.add('z8-located');
+        item.scrollIntoView({ block: 'nearest' });
+    };
     return () => {
+        cancelAnimationFrame(frame);
+        observer?.disconnect();
+        delete container.revealEntry;
         rows.removeEventListener('toggle', reveal, true);
         rows.removeEventListener('click', read);
     };
@@ -424,7 +580,7 @@ export function managePage(page) {
         return { name, key: name, cat, note: notes.get(name) || '', fav: stars.has(name), sub };
     });
     const draw = editorList(page, {
-        rows, title: __xT("Hm9Lp5CV"), actions: __xT("Uo_TgUljjL6TEJjALhn08wfI8RdHSj38czh"), search: __xT("G_iUqsFRFUkgDcSLAvDJTM4m"), empty: __xT("rk-pc3HkD-WIl1Hx2Jfjlqox"), unit: __xT("WitCsz"),
+        rows, title: __xT("Hm9Lp5CV"), search: __xT("G_iUqsFRFUkgDcSLAvDJTM4m"), empty: __xT("rk-pc3HkD-WIl1Hx2Jfjlqox"), unit: __xT("Wi0090"),
         tools: segments('fav', [['all', __xT("vNFnf2")], ['fav', __xT("2idT8Jwy")]], s.fav) + `${__xT("e6FDU4HYQq3b1rhRdAYMcNtDbgFoZGapag62LZSLNEaSbA9UMOfpAozHAl5h5JP1W2l96qgrpKyDwxJpUkHf5aItgMb4F4my8V51jqFOrzZzOdu0-p3mB88uyzVCPiH7nvTeIwX9IbqKMFLzjcrQANDxwJUMgNFfRXHrKE7mbmsHVcgnByLkont2HIK2pYNkSVK90D4A7y87RMqGkAVRTgnMBADnYbbHrb2S6nEEANkxOaIQ4HltHTgIcZGskcb0QEfHrByaNMoed4wAhAkwS0CBS5pmMOvtBmOBnJsIYacJQANlHS2j59MIEkUIq_StcSZLUKw84kSqjBWqaMlHhjcUx5Nh-F9vv3byIr0M")}${options([[ALL_PRESETS, __xT("vNFnf2")], ...cats], s.cat)}</select></label>`,
         match: (r, q) => (s.fav === 'all' || r.fav) && (s.cat === ALL_PRESETS || s.cat === r.cat) && (!q || contains(r.name, q) || contains(r.note, q)),
         end: star,
@@ -463,16 +619,17 @@ export function managePage(page) {
                 redraw();
         },
         edit(row) {
-            const groups = buckets(readView(pm, row.name));
+            const groups = buckets(readView(pm, row.name), true);
+            const count = groups.length + __xT("uwz5Pesx8db7sz") + groups.reduce((n, g) => n + g.rows.length, 0) + __xT("Wi0uhK");
             const body = `<div class="panel-body form-stack mg-editor">
                 <div class="form-grid-2">${field(__xT("KJDGgSIXODb"), input('name', row.name))}
                 ${field(__xT("gA0e3_gl1DW"), `${__xT("gzLccQcVqo0r7np9KaO6JHmMnDoMdGzSNKKs1DpOjTvheKqMX9bWL6fQDMNnNDQNppTdDA5CfOO_6gAvu3Pu3Glyu9KgpdfZYZZPZLwiCiolLzDDpmuw-z7Spj64aBu2soKAeNgojLyZx_-7")}${options(cats, row.cat)}</select>`)}</div>
                 ${field(__xT("cq_-CpSZaC0"), `<textarea class="ctl-textarea" data-note rows="2">${esc(row.note)}</textarea>`)}
-                ${groupList(groups)}</div>`;
+                ${groupList(groups, count)}</div>`;
             return { body, title: __xT("hS6r2dvPyhr"), mobileTitle: row.name, meta: row.name === page.active ? __xT("SaA0ltkq6D3") : '',
-                preview: '<div class="panel-body mg-reader">' + groupList(groups) + '</div>',
-                read: container => mountReading(container, groups),
-                save: __xT("uNAS_YQqGq3"), success: __xT("tchaXhMGxVxJTK"), mount: find => mountReading(find('note').closest('.mg-editor'), groups),
+                count, preview: '<div class="panel-body mg-reader">' + groupList(groups) + '</div>',
+                read: container => mountReading(container, groups, row.name),
+                save: __xT("uNAS_YQqGq3"), success: __xT("tchaXhMGxVxJTK"), mount: find => mountReading(find('note').closest('.mg-editor'), groups, row.name, true),
                 dirty: v => v('name') !== row.name || v('cat') !== row.cat || v('note') !== row.note,
                 async commit(v) {
                     let name = v('name').trim();
@@ -511,6 +668,7 @@ export function managePage(page) {
             draw();
         }
     };
+    installLibraryActions(page, rows);
     const category = main.querySelector('[data-category]');
     category.onchange = () => { if (!page.mayLeave()) {
         category.value = s.cat;

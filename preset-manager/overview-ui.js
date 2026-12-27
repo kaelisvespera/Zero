@@ -1,13 +1,12 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { escapeHtml as esc } from "./utils.js?v=1.1.25";
-import { touchChoices } from "./touch-picker.js?v=1.1.25";
-import { overlayParent } from "./layers.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { escapeHtml as esc } from "./utils.js?v=1.1.26";
+import { touchChoices } from "./touch-picker.js?v=1.1.26";
+import { overlayParent } from "./layers.js?v=1.1.26";
 export { esc };
 export const chevron = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>';
 export const empty = text => `<div class="empty-state">${esc(text)}</div>`;
 export const caption = (name, sub = '') => `<span class="row-main"><span class="row-title">${esc(name)}</span>${sub ? `<span class="row-sub">${esc(sub)}</span>` : ''}</span>`;
 export const head = (name, extra = '') => `<div class="panel-head"><h2 class="panel-title">${esc(name)}</h2>${extra}</div>`;
-export const more = label => `${__xT("uMQzhhumaCFV-5G4eT4GaHATYfme4JwhZL7pDeJQGMmZA3W5X8shXjsLSYrb_PyUSIVdaB69EIt3f5xlW582JWNF0utZ7kBudQsHdHGKdbHDtahE2OQZROuu9Pr4UgmSLI07V61u_u7spfGeCZkPwqcy9fudW07Do7EfMMfXVTtxkGG6zXxoqGtG")}${label}" title="${label}${__xT("EboeFOoUnLBMSw0hwokqvOBNq-BZFrdZCwr")}`;
 export const options = (data, selected) => data.map(([k, label]) => `<option value="${esc(k)}"${k === selected ? ' selected' : ''}>${esc(label)}</option>`).join('');
 export const segments = (key, items, value) => `<div class="segmented">${items.map(([k, t]) => `<button type="button" class="seg-btn${value === k ? ' is-active' : ''}" data-${key}="${k}" aria-pressed="${value === k}">${esc(t)}</button>`).join('')}</div>`;
 export function selectSegment(button) {
@@ -22,12 +21,12 @@ export function search(input, fn, signal) {
     input.oninput = () => { cancel(); frame = requestAnimationFrame(() => fn(input.value.trim().toLowerCase())); };
     signal.addEventListener('abort', cancel, { once: true });
 }
-export function buckets(view) {
+export function buckets(view, includeEmpty = false) {
     const byGroup = new Map(view.groups.map(g => [g, { id: g.id, name: g.name, rows: [] }]));
     const loose = { name: __xT("NKklG9u4"), rows: [] };
     for (const row of view.rows)
         (byGroup.get(row.group) ?? loose).rows.push(row);
-    return [...byGroup.values(), loose].filter(g => g.rows.length);
+    return [...byGroup.values(), loose].filter(g => g.rows.length || (includeEmpty && g !== loose));
 }
 export function installSheet(page) {
     const { signal, mobile, root } = page;
@@ -36,6 +35,7 @@ export function installSheet(page) {
         if (!overlay)
             return;
         const from = owner;
+        overlay.dismissPicker?.();
         overlay.remove();
         overlay = null;
         dispose?.();
@@ -85,5 +85,43 @@ export function installSheet(page) {
         else
             back.focus({ preventScroll: true });
         return overlay;
+    };
+}
+export function installActions(page) {
+    const { panel, signal } = page;
+    page.actions = [];
+    page.tools = () => {
+        if (page.dialog() || page.busy)
+            return;
+        if (page.dirty)
+            return toastr.info(__xT("_rCHeGGoBpI-85sodEmNzCLFYWPMXK"));
+        const button = (selector, label) => [label, () => panel.querySelector(selector)?.click(),
+            !!panel.querySelector(selector)?.disabled];
+        const groups = [
+            page.actions,
+            [button('#zero-history-undo', __xT("4_gTj0")), button('#zero-history-redo', __xT("GqhHV2")),
+                [panel.dataset.skin === 'night' ? __xT("0a0MDgdBXhj") : __xT("0a0MDvHBXhj"), () => panel.toggleTone()],
+                button('#zero-window-mode-btn', __xT("YUBfNO6NdWlqB0")), button('#zero-window-reset-btn', __xT("tlZ0KrSmpwc")),
+                button('#zero-window-minimize-btn', __xT("Z0kUzN8h"))]
+        ];
+        const actions = [];
+        const html = groups.filter(g => g.length).map(g => '<div class="z8-actions">' + g.map(([label, run, disabled]) => `<button class="z4-btn" data-action="${actions.push(run) - 1}" ${(typeof disabled === 'function' ? disabled() : disabled) ? 'disabled' : ''}>${esc(label)}</button>`).join('') + '</div>').join('');
+        const box = page.sheet(page.title + __xT("Gk29sK"), html);
+        box.onclick = async (e) => {
+            const btn = e.target.closest('[data-action]');
+            if (!btn || signal.aborted)
+                return;
+            page.dismiss(false);
+            try {
+                await actions[btn.dataset.action]();
+            }
+            catch (error) {
+                if (!signal.aborted)
+                    toastr.error(esc(error.message));
+            }
+            finally {
+                page.resume();
+            }
+        };
     };
 }

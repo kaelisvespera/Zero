@@ -1,14 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { GroupManager, SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.25";
-import { viewGroups } from "../qr-snapshot/entry-layout.js?v=1.1.25";
-import { readView } from "./migration.js?v=1.1.25";
-import { commitView } from "./pc-work.js?v=1.1.25";
-import { rowBlocks } from "./row-blocks.js?v=1.1.25";
-import { escapeHtml as h } from "./utils.js?v=1.1.25";
-import { overlayParent } from "./layers.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { SnapshotManager, StitchOrigins, UiStateManager, PresetManager } from "../qr-snapshot/state.js?v=1.1.26";
+import { readView } from "./migration.js?v=1.1.26";
+import { commitView } from "./pc-work.js?v=1.1.26";
+import { escapeHtml as h } from "./utils.js?v=1.1.26";
+import { overlayParent } from "./layers.js?v=1.1.26";
 const manager = () => SillyTavern.getContext().getPresetManager('openai');
 const key = s => String(s?.identifier ?? s);
-const id = s => document.getElementById(s);
 const btn = (op, label, extra = '') => `<button type="button" class="z-btn" data-lib="${op}" ${extra}>${label}</button>`;
 export function form(title, label, value, submit, action = __xT("66cm9K")) {
     const root = document.createElement('div');
@@ -127,140 +124,103 @@ async function restoreSnapshot(name, snap) {
     if (UiStateManager.get().toastOnSnapshotSwitch)
         toastr.success(__xT("tcFjCQJQ4B4_yK"));
 }
-export function showTree(preview, view, assign, migrate, redraw, history = false) {
-    const { name, rows } = view, groups = viewGroups(view);
-    const origins = StitchOrigins.get(name);
-    const sections = new Map(groups.map(g => [g, []]));
-    sections.set(undefined, []);
-    for (const row of rows)
-        sections.get(row.group).push(row);
-    const snapshots = history ? SnapshotManager.list(name) : [];
-    const lastApplied = history ? SnapshotManager.lastApplied(name) : null;
-    function snapshotRow(s, i) {
-        const applied = lastApplied && s.id === lastApplied;
-        return `<div class="lib-snap${applied ? ' is-last-applied' : ''}">
-            ${applied ? __xT("Vem3OwQ3-8ChgPlOMtqVK-W7CMno46UTrDx-8c5EPAJKBc0zjsav02AaHOaF9MoSMFAUpo5VzOZOqTyDmhxVjqOPrWzNLO1W4gCFlZQokOB0q0iQJlc") : ''}<b>${h(s.name)}</b>
-            <small>${new Date(s.ts).toLocaleString()}${__xT("3FDRl_lT")}${s.entries.length}${__xT("uwoJD-sx8db7sz")}${s.library ? __xT("763fCIvPyhr") : __xT("w3RiUpVCXwA") + (s.samplingParams || s.additionalParams ? __xT("M7yiG2No") : '')}</small>
-            ${btn('restore', __xT("BpOv90"), 'data-snap="' + i + '"')}</div>`;
-    }
-    const rules = view.draft.target.extensions?.regex_scripts?.length || 0;
-    const entry = r => `<div class="lib-entry"><button data-index="${r.index}" title="${h(r.name)}">${h(r.name)}<small>${h(r.p.content?.slice(0, 72) || '')}</small></button>
-        ${origins[r.id] ? '<span class="lib-origin" title="' + h(origins[r.id].from) + '">' + h(String(origins[r.id].from || __xT("2idcjTF-")).split(/\s/)[0]) + '</span>' : ''}
-        ${r.p.bound_regex_ids?.length ? __xT("MHBg0Z044xYMOGWdtELRtZPCYcldWXY93Jbb3JhRR6Hn7I-PDdMt4fmf3_v5mY-IcNExUKfcf5A") : ''}
-        <select data-row="${r.index}${__xT("CbJ5NRxyZHlQCYcgeDShbmbaU3OUo97bigi0-crDzrmteAh989nkDG8Yht9hF8aix6QD1K7YdGm1lnc7mHfvxbwmteXItz")}${h(String(r.group?.id ?? ''))}">${h(r.group?.name || __xT("NKklG9u4"))}</option></select></div>`;
-    const pending = [];
-    let remaining = 14;
-    const entries = items => {
-        if (rows.length < 90 || !window.IntersectionObserver)
-            return rowBlocks(items.map(entry), 60);
-        let result = '';
-        for (let n = 0; n < items.length; n += 12) {
-            const part = items.slice(n, n + 12);
-            if (remaining > 0)
-                result += rowBlocks(part.map(entry), 60);
-            else
-                result += '<div class="zero-row-block" data-page-index="' + (pending.push(part) - 1) + '" style="height:' + part.length * 60 + 'px"></div>';
-            remaining -= part.length;
-        }
-        return result;
+import { getPresetFolders, removePresetFolder, savePresetFolders, ALL_PRESETS } from "./preset-folders.js?v=1.1.26";
+import { handleRename, handleBatchDelete, createBook, handleBatchImport } from "./manage.js?v=1.1.26";
+import { openContextMenu } from "./context-menu.js?v=1.1.26";
+export function installLibraryActions(page, rows) {
+    const { state: s, main } = page;
+    const ready = name => { Object.assign(s, { query: '', cat: ALL_PRESETS, fav: 'all', key: name }); page.refresh(); };
+    const create = source => form(source ? __xT("tlPJlHvPyhr") : __xT("PA563HvPyhr"), __xT("KJDGgSIXODb"), source ? source + __xT("3FxsGpRz") : '', async (name) => {
+        await createBook(name, source);
+        ready(name);
+    });
+    const assign = (name, field) => {
+        const other = field === 'src' ? 'dest' : 'src';
+        if (page.pick(other) === name)
+            page.select(other, page.names.find(n => n !== name) || '');
+        page.go('stitch', { field, name });
     };
-    preview.innerHTML = `<header>${btn('return', __xT("9g1hlwrzcpqgw2"), 'data-back-list')}
-        <strong title="${h(name)}">${h(name)}${__xT("3FDRl_lT")}${rows.length}${__xT("23F35duIpz2NNAaXiZJvlBybfrgxjz")}${btn('rename', __xT("aPj"), __xT("LAGhFVGW7qIuSBWhVo6t8gIo3R9aKgLlPwr"))}
-        ${btn('source', __xT("Uv_6KaWkPcz"), 'data-dest="source"') + btn('target', __xT("Uv_6KaWkP1z"), 'data-dest="target"') + btn('migrate', __xT("sO1XZ7mqnDOEy2"), 'data-migrate')}</header>
-        <div class="lib-bar">${btn('tree', __xT("ncj5Pg6N9J9Ze2"), 'aria-pressed="' + !history + '"') + btn('history', __xT("KTFnlY_C3YA"), 'aria-pressed="' + history + '"')}
-        <small>${rules}${__xT("f5Gfq0esQYpVRwo5L_S9XSIqIK1JT66x")}${history ? btn('snapshot', __xT("uNAS_Y_C3YA")) : btn('add', __xT("WlMXblrr5yhmhHHhFDx"))}</div>
-        <div class="pc-preview-list">` + (history ? snapshots.map(snapshotRow).join('') || __xT("T3FkaP8IUNEknPq8NJ8VlrRbcZgxjz") :
-        Array.from(sections, ([g, items]) => !g && !items.length ? '' : `<details open data-group="${h(String(g?.id ?? ''))}" style="--lib-estimate:${36 + 60 * items.length}px"><summary><span class="lib-folder" aria-hidden="true"></span>${h(g?.name || __xT("NKklG9u4"))}${__xT("h13")}${items.length}${g ? btn('group', __xT("aPj"), __xT("VbxW0LUAlJCU6n0IHgTuFqNxoA7gUXdP7tMts2")) : ''}</summary>
-        ${entries(items)}</details>`).join('') || __xT("MiRo4J87L0xmI-Eta8tOtpdqELIGn_BDUzDLu_q2XAJHTGafNdNGQK")) + '</div>';
-    if (pending.length) {
-        const root = preview.querySelector('.pc-preview-list');
-        const observer = new IntersectionObserver(changes => {
-            for (const { target, isIntersecting } of changes) {
-                if (!isIntersecting || !target.isConnected)
-                    continue;
-                observer.unobserve(target);
-                const block = pending[target.dataset.pageIndex];
-                target.style.containIntrinsicBlockSize = 'auto ' + target.style.height;
-                target.innerHTML = block.map(entry).join('');
-                target.style.height = '';
-                delete target.dataset.pageIndex;
-            }
-        }, { root, rootMargin: '480px 0px' });
-        for (const block of root.querySelectorAll('[data-page-index]'))
-            observer.observe(block);
-        preview.stopObserving = () => { observer.disconnect(); delete preview.stopObserving; };
-    }
-    const fill = e => {
-        const el = e.target;
-        if (!el.matches('select[data-row]') || el.dataset.ready)
-            return;
-        const prior = el.value;
-        el.replaceChildren(new Option(__xT("NKklG9u4"), ''), ...groups.map(g => new Option(g.name, g.id)));
-        el.value = prior;
-        el.dataset.ready = '1';
-    };
-    preview.onpointerdown = fill;
-    preview.querySelector('.pc-preview-list').addEventListener('focus', fill, true);
-    preview.onchange = async (e) => {
-        if (!e.target.matches('select[data-row]'))
-            return;
-        const row = rows[+e.target.dataset.row];
-        e.target.disabled = true;
-        try {
-            await editGroup(name, 'move', e.target.value, null, [row.id]);
-        }
-        catch (err) {
-            toastr.error(err.message);
-        }
-        redraw();
-    };
-    preview.onclick = async (e) => {
-        const b = e.target.closest('button');
-        if (!b)
-            return;
-        e.preventDefault();
-        try {
-            const op = b.dataset.lib;
-            if (op === 'return')
-                return preview.classList.remove('pc-open');
-            if (op === 'rename')
-                return (await import("./manage.js?v=1.1.25")).handleRename(name);
-            if (op === 'migrate')
-                return migrate(name);
-            if (b.dataset.dest)
-                return assign(name, op);
-            if (op === 'tree' || op === 'history')
-                return redraw(op === 'history');
-            if (op === 'group' || op === 'add') {
-                const gid = b.closest('details')?.dataset.group || '';
-                const prev = groups.find(g => String(g.id) === gid)?.name || '';
-                return form(gid ? __xT("Dxwbgb5uO8rtJap0") : __xT("yL3K_T9mxEmFg2"), __xT("0TtVZpIXODb"), prev, async (value) => {
-                    await editGroup(name, op, gid, value);
-                    redraw();
-                });
-            }
-            if (op === 'snapshot')
-                return form(__xT("uNAS_Y_C3YA"), UiStateManager.get().decoupleJailbreak ? __xT("voWU2BY1sj5XG57U4VTb8Ke7K4Z_ZK") : __xT("FEm0ksM8CWYQz2AS-FbKknxhp_rAHpCq"), new Date().toLocaleString(), async (label) => {
-                    await saveSnapshot(name, label);
-                    redraw(true);
-                });
-            if (op === 'restore') {
-                b.disabled = true;
-                try {
-                    await restoreSnapshot(name, snapshots[b.dataset.snap]);
-                    redraw(true);
-                }
-                finally {
-                    b.disabled = false;
-                }
+    const migrate = async (name) => (await import("./migration.js?v=1.1.26")).openMigration(name);
+    function folders() {
+        const data = getPresetFolders();
+        const box = page.sheet(__xT("KJDGgSgl1DW"), `<div class="form-stack">${data.folders.map((folder, i) => `<div class="list-row"><b class="row-main">${h(folder.name)}</b>
+            <button class="z4-btn" data-rename="${i}${__xT("ZNHRjMh00rmM5jazYVYT8sGMpmWf5l_qXz17njiUua1SdzsjT7m_tvdtiC8mN9RkTRrmhc4YJyAEmqbv7YvwupcNF2Mg-PywfhB6Wdwnc3xMutPRxyBWCdfi-2pVbZWx5k3REz")}${i}${__xT("egzacdvM64GzJDmwGekwy9o1_adBDWtPMKJFAqf5_Run6iSek-x")}`).join('')}</div>`, __xT("I3GJpMfKUuK8clL34N9Ai8JM8esdfDImtFOaA6pIPzXKNSFU8A0924uZwaaWnG6CGOFuQ-9xx_LMK2a_ftH0-alv4MjKrR-mG32KatUbaVO-sP5J0cg3nFe-nmVRQTMRFnZiS_21VdJ27721p-1zEIqf2sIhoJNG"));
+        box.onclick = e => {
+            const btn = e.target.closest('[data-rename],[data-delete],[data-new]');
+            if (!btn)
+                return;
+            const item = data.folders[btn.dataset.rename ?? btn.dataset.delete];
+            if (btn.hasAttribute('data-delete')) {
+                if (!confirm(__xT("yQ1ptaTl") + item.name + __xT("OloDy7ou8pO_OVVEKSU9cHoPNNC5SM0w_vr")))
+                    return;
+                savePresetFolders(removePresetFolder(getPresetFolders(), item.id));
+                page.dismiss();
+                page.refresh();
                 return;
             }
-            const r = rows[Number(b.dataset.index)];
-            if (r)
-                await (await import("./editor.js?v=1.1.25")).openQuickEditor(name, r.name, r.id, r.index);
-        }
-        catch (err) {
-            toastr.error(err.message);
-        }
+            page.dismiss(false);
+            form(item ? __xT("fORcOZxPO8L2n-PKFDx") : __xT("A69eecfqu0MCoap0"), __xT("0TtVZpIXODb"), item?.name || '', async (name) => {
+                const current = getPresetFolders();
+                if (current.folders.some(f => f.id !== item?.id && f.name === name) || name === __xT("NKklG9u4"))
+                    throw Error(__xT("_rCqbrlWHbCBti7j597GGoJCiftNNK"));
+                const groups = current.folders.slice();
+                if (item) {
+                    const i = groups.findIndex(f => f.id === item.id);
+                    if (i < 0)
+                        throw Error(__xT("ncj5P5ak_xYuT2"));
+                    groups[i] = { ...groups[i], name };
+                }
+                else
+                    groups.push({ id: crypto.randomUUID(), name });
+                savePresetFolders({ ...current, folders: groups });
+            });
+        };
+    }
+    function history(name) {
+        const snaps = SnapshotManager.list(name), last = SnapshotManager.lastApplied(name);
+        const box = page.sheet(__xT("DIrG0yzNf0fsdjxonZ2") + name, snaps.map((snap, i) => `<div class="list-row">
+            <span class="row-main">${h(snap.name)}<small class="row-sub">${snap.id === last ? __xT("WcDKsS1lCz4sdjxonZ2") : ''}${snap.library ? __xT("763fCIvPyhr") : __xT("w3RiUpVCXwA")}${__xT("3FDRl_lT")}${new Date(snap.ts).toLocaleString()}</small></span>
+            <button class="z4-btn" data-restore="${i}${__xT("egzacb8uPkmzJDmwGekwy9o1_adBDWtPMKJFAqf5_Run6iSek-x")}`).join('') || __xT("WgHJ4QDm4B4_yK"), __xT("oLx9RZ8TnyRAD7L5yxhBY9q__a0v6ihDyQCFibqXXGSVcFSpParHStqVIWL34UHxHqvkFXtQihhfMQ_RyhNC-fBAB4BpHplBAgPrgDkaXM1DKWfMIgKNufwDPRpWfa7dLQAnTvCmdpa0GHqImEep20NxW3nZpNxR-uYSipXn"));
+        box.onclick = e => {
+            const btn = e.target.closest('[data-restore],[data-create]');
+            if (!btn)
+                return;
+            if (btn.hasAttribute('data-create')) {
+                page.dismiss(false);
+                return form(__xT("uNAS_Y_C3YA"), UiStateManager.get().decoupleJailbreak ? __xT("voWU2BY1sj5XG57U4VTb8Ke7K4Z_ZK") : __xT("FEm0ksM8CWYQz2AS-FbKknxhp_rAHpCq"), new Date().toLocaleString(), label => saveSnapshot(name, label));
+            }
+            page.save(async () => { await restoreSnapshot(name, snaps[btn.dataset.restore]); page.dismiss(); page.refresh(); });
+        };
+    }
+    const upload = document.createElement('input');
+    upload.type = 'file';
+    upload.accept = '.json,application/json';
+    upload.multiple = true;
+    upload.onchange = () => page.save(async () => {
+        const { added, report } = await handleBatchImport(Array.from(upload.files));
+        upload.value = '';
+        if (added.length)
+            ready(added[0]);
+        page.sheet(__xT("863xljp9vCZ"), report.map(line => '<p>' + h(line) + '</p>').join(''));
+    });
+    const current = () => s.key;
+    const withName = fn => () => { if (current())
+        return fn(current()); toastr.info(__xT("_VQX2hHoi8Vx0KUk")); };
+    page.actions.push([__xT("PA563HvPyhr"), () => create()], [__xT("863xlIvPyhr"), () => upload.click()], [__xT("KJDGgSgl1DW"), folders], [__xT("tlPJlHvPyhr"), withName(create)], [__xT("3xAXAlSQ0VyyJls8dxBThK"), withName(n => assign(n, 'src'))], [__xT("3xAXAlSQ0V2wn8yjdxBbhK"), withName(n => assign(n, 'dest'))], [__xT("sO1XZ7mqnDOEy2"), withName(migrate)], [__xT("KTFnlY_C3YA"), withName(history)], [__xT("yL3K_T9mxEmFg2"), withName(n => form(__xT("yL3K_T9mxEmFg2"), __xT("-uyl-0"), '', value => editGroup(n, 'add', '', value)))]);
+    main.querySelector('.list-rows').oncontextmenu = e => {
+        const button = e.target.closest('.list-row')?.querySelector('[data-open]');
+        if (!button || page.mobile)
+            return;
+        const name = rows[button.dataset.open].name;
+        const actions = [
+            [__xT("j3SFUYy81qz"), 'eye', () => button.click()], [__xT("tlPJlHvPyhr"), 'copy', () => create(name)],
+            [__xT("3xAXAlSQ0VyyJls8dxBThK"), 'arrow-left', () => assign(name, 'src')], [__xT("3xAXAlSQ0V2wn8yjdxBbhK"), 'arrow-right', () => assign(name, 'dest')],
+            [__xT("sO1XZ7mqnDOEy2"), 'shuffle', () => migrate(name)], [__xT("KTFnlY_C3YA"), 'camera', () => history(name)],
+            [__xT("LLZroly-"), 'pen', () => form(__xT("H0ullQJco3ucZ0"), __xT("-uyl-0"), name, async (value) => { const next = await handleRename(name, value); if (next)
+                    ready(next); })]
+        ];
+        if (name !== page.active)
+            actions.push([__xT("2ASHXoqVjXXyhw15"), 'trash-can', () => page.save(() => handleBatchDelete([name]))]);
+        openContextMenu(e, actions.map(([label, icon, run]) => ({ label, icon, run: () => page.mayLeave() && run() })), button);
     };
 }

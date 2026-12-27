@@ -1,5 +1,5 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { groupBridgeKey, presetOrderIds, projectGroups, readGroupPayload, serializeGroups } from "./shared-groups.js?v=1.1.26";
 const MODULE_NAME = 'zero';
 function getSettings() {
     const ctx = SillyTavern.getContext();
@@ -116,7 +116,6 @@ export const UiStateManager = {
 };
 let presetSwitches = 0;
 let _preset = null;
-let _presetNames = null;
 export const PresetManager = {
     cached() { return _preset; },
     getPromptManager() {
@@ -527,12 +526,12 @@ export const PresetManager = {
             }
         }
         if (UiStateManager.get().autoToggleBoundRegex !== false) {
-            import("../preset-manager/utils.js?v=1.1.25").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
+            import("../preset-manager/utils.js?v=1.1.26").then(m => m.syncBoundRegexOnPromptToggle(toggleMap, targetPresetName)).catch(e => {
                 console.warn('[Zero] Failed to sync bound regex on batchToggleMap:', e);
             });
         }
     },
-    invalidate() { _preset = null; _presetNames = null; },
+    invalidate() { _preset = null; },
     renameSettings(oldName, newName) {
         const s = getSettings();
         if (s.groups && s.groups[oldName]) {
@@ -1548,84 +1547,6 @@ export const GroupManager = {
         });
         this._save(targetPresetName, targetGroups);
         return groupIdMap;
-    }
-};
-export const PinnedManager = {
-    get(presetName) {
-        if (!presetName)
-            return new Set();
-        const s = getSettings();
-        if (!s.pinned)
-            s.pinned = {};
-        return new Set(s.pinned[presetName] || []);
-    },
-    getSet(presetName) { return this.get(presetName); },
-    isPinned(presetName, target) {
-        if (!presetName || !target)
-            return false;
-        const set = this.get(presetName);
-        if (typeof target === 'string') {
-            return set.has(target);
-        }
-        const id = target.identifier || target.name;
-        if (!id)
-            return false;
-        if (set.has(id))
-            return true;
-        if (target.identifier && set.has(target.identifier))
-            return true;
-        if (target.name && set.has(target.name))
-            return true;
-        return false;
-    },
-    isPinnedInSet(pinnedSet, target) {
-        if (!pinnedSet || !target)
-            return false;
-        if (typeof target === 'string')
-            return pinnedSet.has(target);
-        const id = target.identifier || target.name;
-        if (!id)
-            return false;
-        if (pinnedSet.has(id))
-            return true;
-        if (target.identifier && pinnedSet.has(target.identifier))
-            return true;
-        if (target.name && pinnedSet.has(target.name))
-            return true;
-        return false;
-    },
-    togglePin(presetName, target) {
-        if (!presetName || !target)
-            return;
-        HistoryManager.record();
-        const s = getSettings();
-        if (!s.pinned)
-            s.pinned = {};
-        const list = s.pinned[presetName] || [];
-        const set = new Set(list);
-        const id = typeof target === 'string' ? target : (target.identifier || target.name);
-        if (!id)
-            return;
-        let found = false;
-        if (set.has(id)) {
-            set.delete(id);
-            found = true;
-        }
-        if (typeof target === 'object') {
-            if (target.identifier && set.has(target.identifier)) {
-                set.delete(target.identifier);
-                found = true;
-            }
-            if (target.name && set.has(target.name)) {
-                set.delete(target.name);
-                found = true;
-            }
-        }
-        if (!found) {
-            set.add(id);
-        }
-        s.pinned[presetName] = Array.from(set);
-        saveSettings();
     }
 };
 export const HiddenManager = {

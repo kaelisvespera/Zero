@@ -1,17 +1,19 @@
-import { T as __xT } from "../textTable.js?v=1.1.25";
-import { ThemeManager } from "./theme.js?v=1.1.25";
-import { popupChoices } from "./migration-picker.js?v=1.1.25";
-import { empty, esc, head, installSheet, more } from "./overview-ui.js?v=1.1.25";
-import { stitchPage } from "./overview-join.js?v=1.1.25";
+import { T as __xT } from "../textTable.js?v=1.1.26";
+import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.26";
+import { rememberPreset } from "./baseline.js?v=1.1.26";
+import { ThemeManager } from "./theme.js?v=1.1.26";
+import { popupChoices } from "./migration-picker.js?v=1.1.26";
+import { empty, esc, head, installSheet, installActions } from "./overview-ui.js?v=1.1.26";
+import { stitchPage } from "./overview-join.js?v=1.1.26";
 const pages = {
     stitch: stitchPage,
-    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.25"); if (!page.signal.aborted)
+    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.26"); if (!page.signal.aborted)
         return mod.comparePage(page); },
-    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.25"); if (!page.signal.aborted)
+    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.26"); if (!page.signal.aborted)
         return mod.checkPage(page); },
-    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.25"); if (!page.signal.aborted)
+    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.26"); if (!page.signal.aborted)
         return mod.regexPage(page); },
-    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.25"); if (!page.signal.aborted)
+    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.26"); if (!page.signal.aborted)
         return mod.managePage(page); },
     settings: settingsPage
 };
@@ -29,7 +31,6 @@ function settingsPage(page) {
     api.renderSettingsTab();
     const settings = el('zero-tab-settings');
     root.hidden = true;
-    root.parentElement.classList.remove('z4-active');
     settings.addEventListener('click', event => {
         const summary = event.target.closest('.zero-update-notes>summary');
         if (!summary)
@@ -44,14 +45,11 @@ function settingsPage(page) {
 }
 export function createOverview(panel, api) {
     const host = panel.querySelector('.zero-panel-body');
-    const back = document.createElement('button');
     const root = document.createElement('div');
-    back.id = 'z4-return';
-    back.type = 'button';
     root.id = 'zero-overview';
     root.className = 'z4-ui';
-    host.append(back, root);
-    back.hidden = root.hidden = true;
+    host.append(root);
+    root.hidden = true;
     let running = false, current, session, frame = 0, deferred = false;
     const state = {};
     const mode = () => !panel.classList.contains('zero-pc') || panel.clientWidth < 760 ? 'mobile' : 'pc';
@@ -59,17 +57,18 @@ export function createOverview(panel, api) {
     const abort = () => {
         cancelAnimationFrame(frame);
         frame = 0;
+        current?.main.dismissPicker?.();
         current?.controller.abort();
         current = null;
         deferred = false;
         root.replaceChildren();
     };
     const refresh = () => {
-        if (!view.primary || !running || frame)
+        if (!running || frame)
             return;
         frame = requestAnimationFrame(() => {
             frame = 0;
-            if (!running || !view.primary)
+            if (!running)
                 return;
             if (current?.dirty || current?.busy || current?.dialog?.()) {
                 deferred = true;
@@ -79,7 +78,7 @@ export function createOverview(panel, api) {
         });
     };
     const changed = e => {
-        if (current?.tab === 'settings')
+        if (!current || current.tab === 'settings')
             return;
         if (e.detail?.collapseOnly)
             return;
@@ -102,16 +101,34 @@ export function createOverview(panel, api) {
         current.dirty = false;
         return true;
     };
+    const choices = new Map();
     function select(key, name, persist = true) {
-        const [id, last] = fields[key];
-        const field = el(id);
-        if (field && field.value !== name)
-            field.value = name;
+        const last = fields[key][1];
         if (persist && last)
             localStorage.setItem('zero_last_' + last, name);
+        if (name) {
+            choices.set(key, name);
+            rememberPreset(name);
+        }
+    }
+    function go(tab, target = {}) {
+        if (!running || !Object.hasOwn(pages, tab) || !mayLeave())
+            return;
+        const next = state[tab] ??= {};
+        if (target.field)
+            select(target.field, target.name);
+        if (target.key != null)
+            Object.assign(next, {
+                query: '', fav: 'all', cat: null, key: target.key, locate: target
+            });
+        current?.dismiss(false);
+        if (active() === tab)
+            show(tab);
+        else
+            panel.querySelector('.zero-tab-link[data-tab="' + tab + '"]').click();
     }
     async function show(tab) {
-        if (!Object.hasOwn(pages, tab) || !running || !view.primary)
+        if (!Object.hasOwn(pages, tab) || !running)
             return;
         if (current?.tab === tab && (current.dirty || current.busy || current.dialog?.())) {
             deferred = true;
@@ -119,9 +136,8 @@ export function createOverview(panel, api) {
         }
         const position = current?.tab === tab ? current.main.scrollTop : 0;
         abort();
-        host.classList.add('z4-active');
+        el('zero-tab-settings').style.display = tab === 'settings' ? 'flex' : 'none';
         root.hidden = false;
-        back.hidden = true;
         root.dataset.mode = mode();
         const size = parseInt(ThemeManager.getSettings().fontSize, 10) || 14;
         root.style.setProperty('--z4-size', size + 'px');
@@ -132,6 +148,7 @@ export function createOverview(panel, api) {
         root.append(main, bar);
         const controller = new AbortController(), signal = controller.signal;
         const page = current = { root, main, bar, tab, api, panel, controller, signal, select, mayLeave, refresh,
+            go, title: routes[tab],
             state: state[tab] ??= {}, mobile: root.dataset.mode === 'mobile', resume() { if (deferred)
                 refresh(); },
             redraw: () => !signal.aborted && show(tab),
@@ -152,6 +169,7 @@ export function createOverview(panel, api) {
             }
         };
         installSheet(page);
+        installActions(page);
         try {
             if (tab !== 'settings') {
                 const { names, active } = await api.getPresetsList();
@@ -163,13 +181,18 @@ export function createOverview(panel, api) {
                     throw Error(__xT("Lk_RGZ_70vrBuZU_AXJxN2"));
                 page.active = page.pm.getSelectedPresetName?.() || active;
                 page.pick = (key, peer) => {
-                    const chosen = el(fields[key][0])?.value;
+                    const last = fields[key][1];
+                    const chosen = choices.get(key) ?? (last && localStorage.getItem('zero_last_' + last));
                     return names.includes(chosen) ? chosen : peer ? names.find(n => n !== peer) || '' : names.includes(page.active) ? page.active : names[0];
                 };
-                page.picker = (key, title, name) => {
-                    const field = el(fields[key][0]);
-                    return `<select class="ctl-select" data-key="${key}" aria-label="${title}" title="${esc(name)}">${field.innerHTML}</select>`;
-                };
+                const selectModel = document.createElement('select');
+                const namesOnly = [], favorites = [];
+                for (const name of names)
+                    (name.startsWith(__xT("pdc")) ? favorites : namesOnly).push(name);
+                syncPresetFolderSelect(selectModel, namesOnly, null, { favorites });
+                const options = selectModel.innerHTML;
+                page.options = options;
+                page.picker = (key, title, name) => `<select class="ctl-select" id="${fields[key][0]}" data-key="${key}" aria-label="${title}" title="${esc(name)}">${options}</select>`;
                 main.addEventListener('change', e => {
                     const field = e.target;
                     if (!field.dataset.key)
@@ -190,31 +213,23 @@ export function createOverview(panel, api) {
                 select(field.dataset.key, field.value, false);
             }
             popupChoices(main, main.querySelectorAll('select:not(.mg-editor select)'));
-            if (position)
+            if (!page.located && position)
                 main.scrollTop = position;
         }
         catch (error) {
             if (signal.aborted)
                 return;
             console.warn(__xT("bhG6FW6W_vIcS5WhVy6M-YdEmF28_PGAI20"), tab, error);
-            main.innerHTML = `<section class="group-panel">${head(routes[tab], more(routes[tab]))}${empty(error.message)}</section>`;
+            main.innerHTML = `<section class="group-panel">${head(routes[tab])}${empty(error.message)}</section>`;
         }
     }
     const view = {
-        primary: true, show, refresh, mayLeave,
-        reflect(tab) {
-            if (view.primary)
-                return;
-            back.hidden = tab === 'settings';
-            back.textContent = __xT("z9GqoGsxN_DrY2") + routes[tab];
-        },
+        show, refresh, mayLeave, select, go,
         get page() { return current; },
         open() {
             if (running)
                 return;
             running = true;
-            view.primary = true;
-            host.classList.add('z4-active');
             session = new AbortController();
             const { signal } = session;
             for (const name of ['zero-content-updated', 'zero-preset-saved', 'zero-presets-list-changed',
@@ -223,7 +238,7 @@ export function createOverview(panel, api) {
             }
             document.addEventListener('st-myriad-umbrella:preset-groups-changed', changed, { signal });
             const resize = new ResizeObserver(([entry]) => {
-                if (entry.contentRect.width && view.primary && current && mode() !== root.dataset.mode)
+                if (entry.contentRect.width && current && mode() !== root.dataset.mode)
                     refresh();
             });
             resize.observe(panel);
@@ -233,32 +248,12 @@ export function createOverview(panel, api) {
             running = false;
             session?.abort();
             abort();
-            root.hidden = back.hidden = true;
+            root.hidden = true;
+            choices.clear();
+            el('zero-tab-settings').style.display = 'none';
             for (const tab of Object.keys(state))
                 delete state[tab];
         }
-    };
-    root.addEventListener('click', e => {
-        if (!e.target.closest('[data-advanced]') || !mayLeave())
-            return;
-        const tab = active();
-        view.primary = false;
-        abort();
-        root.hidden = true;
-        host.classList.remove('z4-active');
-        back.hidden = false;
-        back.textContent = __xT("z9GqoGsxN_DrY2") + routes[tab];
-        panel.syncPresetPickers?.();
-        api.advanced(tab);
-        back.focus({ preventScroll: true });
-    });
-    back.onclick = () => {
-        for (const form of panel.querySelectorAll('.pc-issue,#pc-regex-work'))
-            if (form.mayLeave && !form.mayLeave())
-                return;
-        view.primary = true;
-        show(active()).then(() => { if (mode() === 'pc')
-            root.querySelector('[data-advanced]')?.focus({ preventScroll: true }); });
     };
     return view;
 }
