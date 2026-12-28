@@ -1,5 +1,5 @@
-@import url('./material.css?v=1.1.28');
-@import url('./frost.css?v=1.1.28');
+@import url('./material.css?v=1.1.29');
+@import url('./frost.css?v=1.1.29');
 
 :root {
     --SmartThemeBlurTintColor-Original: var(--SmartThemeBlurTintColor);

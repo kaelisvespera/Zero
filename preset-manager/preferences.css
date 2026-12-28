@@ -99,7 +99,7 @@
     .mg-overview{border:0;background:transparent}
     .mg-section-head{padding:2px 0 11px;background:none;border:0}
     .mg-overview .mg-group{border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--bg-surface)}
-    .mg-group+.mg-group{margin-top:10px}
+    .mg-overview .mg-group+.mg-group{margin-top:10px}
     .mg-overview .mg-group-summary{display:flex;align-items:center;gap:9px;padding:11px 14px;min-height:44px;background:var(--zg-band,var(--bg-subtle));border-radius:0}
     .mg-overview .mg-group[open]{border:0;background:transparent;overflow:visible}
     .mg-overview .mg-group[open]>.mg-group-summary{border:1px solid var(--border);border-radius:12px}

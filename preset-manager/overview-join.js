@@ -1,9 +1,9 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.28";
-import { joinCommands, targetList } from "./join-tools.js?v=1.1.28";
-import { readView } from "./migration.js?v=1.1.28";
-import { performStitch } from "./stitch.js?v=1.1.28";
-import { buckets, caption, chevron, empty, entryHeading, esc, head, options, search } from "./overview-ui.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.29";
+import { joinCommands, targetList } from "./join-tools.js?v=1.1.29";
+import { readView } from "./migration.js?v=1.1.29";
+import { performStitch } from "./stitch.js?v=1.1.29";
+import { buckets, caption, chevron, empty, entryHeading, esc, head, options, search } from "./overview-ui.js?v=1.1.29";
 const enabled = row => row.slot?.enabled ?? row.p.enabled ?? true;
 const content = rows => `<div class="sheet-rows">${rows.map(r => `<div class="entry-copy" data-entry="${esc(r.id)}">
     ${entryHeading(r)}<p>${esc(r.p.content)}</p></div>`).join('')}</div>`;

@@ -1,7 +1,7 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.28";
-import { initLayout, applySize } from "./pc-layout.js?v=1.1.28";
-import { WindowManager } from "./window.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { touchLayout, syncTouchLayout } from "./touch-picker.js?v=1.1.29";
+import { initLayout, applySize } from "./pc-layout.js?v=1.1.29";
+import { WindowManager } from "./window.js?v=1.1.29";
 const byId = id => document.getElementById(id);
 const button = (id, label) => `<button type="button" class="z-btn" id="${id}">${label}</button>`;
 function windowMenu(panel) {
@@ -46,7 +46,7 @@ export function prepareDesktopStyles() {
         return styles;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = new URL('./desktop.css?v=1.1.28', import.meta.url).href;
+    link.href = new URL('./desktop.css?v=1.1.29', import.meta.url).href;
     styles = new Promise(resolve => {
         link.onload = () => resolve(true);
         link.onerror = () => {
@@ -84,7 +84,7 @@ export function initDesktop(panel) {
     tools.setAttribute('aria-label', __xT("Gk29sK"));
     tools.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>';
     tools.onclick = () => panel.overview?.page?.tools();
-    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.28")).openMigration();
+    byId('zero-upgrade-btn').onclick = async () => (await import("./migration.js?v=1.1.29")).openMigration();
     syncTouchLayout(panel);
     panel.addEventListener('zero-layout', () => syncTouchLayout(panel));
 }

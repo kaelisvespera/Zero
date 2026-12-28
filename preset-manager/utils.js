@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { popupChoices } from "./migration-picker.js?v=1.1.28";
-import { overlayParent } from "./layers.js?v=1.1.28";
-import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.28";
-import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { popupChoices } from "./migration-picker.js?v=1.1.29";
+import { overlayParent } from "./layers.js?v=1.1.29";
+import { HistoryManager } from "../qr-snapshot/state.js?v=1.1.29";
+import { presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.29";
 export function syncTheme() {
     try {
         if (window.parent && window.parent !== window) {
@@ -634,113 +634,6 @@ export async function showBindPromptToRegexModal(regexScript, presetName, onSave
         toastr.error(__xT("Lu2YzJ_z34USa4o6wIIGlz"));
     }
 }
-export async function showStandaloneRegexManagerModal(nameA, nameB, onMigratedCallback) {
-    if (!nameA)
-        return;
-    try {
-        const pm = SillyTavern.getContext().getPresetManager('openai');
-        const presetObjA = pm.getCompletionPresetByName(nameA);
-        const presetObjB = nameB ? pm.getCompletionPresetByName(nameB) : null;
-        if (!presetObjA) {
-            toastr.error(`${__xT("08sn1mrDO8L2n0ronZ2")}${nameA}`);
-            return;
-        }
-        const modalId = 'zero-standalone-regex-modal';
-        $(`#${modalId}`).remove();
-        const regexesA = getPresetRegexScripts(presetObjA);
-        const regexesB = presetObjB ? getPresetRegexScripts(presetObjB) : [];
-        const renderRegexRows = (regexList, presetName, otherPresetName) => {
-            if (regexList.length === 0) {
-                return __xT("3u9lyENtpjv-Y4_2Hm_DT9jL3fdE5X8h1EDlOTzBSJtcFisO224fECwIIOLUz8JQpd-cafGt6ovKHZgurKqYt2CZl6krnVSJ9sUICht2ODDO0Gf_hHey2NzztUBxXoPQZhKDezDcAP7E4KTApZSq6GSMpqenartCVHswJXbBr6vJNXkv7ODyPCAYi5Id9WgVFZcZQ37k75M6zoLkG53CwG2HKYkLRS3TWeXSg027QwjzqDc19pPICDpif4mAp0");
-            }
-            return regexList.map((r, idx) => {
-                const title = escapeHtml(r.scriptName || r.id || `${__xT("AzpjGplT")}${idx + 1}`);
-                const isDis = r.disabled === true;
-                const rId = String(r.id || r.scriptName);
-                let migrateBtnHtml = '';
-                if (otherPresetName) {
-                    migrateBtnHtml = `
-                        <button class="zero-standalone-migrate-btn interactable" data-id="${escapeHtml(rId)}" data-from="${escapeHtml(presetName)}" data-to="${escapeHtml(otherPresetName)}${__xT("EboHFVGWiCIlSd1hBtAovh0N3RIkykDPPfr")}${escapeHtml(otherPresetName)}${__xT("Bwa7oHMwFzEgfeX7-0_8uEOW_juRU3cd5ogM3zhmj0zkuSN9NLjawc799qKjsjLDs5nw-KrHz8IVNXOpuzj_KAY3DcqkgiKOcnQsDHB49C7NWu79gRX14pNQeNUkbCXyoB76smYa-JNW-wcurBj3p4DzSigd175MZp5H06lLbrwbH6arySPZNzrxAD0aZXz8zOzEjisctHk6W9Dshr-Ugz4Z0-rXcHRRTzJGHJJ_oqnTaNha8Ue8-pW1HZZSbStbKD71zfala1skS-4ObB9oMJpEiv4fT2p8XA4_qOyUG1nBP50KaA9SkI4vg3AHFWISDqCJxKBOl7C8NR997srYiGC2RnpPQupoi3QUSE7_hi6XTUtpAOdh0BOMwR494-gLW2MgYuuy5eybmZW4fPvnbgIQV2fPoIrGcP36rGeHnxrGNRrDmRKy7VUp8M79RO08h6qj8uXahHG0CGcQyBeUB_lZrXq6n2KFgAkgr_3R8ff1OG9li1c1MY3A9z6O7qBGp-YU0UkEBDZyaDqmQ4929v1-DKkrLTLe18rgBUdY-lxioGpJnIwxM1t-3X6c0Lhc4tdhGpTjNxJAx9sbjCuLAAJhOyYysYoJAft5F7lG94bjlaER9gSIlRtgduyHYIkEIuvaTuzVbBIjpn5M6PcbN_L7GzA0GVMsiAsKovVDuZveqSExzbs582sXVoYpqQUEDkQ42x2fU8DGa1iSfuSycngmSr-3djpeorpAFpPwU4YXpH67_A5_xWTq16sM6RR_LIPV-Jic57WDgFqFaF4MPUpfKcLEkGnkKaUtu5GTDt8Y3qTvjgZFAfZ1ZdndqdJIvNwiV9B81_UOGgRszOH3kw71AAlprABIWFV4eTmA1gOzYUq5tR9FYPCbciSBHkxXCWOjuLJRxwRI4nXI52VNWl0xw_YHCZfj6YTTEtjjPal6MaGtYlb")}`;
-                }
-                return `
-                    <div style="
-                        display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px;
-                        background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; margin-bottom: 4px; font-size: 12px;
-                    ">
-                        <div style="flex: 1; overflow: hidden; display: flex; align-items: center; gap: 6px;">
-                            <span style="font-weight: 500; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;">${title}</span>
-                            ${isDis ? __xT("EGotLMoX1SfYBczRJObSS7swwD2LRZRN-yKcetRQEp9Yz9SZJ6JbmAGfuH4431LdvmYU8eT6UB8ZJbC_kko7t8uG_yWQYks9GfQvLx3_Ai4uGE3riKxklvVbQQKgDf7PLsDSAwZifNrlciKBrIN1iA5e1yIqz0w0ZaxVkE5l_Y1O86-Xc8jBhKeJLrmV7rU1zPRctJBtHyths2FnVQ_cg9iUKqZNo2BRoG9fzAtYrX8mrG4SueozvPjgeYrJXHSx6wpXLF68VTgSIEt-zkx3qW8p4Cqdc-eWR8siUlk54R2F2bZS4JGelaJC9LeNBUoCJYm3lbNvCCjGi9qi05FVF0") : ''}
-                        </div>
-                        ${migrateBtnHtml}
-                    </div>
-                `;
-            }).join('');
-        };
-        const modalHtml = `
-            <div id="${modalId}" style="
-                position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-                background: rgba(0,0,0,0.6); backdrop-filter: blur(2px); z-index: 30005;
-                display: flex; align-items: center; justify-content: center;
-            ">
-                <div class="zero-modal-card" style="
-                    background: var(--zero-bg-color, var(--SmartThemeBlurTintColor-Original, #1e1e28)); color: var(--zero-text-color, var(--SmartThemeBodyColor, #e0e0e0)); border: 1px solid var(--zero-border-color, var(--SmartThemeBorderColor, #444)); border-radius: 12px;
-                    width: ${nameB ? '680px' : '400px'}${__xT("F2135Ud05LHHNO-eYKDstmATvryqJZdJUdDv-wscX6fgwjsj7UZdtjQU6LuUdO3PMP8BxmYXrURTorZwNr_EFSZaGYWgmUgxi60SUDtx5RNU14OI0ti0fnk64GRVub9rHTkYbN9hT8rs89CZSYLpulHR1Y7SY2t9Yq6tCusOJYNBn_Xgpox2_uo7Ebbw7LpriDG6X02CUF7bow0IMRBPZW5tShF5aGehXXU1REyX6cOEY5-BWbwN5lQDStjt9fLYWcGXWEABqnM3Ji9pPZCzI1yBi50KaicyqJ2LgdiMUkRSqobgvGx9GxT2PlthP40UMThxvS8ecHDtZu00fqIsn_avnqwX3X1sZWhmsR36kbqJBrkFMtPaav4wCHP9Z0kwJP5g_n6XiY-mPaKcf7zXM_AzPQJsFlGMluo5srp4__Xt00VJviyU2YQi3KYTkMWN3_D3PybCRFJ6-_HfzWlmwhgc4wuilgtOJcZsxRcGvcVgRt46u601KDyZvFcLGDcOxpTWVMxjEzlNTQMFcn38GVjqNglg5NE_2y1WYwe-7gF_dBG4cvFZ6_MuC8Lzs8LYgGksf7ikZhhjxXjkgPpcyMbiYVaBFFwAfIUbyU7PtLTbs5_8SlLS73jsQFDujYi4cuc6c7KghPHk0k_GV-Ah3_rOGeO9-jYtkrVmjteUuHfpP-awwzxLHBcCL_-KRVQ-8NC-Fmm4eHExh002o5qqjTKHlyiXfAKqtd4nGW7yNCrb0PYYoOpdGZwvh99V3ZJJY7XGoKSHF8mtWUUod7jfbt5uIofjgtC0u86Jf32m8SaOkyR5Mme2vs_0fcsKxuGeTmRwgc_btLzzl7ZztSA4ibrADdBa4uNmZo6yiG2Y2JrnFXrkJM3GtJRGesCv5ScUTxkomekdz8gH-WVfSbKaWYCmaoWjow89DTlECx_qx9fOZtSc0ZfEIxmfFo7z12EA9924-QV7gAYr5quQgmkutrQkJ-mFs6bUh6pNk88uQmwDjdotpTQAVpSJSs_tCnomj1xq6ofQAJuHQJw2FQifTb8QLTZ4QtOpaoLXs_OI8pHYJYPcm9eBpP2Ai__0GJ1oR25xLTXADuu0bZDNalGLWNL6KcK4lxwIglbwPRyeSgus3d5J2n92pBFT1QHWmYLIVHC7bcAglx0LRWmSCw8FbkzNlomI7BihbM2j64NuN_74T-p04NEK5Onv1ibSBj9XDbdtnjwUJgoQmUSMllE3P3-8xyPDI4UrCyxiTbcAVhmCKihPCEGNCVQZFG0suL_X92VHxioGfdvxs-dvS3ezAK6LxrnmjA8f1W_X4s2KehARIZZlPFqdqnM1vVLDGudMe5LiCe4yI4iloAu-ieL-Ipn5p0NgFOxFS91-SsDGcE52Tjjyiwmxc-YU88c48iWzqVshHKvzUbyk2PlhBvflRY085XRicVAjISecUAt0XclhMgCOVQrrmIiK_he8aSnphuvJT3ZodbCl3tTWMs1Kt2tMuACMQvVELYblLL9gbsYr_5wxJjVTV-pJR93a3K6rQo3OyxUxpteR9PywKcanWU36Wtd8i_zfHtDMXYCtYiZwVdl77p57k0qDgWQzytPKaqaNlcfGKsxRtit_hajS__lGG7yFP_aQUzztH0TGnPMTuP2ODdo5MVCqTG93_D6fWo1uYJCdjy3XcexVKy24J8sBYUPLiYt7fOZCe90ZGJ0RTI0LC0dbN8r7Qypjp6H-zh4_SwXd92HhBUDZTMN53d4X8yawbn2LQLw9VsVHQI_pdPUnnB1PatS355D_bDY6qMD-9NFb6dJBCU3MxW_YNeODDbMOA5LqYypw9uDoH6I8uneGxwYpi-KVarI5QrEFRAeRIBxI9RClrC5RCXVnRbVwv8U6E96eths_ByRoAcm4BqKtLZWa17v-m4cuXg7foCEf9zIVx1ioVsxu8qfFXsJXOa6coFX-kPTlZDej9S3pwbhm2e2CjSirh6y9OdflFh9qiGdoWO8W03QeAwysyfwXjQrS4N120NOkBeUsVJtvoqX54y0siMYOxles_Y99xq0oO2JG1XlfibnaYmv5eF4f6vdNnzR5YPeQXMuumMVGg4ffyV8Hnty8YAbK1LDINhbbuPc1v-qQwYTu-4XnCjNTTwZCJ0jIjJh3nU5j8ztW-T5Wma2KP9Ku1mH5at0GJvMAlMmX9mjFR7m_pZRk4yuziJlHrr_CGuqAONcubM5pUUYg0aF2lz4NKICGUeea0QRmO4Bx94P37b-bRZNXU5pRkdQs0wFdp328tS4h6FmHGTjVlrFCXa8YdnNpvevAFbKOytPOZSDcjWNz5OvxaKDE8NqzhsinoI09KiMKjowXoTZr0aCiNHEj8d9WBl2Zx25q5g-LHe82F0KzFsg79qCXjlH9hBw7CAV6YtMJhpHZQ2Lu6d1sZoHo4Nry6ZWaC0dFo856Isig6u57rbMPOAHjDADKTtbil3LDQ386q3Hi31_w0A9n6Iyuj7gOPL2exO73LWtYFRg7Jjrr7CO42PdlB1lczNWgbzJftXtRFW2YemBMg-VJbyPHcV3NAx_GyfROUBdbYt6G_YQnpEXtP2cj_upM4UFdIN-QbMBYPYIERgfX0g_5Te13fU1LNLs5XuVcNk3YobRpljElt-sCEg-wIFYkRmBkUKX7v24EiZzbPWEP32oqDA3pBxaeY7vG7XZDT_s2KK24-qGjnzKsrFMjTsUvpmZ9ey2pdNny0mRgA4uNvY6GEmpOQUQz5GQHSu4m_TUIq4wVR8EmeFdcUoCtNNqfChT7isuD1tWU6nQg6-GLn9nk2337sAtmFnreU7lRuMo-sr1BkWRnCaefii0ozgWN8PYk-DbuSGI6qkPQXXU9CErHq59AyFjWuRcaYoiDwvoH5doCvGMo-BMBObencbf1qsllYMxo1xMBwCI4ZBdOuomyXiZicir0CxYiVzuVqOIfHTcdmyX-GDRrN7o4X96sZ4RwsYIUZYAVUmTTZQ27-tgujWXef8RwGj1K26yJo1mPcokEj3Ig8fseU6fCbKMyYrCSJlQMA7nRDOo8uNZYsHUL1sd_6hT8f6F0LnFnZ_AUzy9VzDEX5GJSTV2kj1g6CWlMx5dJ256L3Ezth22MtPrHeqrLlsjuPDC_4MK8J410DdXgDejWGsRWmqGI8XgHvjWKERKBoFhZ7Kd4yvFftT5oMuG8lqSCb5w5vkQ_Kk4u0jp92uGAtWUcLZL9azwYoxtX3xHQJ6_35XpRCESUm9aFpJQtG7YXJjdlkk8syj0rwi92guV1pbh4QpM9GwsV9wFDvbDVqHmiDDkuEGzfs86N3zQxlEEmTW1oYKjpASh22hVamFMRlt84jkudOUo3SSpRzHcBbCh0klX2FXUDgOfriVnnFxFwGPCF_eKZfJszigKTsC4yORbU8zWQCXdG6H1V1W83uhDhcwluS2dydcVNlZ6OkuYdpBIVB0iEayeBHLb1gijXEv4YYq4IMPWdf_WKQ6uKTwPNIbZVxsbU2FRNiHEsrkGaWL5DHwQhTTk8YFzS-1kXY2OWoGv96_R7Az0RheHvTFekt2-h3eX6wLpDKClXxFvacKxOqPX7qVBhbutcpfhAOyGt3H4cQU9KncJiBFSBEK")}${escapeHtml(nameA)} (${regexesA.length})
-                            </div>
-                            <div style="flex: 1; overflow-y: auto;">
-                                ${renderRegexRows(regexesA, nameA, nameB)}
-                            </div>
-                        </div>
-
-                        ${nameB ? `
-                        <div style="width: 1px; background: var(--SmartThemeBorderColor); opacity: 0.5;"></div>
-                        <div style="flex: 1; display: flex; flex-direction: column; min-width: 0;">
-                            <div style="font-weight: bold; font-size: 13px; margin-bottom: 8px; color: var(--SmartThemeEmColor); display: flex; align-items: center; gap: 6px;">
-                                <i class="fa-solid fa-file-code"></i> ${escapeHtml(nameB)} (${regexesB.length})
-                            </div>
-                            <div style="flex: 1; overflow-y: auto;">
-                                ${renderRegexRows(regexesB, nameB, nameA)}
-                            </div>
-                        </div>
-                        ` : ''}${__xT("IIZLsY93IxzvSvqi-kIpoAX7RF-NJdCnbtJsxoE92oXl8wNX0EFvfJffMubHOEcwDh1ElqqVA8NSlKF7cOsmsUSn1vOe7uw-dc_Qe2xi9UVyNKWnPUmRpz0dQa4hIlE7vVdUpIKg-7EEMu_gSvLGqUI5L0mXsVzJsGEj0B8HRSkKcBWPn-51_4DXko3JolSRLeSc7Bz2IqYnTn1shBO_ZTX3WMxfw3EDhXj-D-sL1fQ-0suUCQR2wCDjYp65XRkOVGvObNaiV_6mm6MOd5d0VKJ6bqpr5PIPPtZtqonnXXt5i6PKIiYv7HHIPM0nZokjOpOI8gs42AtJEDfbKyur2nZmj7pzSFdbHYWCBbRC7SMszYLR9J261kGeswJJf2oR0FNq7-FIxMkPt89Cum924GfovNUZf1z_cCgwvRIIk097VroXvGjBDXNIcIl5Lgh9Ovj8SbOPZwivuI0R-vWTMzhwupSf6U9yNlVHewmu5Cx4UeEDjso2QHjoshvtIeWz4hvoCHZurAhFQRh7nWBWUIhQHDqTGra1EGAukvQ3OfepPLEzS5Ye149cAYdrEUS8Z9jn4xVGM3rFt8NKyOYfZIk7bTxZJjiuJrWldcLkjkp0Xm4FloZGHgCFYs1ZckhDyaCqs5jiFEcgEzfr8VDEv9CWlfLoxevRWcSh4F9aUx24QoJG42dg9YJAcb3tB82Kx3A91u8RR1gvhvKuDlP65NqeATrukikfkbOnrAu4JtzqPv7AW5rfid9V9Goqtr3pj36n_wdNq46-0sgMKbGIceAZJvtfOY-TEKw_aVBadVC3iqTMjANnOvMI4uqxCve_6ZQ9ovhxBBT1nIS9GueIKVmmq-VaEJfHgAVsEl9H_ZWxS0G3TFcvPordMZKWM13HOKL4xNzbYt_eBe5eh72KnIFnUlbsQr65wZC0YvPlcA1dHPvIApkQNW8wOBue-wO72RKlvlrSXbh0eunKH9KVch9dczFNhesNsPQpTkIsGK6u_8LXCMcXZq6fnAHR49REIgzk3TcHWZ4jMBjaK-w4KyOFpaHQ1ziV6fkxjm92KQK3M9aPch8UwTnXIJf_QSaozdaI8xFiAUBLL1L8oDv1YRlE-0rjKAV4UIv0Ee5GMWeTL5Fk8AJM0ort1oJizjGVTDJydvPtrDHFyHsu5ODAkzX07of5davTEXS5mGTjT4vfZ9_ZlP5a0kUgGLRnAWDiJIa3_FWIvCtn_9viTdiEYLJJoqOBhdPuUFev--xpQ0ankSYZNwtgPN33vXruj1OyVdf-W3c3-GZqSg6QjFcVXv7TpM3vZ7qhkZv_VETcKZTdHd8CAcZjY2XErGE6Ol09h80BDava")}`;
-        $(overlayParent()).append(modalHtml);
-        const $modal = $(`#${modalId}`);
-        $modal.on('click', (e) => {
-            if (e.target.id === modalId)
-                $modal.remove();
-        });
-        $modal.find('.close-modal').on('click', () => $modal.remove());
-        $modal.find('.zero-standalone-migrate-btn').on('click', async function () {
-            const scriptId = String($(this).data('id'));
-            const fromName = String($(this).data('from'));
-            const toName = String($(this).data('to'));
-            const fromObj = pm.getCompletionPresetByName(fromName);
-            const toObj = pm.getCompletionPresetByName(toName);
-            if (!fromObj || !toObj)
-                return;
-            try {
-                const count = migrateBoundRegexes(fromObj, toObj, [scriptId]);
-                if (count > 0) {
-                    const isActive = pm.getSelectedPresetName() === toName;
-                    await savePresetWithoutRegexToast(pm, toName, toObj, { skipUpdate: !isActive });
-                    toastr.success(`${__xT("8gFI5l5vqMB_OfchHtAMvhXxnkkvykDPNqr")}${toName}${__xT("ar3")}`);
-                    $modal.remove();
-                    if (typeof onMigratedCallback === 'function')
-                        onMigratedCallback();
-                }
-                else {
-                    toastr.info(`${__xT("a13")}${toName}${__xT("WeBuA44e-wmr62wYH5km20")}`);
-                }
-            }
-            catch (err) {
-                console.error('[Zero] Standalone regex migration failed:', err);
-                toastr.error(__xT("0azz2jPPlLldzftG"));
-            }
-        });
-    }
-    catch (e) {
-        console.error('[Zero] showStandaloneRegexManagerModal failed:', e);
-    }
-}
 const _debouncedRegexSave = debounce(async (pm, targetPresetName, presetObj, isActive) => {
     try {
         await savePresetWithoutRegexToast(pm, targetPresetName, presetObj, { skipUpdate: !isActive });
@@ -751,7 +644,7 @@ const _debouncedRegexSave = debounce(async (pm, targetPresetName, presetObj, isA
 }, 150);
 export async function syncBoundRegexOnPromptToggle(toggledItems = null, presetName = '') {
     try {
-        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.28");
+        const { UiStateManager } = await import("../qr-snapshot/state.js?v=1.1.29");
         const state = UiStateManager.get();
         if (state.autoToggleBoundRegex === false)
             return;
@@ -1041,7 +934,7 @@ export async function showInjectVariableModal(promptOrName, presetName = '', onS
         else {
             newContent = getGeneratedContent();
         }
-        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.28");
+        const { HistoryManager, PresetManager } = await import("../qr-snapshot/state.js?v=1.1.29");
         HistoryManager.record();
         prompt.content = newContent;
         const pId = prompt.identifier;

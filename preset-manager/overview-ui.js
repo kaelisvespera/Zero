@@ -1,9 +1,11 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { escapeHtml as esc } from "./utils.js?v=1.1.28";
-import { touchChoices } from "./touch-picker.js?v=1.1.28";
-import { overlayParent } from "./layers.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { escapeHtml as esc } from "./utils.js?v=1.1.29";
+import { popupChoices } from "./migration-picker.js?v=1.1.29";
+import { overlayParent } from "./layers.js?v=1.1.29";
 export { esc };
 export const chevron = '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>';
+export const groupHeading = (name, total) => `<summary class="mg-group-summary"><svg class="mg-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>
+    <span class="mg-group-name">${esc(name)}</span><span class="mg-group-count">${esc(total)}</span></summary>`;
 export const entryHeading = row => {
     const enabled = row.slot?.enabled ?? row.p.enabled ?? true;
     return `<header><b>${esc(row.name)}</b><small class="${enabled ? '' : 'off'}">${enabled ? __xT("0NIjW2") : __xT("rRFqj0")}</small></header>`;
@@ -39,7 +41,7 @@ export function installSheet(page) {
         if (!overlay)
             return;
         const from = owner;
-        overlay.dismissPicker?.();
+        overlay.querySelector('.dialog-card').dismissPicker?.();
         overlay.remove();
         overlay = null;
         dispose?.();
@@ -73,7 +75,7 @@ export function installSheet(page) {
         overlay.onkeydown = e => {
             if (e.key !== 'Tab' || e.target.closest('#zero-touch-options'))
                 return;
-            const fields = overlay.querySelectorAll('button:enabled:not([hidden]),input:enabled,textarea,select:not([inert]),summary');
+            const fields = overlay.querySelectorAll('button:enabled:not([hidden]),input:enabled,textarea,select:not([inert],.zero-choice-model),summary');
             const last = fields[fields.length - 1];
             if (e.shiftKey && e.target === back) {
                 e.preventDefault();
@@ -84,9 +86,12 @@ export function installSheet(page) {
                 back.focus();
             }
         };
-        if (mobile)
-            touchChoices(overlay.querySelectorAll('select'));
-        else
+        const card = overlay.querySelector('.dialog-card');
+        const choices = popupChoices(card, card.querySelectorAll('select'), mobile);
+        if (choices)
+            queueMicrotask(() => { if (card.isConnected)
+                choices.sync(); });
+        if (!mobile)
             back.focus({ preventScroll: true });
         return overlay;
     };

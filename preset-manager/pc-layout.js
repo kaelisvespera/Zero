@@ -1,8 +1,8 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { glyph } from "./catalog.js?v=1.1.28";
-import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.28";
-import { ThemeManager } from "./theme.js?v=1.1.28";
-import { WindowManager } from "./window.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { glyph } from "./catalog.js?v=1.1.29";
+import { UiStateManager } from "../qr-snapshot/state.js?v=1.1.29";
+import { ThemeManager } from "./theme.js?v=1.1.29";
+import { WindowManager } from "./window.js?v=1.1.29";
 const paths = {
     "stitch": "M4 5h4c6 0 4 14 10 14h3m-4-4 4 4-4 4M4 19h4c1 0 2-1 3-3m3-8c1-2 2-3 4-3h3M17 1l4 4-4 4",
     "diff": "M12 3v18M9 5H4v14h5m6-14h5v14h-5",
@@ -98,7 +98,7 @@ function mountSettings(panel, changeTone) {
     });
     defaults.onclick = async () => {
         if (confirm(__xT("SSV2DpTWmzHrPWDKEKJLVwrS2an5NMR8oLJc7Fop4y8fv0CP0VF7PzVeiTI4aiW5_Kog3QPffS250FLcBjYaDwiw_BFhtJcGey8B6g5urxHWYJur"))) {
-            (await import("./main.js?v=1.1.28")).resetPreferences();
+            (await import("./main.js?v=1.1.29")).resetPreferences();
             changeTone('paper');
             syncMode();
         }
@@ -304,14 +304,14 @@ export function initLayout(panel) {
     const logButton = shortcut('log', __xT("o3BgK5E8xf1"), historyPath);
     logButton.hidden = UiStateManager.get().enablePresetOpLog === false;
     logButton.onclick = async () => {
-        const qr = await import("../qr-snapshot/ui.js?v=1.1.28");
+        const qr = await import("../qr-snapshot/ui.js?v=1.1.29");
         const pm = window.SillyTavern?.getContext?.()?.getPresetManager?.('openai');
         if (panel.isConnected)
             qr.openOpLogModal(pm?.getSelectedPresetName?.());
     };
     const camera = shortcut('snapshot', __xT("KJDGgY_C3YA"), paths.snapshot);
     camera.onclick = async () => {
-        const [main, qr] = await Promise.all([import("./main.js?v=1.1.28"), import("../qr-snapshot/ui.js?v=1.1.28")]);
+        const [main, qr] = await Promise.all([import("./main.js?v=1.1.29"), import("../qr-snapshot/ui.js?v=1.1.29")]);
         main.closePanel();
         if (panel.style.opacity === '0')
             await qr.openUI();

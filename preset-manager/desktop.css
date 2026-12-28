@@ -1,11 +1,11 @@
-@import url('./overview.css?v=1.1.28');
-@import url('./pc-layout.css?v=1.1.28');
-@import url('./review.css?v=1.1.28');
-@import url('./mobile.css?v=1.1.28');
-@import url('./touch-picker.css?v=1.1.28');
-@import url('./catalog.css?v=1.1.28');
-@import url('./glass.css?v=1.1.28');
-@import url('./preferences.css?v=1.1.28');
+@import url('./overview.css?v=1.1.29');
+@import url('./pc-layout.css?v=1.1.29');
+@import url('./review.css?v=1.1.29');
+@import url('./mobile.css?v=1.1.29');
+@import url('./touch-picker.css?v=1.1.29');
+@import url('./catalog.css?v=1.1.29');
+@import url('./glass.css?v=1.1.29');
+@import url('./preferences.css?v=1.1.29');
 #zero-layer-root .wb-links{max-width:min(1000px,95vw)!important;gap:12px}
 #zero-layer-root .wb-link-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 #zero-layer-root .wb-link-pair label{display:grid;min-width:0;gap:5px;font-size:13px}
@@ -92,9 +92,9 @@ body .zero-choice-menu:not([hidden]),#zero-layer-root .zero-choice-menu:not([hid
     min-width:156px;max-width:min(390px,95vw);max-height:calc(100vh - 12px);box-sizing:border-box;
     overflow-wrap:anywhere;overscroll-behavior:contain
 }
-#zero-layer-root #zero-stitch-actions.zero-context>div {font-size:14px;padding:9px 12px;gap:12px;line-height:1.4;border-radius:5px}
+#zero-layer-root #zero-stitch-actions.zero-context>div {display:flex;align-items:center;font-size:14px;padding:9px 12px;gap:12px;line-height:1.4;border-radius:5px}
 #zero-layer-root #zero-stitch-actions.zero-context>div:is(:hover,:focus-visible) {background:var(--pc-selected,#155b5540);outline:none}
-#zero-layer-root #zero-stitch-actions.zero-context i {color:var(--pc-muted,inherit)}
+#zero-layer-root #zero-stitch-actions.zero-context i {flex:0 0 18px;width:18px;text-align:center;color:var(--pc-muted,inherit)}
 #zero-layer-root #zero-stitch-actions.zero-context :is(.zero-danger,.stitch-delete-btn) {color:#dc4848;border-top:1px solid var(--pc-line,#8885);border-radius:0}
 #zero-layer-root::backdrop {background:transparent;pointer-events:none}
 #zero-layer-shield.raised {background:rgb(8 22 32 / .28)}

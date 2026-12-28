@@ -1,15 +1,16 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { GroupManager } from "../qr-snapshot/state.js?v=1.1.28";
-import { update } from "./pc-work.js?v=1.1.28";
-import { showComparisonDetail, showManualLinksManager, showContrastSummaryModal, pruneManualLinks } from "./contrast.js?v=1.1.28";
-import { inspectIssue, installCheckTools, entryChecks } from "./check-tools.js?v=1.1.28";
-import { getPresetRegexScripts, showStandaloneRegexManagerModal } from "./utils.js?v=1.1.28";
-import { compareEntries } from "./contrast.js?v=1.1.28";
-import { textDiff } from "./text-diff.js?v=1.1.28";
-import { Checker } from "./checker.js?v=1.1.28";
-import { inspectStructure } from "./integrity.js?v=1.1.28";
-import { getPresetPrompts } from "./utils.js?v=1.1.28";
-import { caption, empty, esc, head, segments, selectSegment } from "./overview-ui.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { GroupManager } from "../qr-snapshot/state.js?v=1.1.29";
+import { update } from "./pc-work.js?v=1.1.29";
+import { showComparisonDetail, showManualLinksManager, showContrastSummaryModal, pruneManualLinks } from "./contrast.js?v=1.1.29";
+import { inspectIssue, installCheckTools, entryChecks } from "./check-tools.js?v=1.1.29";
+import { getPresetRegexScripts } from "./utils.js?v=1.1.29";
+import { compareEntries } from "./contrast.js?v=1.1.29";
+import { textDiff } from "./text-diff.js?v=1.1.29";
+import { Checker } from "./checker.js?v=1.1.29";
+import { inspectStructure } from "./integrity.js?v=1.1.29";
+import { getPresetPrompts } from "./utils.js?v=1.1.29";
+import { caption, empty, esc, groupHeading, head, segments, selectSegment } from "./overview-ui.js?v=1.1.29";
+const mountRows = new WeakMap();
 function renderGroups(list, visible, item, group, state) {
     if (!visible.length) {
         list.innerHTML = empty(__xT("zo615rLF1p0sj-QQlv_-AuJ7jqsj_2"));
@@ -26,33 +27,45 @@ function renderGroups(list, visible, item, group, state) {
             groups.set(name, []);
         groups.get(name).push(i);
     }
-    const parts = [];
+    const sections = document.createDocumentFragment();
     for (const [name, entries] of groups) {
-        parts.push(`<details class="z8-fold" ${state.expanded.has(name) ? 'open' : ''}><summary><b>${esc(name)}</b><span>${entries.length}${__xT("eQQ0vgaR_2CnJUGwGiktymv16arBDVuPI2qTA8Q53Fu36i4ek-x")}${entries.map(item).join('')}</details>`);
+        const fold = document.createElement('details');
+        fold.className = 'mg-group z8-fold';
+        fold.innerHTML = groupHeading(name, entries.length + __xT("Wi0UJ2"));
+        const mount = () => fold.insertAdjacentHTML('beforeend', entries.map(item).join(''));
+        if (state.expanded.has(name)) {
+            fold.open = true;
+            mount();
+        }
+        else
+            mountRows.set(fold, mount);
+        sections.append(fold);
     }
-    list.innerHTML = parts.join('');
+    list.replaceChildren(sections);
 }
 function groupTools(state, draw, list) {
     state.expanded ??= new Set();
     list.addEventListener('toggle', e => {
         if (!e.target.matches('.z8-fold'))
             return;
-        const name = e.target.querySelector('summary b').textContent;
-        if (e.target.open)
+        const fold = e.target, name = fold.querySelector('.mg-group-name').textContent;
+        if (fold.open) {
             state.expanded.add(name);
+            mountRows.get(fold)?.();
+            mountRows.delete(fold);
+        }
         else
             state.expanded.delete(name);
     }, true);
+    const toggle = [label(), () => { state.grouped = !state.grouped; toggle[0] = label(); draw(); }];
+    function label() { return state.grouped ? __xT("cm8JDm65r91j2K") : __xT("cmnrNdLRr91j2K"); }
     function all(open) {
-        if (!state.grouped) {
-            state.grouped = true;
-            draw();
-        }
+        if (!state.grouped)
+            toggle[1]();
         for (const group of list.querySelectorAll('.z8-fold'))
             group.open = open;
     }
-    return [[state.grouped ? __xT("cm8JDm65r91j2K") : __xT("cmnrNdLRr91j2K"), () => { state.grouped = !state.grouped; draw(); }],
-        [__xT("Y6s_TKd4I41"), () => all(true)], [__xT("Y6s_TZ4Tp4c"), () => all(false)]];
+    return [toggle, [__xT("Y6s_TKd4I41"), () => all(true)], [__xT("Y6s_TZ4Tp4c"), () => all(false)]];
 }
 const marks = { same: [__xT("b08fGdFp"), ''], changed: [__xT("2i5mAbto"), 'st-warn'], onlyA: [__xT("WNWGjz"), 'st-del'], onlyB: [__xT("Z_TV92"), 'st-add'] };
 function detail(x, a, b, mobile) {
@@ -60,12 +73,14 @@ function detail(x, a, b, mobile) {
     const part = (key, side, name, css) => {
         const p = x[key];
         const html = !p ? __xT("yFkeJ3g4CvG8JKwYH8Fjw0") : parts.map(r => !r[key] ? '' : r.same ? esc(r[key]) : `<span class="inline-${css}">${esc(r[key])}</span>`).join('') || __xT("v8XE5ZuaT1qRj9GO");
-        return `<div class="panel-meta">${side}${__xT("3FDRl_lT")}${esc(name)}${p ? ' / ' + esc(p.name || p.identifier) : ''}</div><div class="preview-block">${html}</div>`;
+        const label = side + __xT("3FDRl_lT") + name + (p ? ' / ' + (p.name || p.identifier) : '');
+        return `<section class="z8-side"><div class="panel-meta" title="${esc(label)}">${esc(label)}</div>
+            <div class="preview-block" tabindex="0" aria-label="${side}${__xT("uwofxVeHYHbcsz")}${html}</div></section>`;
     };
     return `<div class="panel-head"><div><h2 class="panel-title">${esc(x.name)}</h2>
         <div class="panel-meta">${esc(x.a ? x.left : x.right)}${__xT("3FDRl_lT")}${x.changes.join(__xT("hr3")) || marks[x.kind][0]}</div></div>
         ${mobile ? __xT("I-SZ2SVwlR9dGXSdWx3NI3d73EhIhAtru4jiepUISkM8KXlfU9lo8W3AZx5cHfozdb1DRptLBwkW3tkZachyC-AG60dFyl9JYaszMuqSxiaftIV1Ob49mWTLQ60") : ''}</div>
-        <div class="panel-body form-stack">${part('a', 'A', a, 'del')}${part('b', 'B', b, 'add')}</div>`;
+        <div class="panel-body z8-pair">${part('a', 'A', a, 'del')}${part('b', 'B', b, 'add')}</div>`;
 }
 const total = title => head(title, `<div class="pair-end"><span class="panel-meta num"></span></div>`);
 export async function comparePage(page) {
@@ -117,11 +132,11 @@ export async function comparePage(page) {
         main.scrollTop = scroll;
         list.querySelector('.is-selected')?.focus({ preventScroll: true });
     }
-    function preview(btn) {
-        selected = +btn.dataset.diffSelect;
+    function preview(index, btn) {
+        selected = index;
         const x = rows[selected];
         list.querySelector('.is-selected')?.classList.remove('is-selected');
-        btn.classList.add('is-selected');
+        btn?.classList.add('is-selected');
         s.id = x.idA ?? x.idB;
         pane.innerHTML = detail(x, a, b, mobile);
         const compare = document.createElement('button');
@@ -154,25 +169,23 @@ export async function comparePage(page) {
             count++;
             filtered.push(i);
         }
+        selected = filtered[chosen ?? 0];
         renderGroups(list, filtered, i => {
             const x = rows[i];
             const [mark, css] = marks[x.kind];
-            return `<button class="list-row" data-diff-select="${i}">${caption(x.name, x.a ? x.left : x.right)}<span class="row-aside ${css}">${mark}</span></button>`;
+            return `<button class="list-row${selected === i ? ' is-selected' : ''}" data-diff-select="${i}">${caption(x.name, s.grouped ? '' : x.a ? x.left : x.right)}<span class="row-aside ${css}">${mark}</span></button>`;
         }, i => rows[i].a ? rows[i].left : rows[i].right, s);
         main.querySelector('.panel-meta').textContent = count + __xT("Wi0UJ2");
-        const first = count && list.querySelector('[data-diff-select="' + filtered[chosen ?? 0] + '"]');
-        if (mobile && first)
-            first.classList.add('is-selected');
         if (!mobile) {
             pane.hidden = false;
             if (count)
-                preview(first);
+                preview(selected, list.querySelector('.is-selected'));
             else
                 pane.innerHTML = empty(__xT("_DmS6eG5kT1bm3T2OXMFj1rXnTWusEu5"));
         }
     }
     list.onclick = e => { const btn = e.target.closest('[data-diff-select]'); if (btn)
-        preview(btn); };
+        preview(+btn.dataset.diffSelect, btn); };
     main.querySelector('.segmented').onclick = e => {
         const btn = e.target.closest('[data-filter]');
         if (btn && s.filter !== btn.dataset.filter) {
@@ -181,7 +194,7 @@ export async function comparePage(page) {
             draw();
         }
     };
-    page.actions.push([__xT("FAwMZGHyF9x"), query], ...groupTools(s, draw, list), [__xT("eh-_ltp3x3z"), showManualLinksManager], [__xT("nl3CMGp5Jfj"), () => showStandaloneRegexManagerModal(a, b, page.refresh)], [__xT("nl3CMu_SVYW"), () => showContrastSummaryModal(a, b, rows)], [__xT("CglqOinyxDMsreX4FtsGbL5ZWjK"), () => update(filtered.map(i => rows[i]), a, b, false, page.refresh)], [__xT("CglqOinyxDMsreP4FtsGbL5ZWWK"), () => update(filtered.map(i => rows[i]), a, b, true, page.refresh)]);
+    page.actions.push([__xT("FAwMZGHyF9x"), query], ...groupTools(s, draw, list), [__xT("eh-_ltp3x3z"), showManualLinksManager], [__xT("nl3CMGp5Jfj"), () => page.go('regex', { field: 'regex', name: a, compare: b })], [__xT("nl3CMu_SVYW"), () => showContrastSummaryModal(a, b, rows)], [__xT("CglqOinyxDMsreX4FtsGbL5ZWjK"), () => update(filtered.map(i => rows[i]), a, b, false, page.refresh)], [__xT("CglqOinyxDMsreP4FtsGbL5ZWWK"), () => update(filtered.map(i => rows[i]), a, b, true, page.refresh)]);
     draw();
 }
 function diagnostics(raw, local, prompts) {

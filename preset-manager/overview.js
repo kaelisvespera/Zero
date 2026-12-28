@@ -1,19 +1,19 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.28";
-import { rememberPreset } from "./baseline.js?v=1.1.28";
-import { ThemeManager } from "./theme.js?v=1.1.28";
-import { popupChoices } from "./migration-picker.js?v=1.1.28";
-import { empty, esc, head, installSheet, installActions } from "./overview-ui.js?v=1.1.28";
-import { stitchPage } from "./overview-join.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { syncPresetFolderSelect } from "./preset-folders.js?v=1.1.29";
+import { rememberPreset } from "./baseline.js?v=1.1.29";
+import { ThemeManager } from "./theme.js?v=1.1.29";
+import { popupChoices } from "./migration-picker.js?v=1.1.29";
+import { empty, esc, head, installSheet, installActions } from "./overview-ui.js?v=1.1.29";
+import { stitchPage } from "./overview-join.js?v=1.1.29";
 const pages = {
     stitch: stitchPage,
-    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.28"); if (!page.signal.aborted)
+    contrast: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.29"); if (!page.signal.aborted)
         return mod.comparePage(page); },
-    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.28"); if (!page.signal.aborted)
+    check: async (page) => { const mod = await import("./overview-inspect.js?v=1.1.29"); if (!page.signal.aborted)
         return mod.checkPage(page); },
-    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.28"); if (!page.signal.aborted)
+    regex: async (page) => { const mod = await import("./overview-edit.js?v=1.1.29"); if (!page.signal.aborted)
         return mod.regexPage(page); },
-    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.28"); if (!page.signal.aborted)
+    manage: async (page) => { const mod = await import("./overview-edit.js?v=1.1.29"); if (!page.signal.aborted)
         return mod.managePage(page); },
     settings: settingsPage
 };
@@ -23,7 +23,7 @@ const routes = {
 const fields = {
     src: ['stitch-preset-source', 'stitch_a'], dest: ['stitch-preset-target', 'stitch_b'],
     left: ['contrast-preset-a', 'a'], right: ['contrast-preset-b', 'b'],
-    check: ['check-preset-select', 'check_preset'], regex: ['regex-preset-source']
+    check: ['check-preset-select', 'check_preset'], regex: ['regex-preset-source'], regexTarget: ['regex-preset-target']
 };
 const el = id => document.getElementById(id);
 function settingsPage(page) {
@@ -117,6 +117,13 @@ export function createOverview(panel, api) {
         const next = state[tab] ??= {};
         if (target.field)
             select(target.field, target.name);
+        if (tab === 'regex' && target.field) {
+            next.comparing = !!target.compare;
+            if (target.compare)
+                select('regexTarget', target.compare);
+            if (target.key != null)
+                next.enabled = 'all';
+        }
         if (target.key != null)
             Object.assign(next, {
                 query: '', fav: 'all', cat: null, key: target.key, locate: target

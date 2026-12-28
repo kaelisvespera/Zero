@@ -1,14 +1,14 @@
-import { T as __xT } from "../textTable.js?v=1.1.28";
-import { installLibraryActions, editGroup, form as nameForm } from "./library.js?v=1.1.28";
-import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.28";
-import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.28";
-import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.28";
-import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.28";
-import { readView } from "./migration.js?v=1.1.28";
-import { writeRules, installRegexActions } from "./regex-tab.js?v=1.1.28";
-import { replaceWorker } from "./regex-lab.js?v=1.1.28";
-import { getPresetRegexScripts } from "./utils.js?v=1.1.28";
-import { buckets, caption, empty, entryHeading, esc, head, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.28";
+import { T as __xT } from "../textTable.js?v=1.1.29";
+import { installLibraryActions, editGroup, form as nameForm } from "./library.js?v=1.1.29";
+import { PresetNotes, PresetStars } from "../qr-snapshot/state.js?v=1.1.29";
+import { readGroupPayload, presetOrderIds } from "../qr-snapshot/shared-groups.js?v=1.1.29";
+import { getPresetFolders, movePresets, savePresetFolders, ALL_PRESETS, LOOSE_PRESETS } from "./preset-folders.js?v=1.1.29";
+import { handleRename, handleBatchDelete } from "./manage.js?v=1.1.29";
+import { readView } from "./migration.js?v=1.1.29";
+import { writeRules, installRegexActions, compareRules } from "./regex-tab.js?v=1.1.29";
+import { replaceWorker } from "./regex-lab.js?v=1.1.29";
+import { getPresetRegexScripts } from "./utils.js?v=1.1.29";
+import { buckets, caption, empty, entryHeading, esc, groupHeading, head, options, search, segments, selectSegment } from "./overview-ui.js?v=1.1.29";
 const field = (label, html) => `<label class="form-row"><span class="field-label">${label}</span>${html}</label>`;
 const input = (key, value) => `<input class="ctl-input" data-${key} value="${esc(value)}">`;
 const saveButton = label => `<button class="z4-btn z4-btn-primary" data-submit>${label}</button>`;
@@ -18,7 +18,7 @@ function editorList(page, config) {
     const { main, mobile, state: s, signal } = page;
     s.query ??= '';
     main.innerHTML = `<div class="control-bar">${config.tools}
-        <input type="search" class="ctl-input search-input" value="${esc(s.query)}" placeholder="${config.search}" aria-label="${config.search}"></div>
+        <input type="search" class="ctl-input search-input" value="${esc(s.query)}" placeholder="${config.search}" aria-label="${config.search}">${config.buttons || ''}</div>
         <div class="split-grid">
             <section class="group-panel">${head(config.title, tag(''))}<div class="list-rows"></div></section>
             ${mobile ? '' : '<section class="group-panel" data-editor></section>'}
@@ -96,7 +96,7 @@ function editorList(page, config) {
             form = page.sheet(def.mobileTitle, def.body, saveButton(def.save), release);
         else {
             right.innerHTML = head(def.title, tag(def.meta)) + def.body;
-            right.querySelector('.panel-body').insertAdjacentHTML('beforeend', `<div class="mg-save">${saveButton(def.save)}</div>`);
+            right.insertAdjacentHTML('beforeend', `<div class="mg-save">${def.beforeSave || ''}${saveButton(def.save)}</div>`);
             form = right;
         }
         const find = key => form.querySelector('[data-' + key + ']');
@@ -328,7 +328,11 @@ const switchHTML = (row, i) => `<button class="z4-switch${row.rule.disabled ? ''
     role="switch" aria-checked="${!row.rule.disabled}${__xT("5bJka9iy-cjO9htvqLj-Im6GF9nhLnfhmJ_WDa_r1YA")}${esc(row.name)}"></button>`;
 export function regexPage(page) {
     const { pm, pick, picker } = page;
-    const name = pick('regex');
+    const name = pick('regex'), s = page.state;
+    if (s.comparing && page.names.length > 1)
+        return compareRules(page, name);
+    s.enabled ??= 'all';
+    const disabled = page.names.length < 2 ? 'disabled' : '';
     const rows = getPresetRegexScripts(pm.getCompletionPresetByName(name)).map(rule => ({
         key: rule.id || rule.scriptName, name: rule.scriptName, sub: rule.findRegex, rule: structuredClone(rule)
     }));
@@ -352,17 +356,25 @@ export function regexPage(page) {
         });
         Object.assign(row.rule, patch);
     }
-    installRegexActions(page, name, rows);
-    editorList(page, {
+    const actions = installRegexActions(page, name, rows);
+    const draw = editorList(page, {
         tools: `${__xT("oLxpRPUTqoR_D7e5OWpYY9F_NT0W6ihDOgCwi2CX_-bBctgpZldbStNVUxLo4DfxdEvoF3vQ6hhxMQ4Ry3N7-fbAWfBbHhGB3XZmgC4auMHIKW_MZgKKujXDPFhhfFtd5QkiTg9020xV3jL1X-Qbok5x5hnDpNjR0RYSipXn")}${picker('regex', __xT("0azz2zC0sHQx0KUk"), name)}</label>`,
-        title: __xT("wh_blhSll32"), search: __xT("G_iUqEFaMeggDoHhDAOt7Okc"), empty: __xT("KogjQbcZDpT_mf310TOZjYea5Hx"), unit: __xT("Wi0uhK"), rows,
-        match: (r, q) => !q || contains(r.name, q) || contains(r.sub, q) || contains(r.rule.replaceString, q),
+        buttons: `<div class="z8-rule-tools"><button class="z4-btn z4-btn-primary" data-compare-rules ${disabled}${__xT("RqSrXUBn2t4eVPh7WTivtIsrlVYGt2c5NReqqFSr66X06x4Us1_7xAx1QgkUpSH9-0mdoP5g1xMwF0ofPOV3hesfwXLKMINDI6QGQwhURcfNiY3paC2e1OHIS8cIaReWkx723cm5UeAQ3eSrf35QGv0NWzzyrVQHBsdJY2")}${disabled}${__xT("bovB2rlqCZUSUwHg3S_ksxbkMi_M8HEWfpMv28vJCVX_14XADYBrCkdFkBoPjbhIBRhhpE6hMHQxwk3DXbu4uxApgvtQj59LJz4qJXm-7QGSv7ugIymhUp8iXkhyzvVOROxJgkUV1nKdbT116my-cLfxA1hlW8HMIbI0dHKa8xmyZVCqLC0A_4xjnWhvwE-FYNnzMVfJmamP8eUDyRdgM_yIqMXVU6qo")}`,
+        title: __xT("wh_blhSll32"), search: page.mobile ? __xT("FAwMZGp5Jfj") : __xT("G_iUqEFaMeggDoHhDAOt7Okc"), empty: __xT("KogjQbcZDpT_mf310TOZjYea5Hx"), unit: __xT("Wi0uhK"), rows,
+        match: (r, q) => (s.enabled === 'all' || (s.enabled === 'off') === !!r.rule.disabled) &&
+            (!q || contains(r.name, q) || contains(r.sub, q) || contains(r.rule.replaceString, q)),
         end: switchHTML,
-        toggle: (i, btn) => page.save(async () => {
+        toggle: (i, btn, draw) => page.save(async () => {
+            if (page.dirty)
+                throw Error(__xT("_rCHeGGoBpI-85sodEmNzCLFYWPMXK"));
             const row = rows[i];
             await write(row, { disabled: !row.rule.disabled });
             btn.classList.toggle('is-on', !row.rule.disabled);
             btn.setAttribute('aria-checked', String(!row.rule.disabled));
+            if (s.enabled !== 'all')
+                draw();
+            else if (s.key === row.key && !page.mobile)
+                page.main.querySelector('[data-editor] .panel-meta').textContent = row.rule.disabled ? __xT("2irIG_F7") : __xT("2idso_F7");
         }),
         edit(row) {
             const raw = row.sub || '';
@@ -374,9 +386,10 @@ export function regexPage(page) {
                 <input type="hidden" data-wrapped value="${parts ? '1' : ''}">
                 ${field(__xT("z18TRlZKcpxHw0"), input('pattern', pattern))}
                 ${field(__xT("ezz-nbsw"), `<textarea class="ctl-textarea mono" rows="2" data-replacement>${esc(replacement)}</textarea>`)}
-                ${field(__xT("eh8BgRSdLB1"), '<textarea class="ctl-textarea mono" rows="3" maxlength="4000" data-sample></textarea>')}${__xT("SNcg89ffs1e1DfVEydFjdZYuilNoKJYTnnSQjhVP0Vv1FYSMxFzi9LBmixrhr6quQzvsN8l4jYnTnkD_15W6pEkwb2XD2xY-RN9wYJNhda8qqNI5eh_aLaiVXtULOl4Xt9sS5LIouy8gDxR8c_U64YPdyYNA1ZW6JkhoQFrxaDRV6FV71xx8X4dw6LEYh8fQdl9B0giHZcy9ZOHPgndxZUymJTDfxKjeHVudG0eOj9nv30z0egaCj82_w0YKgV99lhws_ywetKwfOdhHAZD6kg7ek4UwK_ZYDAwn57IjeXn_ObrHxomk5OzFZZ6YY8jZfS-e-JLvJzyw8uBBrP2W-K3UKQdW9qTUtbrYuXruuh9vNneQUCkd6lHseUFzFNHvvxZKq5ryJ68ICfuliQV8oKuF9d8T8nVR8y1ykxhpSfWcS1TbsOuLVFIlny5YpUwbtgMz1cjQ4xQaBHkWNrRRrwFs66Eqc92wOqyWKQtLYIMWMcF1XBml8BPlmxtHdUQgVAlhhjMmeQ3L-fY3UxWSuSwLvjqII4xLuEePJxS-10KFNhPstK0D6g4meVs_vKyYMiQBmPrfx5asitG8ICoQv_bOpdgsz1jZ3rGaJV4zebbkTD4l7jW9x1YO")}${flagsUI.map(([key, label, on]) => `<label><input type="checkbox" data-${key} ${on ? 'checked' : ''}> ${label}</label>`).join('')}</div></details>
+                ${field(__xT("eh8BgRSdLB1"), '<textarea class="ctl-textarea mono" rows="3" maxlength="4000" data-sample></textarea>')}${__xT("75uHmUJFz9bfIGed5g7MHJzvP7m3gADVQYRAyTysWAaDcy8VE8PZpTpF_ISPfZ0OGi-_75h8oQtilbi-e3n_oEc88ASF0t6FS9G04L0CXBvb-6HhZ511RUSwhLZEJKeC8JsQULZ0icjw1QZ6T8f2kaAEE2umLYuBZh2Z9X2qIDOSEq-p4nCUmHa0h8W7zmdoQP-4ob17tSPe_3k3-fH8a0fIp5Y7NqXnrcRiiUnAt7QYHwdYu2HV2XsHwCaGdM4oCD1d8aRKv5q7HBsBFkSSMAtWbaofEs_j5gQkzz975a-Uz5IILiqp1X4ZhRLWZeFWXf9C6IkrDNdmO18PnHHp3cUQdpX9js7UBLpd5-2mYyNNYnqCgoXZMC8fgdbHQC0FaznQFI_j2t72WZllV4MVB4hiHe7r9KLSdfYrhL19ils29j62Fxc2avf8VphecyelxymK5T1JmAssM1vRYl84G0H983ebzguVvrgv2CK4MiTtoblU_Co8fJJwChc8mqNx3vq-BhAzAeJRJXkAwuJJq0aA7_4zH-YPvpVmYBtGN7_5jf-7OGm2tZ7uKNYfbSxxb5_JSlRviy5mMPT9uyr-dFiW6LfKXGBge2qwSYL4eQKynCbH1XSnrSrtloZ1K1IypdhjgIR2cVxXCgiJHa8d-Db6zIZxPSpzs_5QN0")}${flagsUI.map(([key, label, on]) => `<label><input type="checkbox" data-${key} ${on ? 'checked' : ''}> ${label}</label>`).join('')}</div></details>
             </div>`;
             return { body, title: __xT("J8H9gO6NOYiTZ0"), mobileTitle: __xT("J8H9gO6NOYiTZ0"), meta: row.rule.disabled ? __xT("2irIG_F7") : __xT("2idso_F7"),
+                beforeSave: __xT("6z1qbbiz4EhBXOijGseGvN3NxOTLJge91jtTPxjL9sfDwQH3AfMqqauRMevfmo3tjMDqSubzkc5jeFLx5h7-05p65xHOwk4M5ixVnxRQEV2gvWH0YCPZ3nZDvTY66Pyaf-_Nb5WLVCqnUrL6dyr"),
                 save: __xT("uNAS_wvcJfj"), success: __xT("tchaXhMG7_zYv2"), mount: regexPreview,
                 dirty: v => v('name') !== row.name || v('pattern') !== pattern || v('flags') !== flags || v('replacement') !== replacement || flagsUI.some(([key, , on]) => v(key) !== !!on),
                 async commit(v) {
@@ -398,13 +411,48 @@ export function regexPage(page) {
             };
         }
     });
+    const { main } = page;
+    const header = main.querySelector('.panel-head');
+    header.insertAdjacentHTML('afterend', `<div class="z8-rule-filters">${segments('enabled', [['all', __xT("vNFnf2")], ['on', __xT("2idso_F7")], ['off', __xT("2irIG_F7")]], s.enabled)}</div>`);
+    const guarded = fn => () => {
+        if (page.dirty || page.busy)
+            return toastr.info(__xT("_rCHeGGoBpI-85sodEmNzCLFYWPMXK"));
+        fn();
+    };
+    main.querySelector('.z8-rule-filters').onclick = e => {
+        const btn = e.target.closest('[data-enabled]');
+        if (!btn || btn.dataset.enabled === s.enabled || page.busy)
+            return;
+        if (page.dirty)
+            return toastr.info(__xT("_rCHeGGoBpI-85sodEmNzCLFYWPMXK"));
+        s.enabled = btn.dataset.enabled;
+        selectSegment(btn);
+        draw();
+    };
+    main.querySelector('[data-compare-rules]').onclick = () => {
+        if (!page.mayLeave())
+            return;
+        if (pick('regexTarget', name) === name)
+            page.select('regexTarget', page.names.find(n => n !== name));
+        s.comparing = true;
+        page.redraw();
+    };
+    main.querySelector('[data-import]').onclick = guarded(actions.receive);
+    main.querySelector('[data-create-rule]').onclick = guarded(actions.create);
+    if (!page.mobile) {
+        const bind = guarded(actions.bind);
+        main.querySelector('[data-editor]').addEventListener('click', e => {
+            if (e.target.closest('[data-bind-current]'))
+                bind();
+        });
+    }
 }
 function groupList(groups, count) {
     const title = count ? __xT("FBrFo1e6M7ofAuQrh-21jcKa6jTS3g4lZAdmIbgeLq40BV-F79_-qiPJVPIPzFWEZaXc6qwNR6ISlaxKaLqqWnXv4Ka-WrJHdRv1n43E2lZL97_cnVEP18H1hyEUO76O-B-FkqNv9V0Phe1sYS8bbVYzAs3uuqICzMitpneyoqPJ2K") + count + '</span></div>' : '';
     return `<section class="mg-overview">${title}
         <div class="group-list">${groups.map((g, i) => `<details class="mg-group" data-group-index="${i}">
-            <summary class="mg-group-summary"><svg class="mg-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg>
-            <span class="mg-group-name">${esc(g.name)}</span><span class="mg-group-count">${g.rows.length}${__xT("nLDwEVSH2nn61IPQ7MUz-tG_B1QCZAbJtE6vsggGpg7X6cggSsMtSbtF12QAfsuhhw4Rk3thEnH5Ina66jhZGbA0YPd4DX8TwOrmeK")}`).join('') || empty(__xT("XbyPCGHyF9x"))}</div></section>`;
+            ${groupHeading(g.name, g.rows.length + __xT("Wi0uhK"))}
+        </details>`).join('') || empty(__xT("XbyPCGHyF9x"))}</div></section>`;
 }
 function mountReading(container, groups, name, editing = false) {
     const rows = container.querySelector('.group-list');
@@ -502,12 +550,12 @@ function mountReading(container, groups, name, editing = false) {
             return nameForm(__xT("Dxwbgb5uO8rtJap0"), __xT("-uyl-0"), group.name, value => editGroup(name, 'rename', String(group.id), value));
         if (button.hasAttribute('data-move-entry')) {
             const row = group.rows[button.dataset.moveEntry];
-            import("./stitch.js?v=1.1.28").then(m => m.showMoveModal([row.p], name));
+            import("./stitch.js?v=1.1.29").then(m => m.showMoveModal([row.p], name));
             return;
         }
         if (button.hasAttribute('data-edit-entry')) {
             const row = group.rows[button.dataset.editEntry];
-            import("./editor.js?v=1.1.28").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
+            import("./editor.js?v=1.1.29").then(m => m.openQuickEditor(name, row.name, row.id, row.index));
             return;
         }
         if (button.hasAttribute('data-next')) {
