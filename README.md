@@ -1,5 +1,12 @@
 # Zero Preset Manager (SillyTavern 预设管理器扩展)
 
+## Zero 预设管理器 1.2.0 更新公告
+
+- 「对照」「自查」「正则」「管理」分别在打开时加载。快照迁入窗口保留即时打开，分组内容按需显示。
+- 缝合和编辑预设时，如果宿主已保存，但分组、撤销记录或界面刷新失败，Zero 会指出出错的步骤，提醒你先核对已保存的内容。
+- 自查变量改名时保留嵌套内容，保存被拒时保留原文和撤销记录。快速切换预设时，各自的正则联动分别保存。
+- 连续点击「热更新」会合并为一次操作，减少重复创建面板、按钮和监听器。
+
 ## Zero 预设管理器 1.1.29 更新公告
 
 - 电脑端「对照」恢复 A、B 正文左右并排，两边可独立滚动。「条目差异」的分组名和数量分列显示，展开时才加载组内条目。
@@ -13,116 +20,36 @@
 - 电脑端展开快照后，名称、操作和搜索栏一起吸顶。当前分组标题固定在下方，滚到下一组时自动切换。
 - 手机和电脑都可点快照列表下方的空白处退出 Zero。点「返回」仍会回到预设管理。
 
+## 使用入口
+
+在扩展菜单点击「预设管理」，或输入 `/zero-preset`。点击快捷栏相机或输入 `/zero-snapshot` 打开快照。快照页的「返回」回到管理面板，点击列表下方空白处退出。
+
+| 功能 | 常用操作 |
+| --- | --- |
+| 缝合 | 从来源 A 勾选条目或整组，核对位置后写入目标 B。版本迁移会另建副本。 |
+| 对照 | 选定两套预设后检查差异。电脑左右对照，手机上下阅读。 |
+| 自查 | 查看条目、XML 和变量问题。点击定位可在管理或正则页核对内容。 |
+| 正则 | 编辑和测试单条规则，或从「正则对比」向任一侧逐条或批量迁入。遇到同名规则时先核对目标。 |
+| 管理 | 预览分组、编辑、移动、导入或复制预设。预览与编辑的分组默认收起。 |
+| 设置 | 调整主题、字体、窗口和交互选项，查看版本说明。 |
+| 快照 | 保存和应用条目开关及相关参数，分组整理或从其他预设迁入。 |
+
 ## 目录与文件架构
 
-整个扩展按照职责高内聚、模块间低耦合的原则，分为根入口、**快照/相机核心 (`qr-snapshot/`)** 和 **高级预设管理器 (`preset-manager/`)** 两大主目录。
+安装入口保持为 [manifest.json](./manifest.json)、[index.js](./index.js) 和 [快照样式](./qr-snapshot/style.css)。
 
-```
-Zero/
-├── index.js                     # 扩展入口文件，负责加载、初始化以及向 SillyTavern 的 QR Bar 注入按钮
-├── manifest.json                # 扩展元数据与样式声明文件
-│
-├── qr-snapshot/                 # 【模块 A：快照与基础状态】
-│   ├── state.js                 # 核心状态机（管理快照、分组、隐藏、撤回历史等全局状态）
-│   ├── style.css                # 快照管理界面与相机按钮的专属样式
-│   ├── snapshot-layout.js       # 桌面菜单、手机底部面板与视口适配
-│   └── ui.js                    # 快照管理控制面板 UI (渲染列表、应用/删除快照等)
-│
-└── preset-manager/              # 【模块 B：高级预设编辑与协同】
-    ├── main.js                  # 预设管理器的主控面板（管理 Tabs 路由与基础骨架）
-    ├── utils.js                 # 跨模块共享工具库（主题同步、下拉菜单重载等）
-    ├── checker.js               # XML、变量与条目自查
-    ├── contrast.js              # 差异对比分析器（两套预设的 Diff 视图与双向覆盖）
-    ├── editor.js                # 所见即所得的高级代码编辑器（配合快捷短语）
-    ├── stitch.js                # 预设缝合器（跨预设复制、删除、重排条目）
-    ├── stitch-data.js           # 按目标条目定位，合并实时顺序和新条目的分组信息
-    └── manage.js                # 预设复制、批量导入和删除
-```
+- `core/` 处理预设、分组、历史、快照、正则、缝合和版本迁移的数据。编辑与缝合共用[保存流程](./core/presets/commit.js)。
+- `platform/` 连接宿主接口、快捷栏、斜杠命令和 API 配置联动。保留 `window.Zero` 与 `window.triggerZeroApiLinkage`。
+- `shared/` 提供页面共用的控件、选择器、浮球和窗口布局。
+- `preset-manager/` 从[主面板](./preset-manager/main.js)进入六个页面、条目编辑和版本迁移。
+- `qr-snapshot/` 从[快照窗口](./qr-snapshot/ui.js)进入卡片、分组、编辑和迁入流程。
+- `styles/` 按页面、组件、主题及设备布局组织样式。
 
----
-
-## 核心功能模块详述
-
-### 1. 扩展入口与骨架
-* **[index.js](./index.js)**:
-  * 监听 SillyTavern 的 `APP_READY` 和 `CHAT_CHANGED` 事件。
-  * 点击快速回复栏的相机按钮打开快照。点“当前预设”同步到酒馆正在使用的预设，点“其他预设”可多选删除。快照名旁会标出“上次应用”。
-  * 点快照名称，按分组或搜索名称和正文调整条目开关。点“保存快照”只把修改写入该快照，采样和附加参数保持不变。点“应用”才生效。“还原”取消未保存的开关改动。
-  * “覆盖”会读取当前预设的状态并重写快照。顶栏的保存按钮用于保存酒馆预设。
-  * 预热 OpenAI 接口模块并调用 [preset-manager/main.js](./preset-manager/main.js) 的初始化逻辑。
-
-### 2. 快照核心 (QR Snapshot)
-* **[qr-snapshot/state.js](./qr-snapshot/state.js)**:
-  * 管理快照创建、修改与应用流程 (`SnapshotManager`)。
-  * 管理条目分组 (`GroupManager`) 和隐藏状态 (`HiddenManager`)。
-  * 维护全局的撤回/还原历史栈 (`HistoryManager`)，最大支持 5 步历史回滚。
-* **[qr-snapshot/ui.js](./qr-snapshot/ui.js)**:
-  * 渲染快照管理器的浮动主面板（展示快照列表、快照对比、分组控制等）。
-  * 触发快照的**一键备份**与**精准还原**。
-
-### 3. 高级预设协同管理 (Preset Manager)
-* **[preset-manager/main.js](./preset-manager/main.js)**:
-  * 管理主窗口和设置。由 [overview.js](./preset-manager/overview.js) 统一切换缝合、对照、自查、正则、管理和设置。
-  * 处理全局撤回/还原按钮的点击，刷新历史按键的状态。
-* **[preset-manager/contrast.js](./preset-manager/contrast.js)**:
-  * 提供两个预设（A 与 B）的多维比对，自动划分“匹配项”、“仅A有”、“仅B有”。
-  * 点条目查看高亮差异，点「匹配与同步」核对关联及更新方向。
-* **[preset-manager/stitch.js](./preset-manager/stitch.js)**:
-  * 分组或逐条勾选来源，核对插入位置后写入目标预设。迁移功能另建副本。
-* **[preset-manager/editor.js](./preset-manager/editor.js)**:
-  * 内置沉浸式编辑器，提供深色文本编辑框及常用短语面板，减少手动复制粘贴繁琐度。
-* **[preset-manager/checker.js](./preset-manager/checker.js)**:
-  * 检查 XML 闭合、变量引用、条目结构和失效绑定，可跳转查看对应内容。
-* **[preset-manager/manage.js](./preset-manager/manage.js)**:
-  * 支持 JSON 批量导入、复制、重命名和删除。
-
----
-
-## 核心功能之间的联动与协同关系
-
-Zero 的高效体验建立在各模块紧密的数据和事件联动机制之上：
-
-```mermaid
-graph TD
-    index[index.js 入口] -->|1. 初始化| pm_main[preset-manager/main.js]
-    index -->|2. 点击相机按钮| qr_ui[qr-snapshot/ui.js]
-
-    subgraph 状态共享层
-        state[qr-snapshot/state.js]
-    end
-
-    qr_ui -->|读取/更新状态| state
-    pm_main -->|激活标签页并驱动| sub_modules[对照/缝合/编辑器/管理/自查]
-
-    sub_modules -->|读取数据/记录历史| state
-    sub_modules -->|调用工具函数| utils[preset-manager/utils.js]
-
-    state -->|3. 拦截任何数据修改| history[HistoryManager 撤回历史]
-    history -->|4. 状态改变触发事件| pm_main
-
-    utils -->|5. 强制重载菜单| native[SillyTavern 原生预设系统]
-```
-
-### 1. 快照（Snapshot）与预设系统（Preset System）的联动
-* 当用户在 [qr-snapshot/ui.js](./qr-snapshot/ui.js) 中点击“应用快照”时，调用 `state.js` 内的 `SnapshotManager.apply()`。
-* 该操作会读取快照中的 enabled/disabled 状态，并自动识别当前预设相比快照新增的条目，将这些**新增条目全部置为禁用状态**（避免干扰历史设定的逻辑）。
-* 数据被批量推送至 SillyTavern 的原生 openai promptManager，写入并自动执行原生渲染。
-
-### 2. 状态管理器（State）与全局撤回系统（History）的拦截联动
-* 在 `state.js` 的 `PresetManager.togglePrompt()`、`GroupManager.create()` 等所有写操作入口，都前置织入了 `HistoryManager.record()`。
-* 不管操作发生在快照面板（`qr-snapshot`）还是高级编辑器（`preset-manager`）的缝合、对照、管理面板中，**每一次微小的修改都会被捕获并推入历史还原栈**。
-* 恢复状态（Undo/Redo）时，`HistoryManager` 会计算快照与当前后台数据的 Diff，并行执行后端删除或覆盖操作，最后通过原生 API 更新 ST 界面并发送 `zero-history-changed` 事件。
-
-### 3. 工具库（Utils）与 SillyTavern 原生预设同步
-* 每当 [preset-manager/manage.js](./preset-manager/manage.js) 导入了新预设或删除了现有预设时，它会调用 `utils.js` 中的 `refreshNativePresetManager()`。
-* 该函数会穿透并寻找 SillyTavern 的下拉菜单并强行触发 `change`/`populate` 事件，保证用户在 Zero 面板中修改数据后，**SillyTavern 原生界面不需要手动刷新即可实时同步变化**。
-
-### 4. 对照与缝合（Contrast & Stitch）到快捷编辑器（Editor）的跳转联动
-* 在**对照面板**（`contrast.js`）或**缝合面板**（`stitch.js`）中进行深度阅读时，如果用户双击某个 Prompt 项目，或者点击特定编辑图标，系统会立刻异步加载 `editor.js` 的 `openQuickEditor()`。
-* 编辑器会以遮罩弹窗形式弹出，并加载该 Prompt 块的实时内容。在编辑器中保存更改后，会同步触发差异检测和自查模块（`checker.js`），自动刷新主界面的高亮提示。
+扩展还提供 `/zero-stream` 和 `/zero-reload`。热更新前请保存手头的编辑。若宿主已保存并提示后续步骤失败，重新打开目标预设核对结果后再决定是否重试。
 
 ## 维护版更新
 
+- **1.2.0**　各页面分开加载，快照分组按需显示。改进缝合与编辑的保存提示，合并重复热更新。
 - **1.1.29**　恢复电脑端左右对照和正则双向迁入，修复迁移下拉菜单，调整分组和右键菜单样式。
 - **1.1.28**　恢复电脑快照单栏尺寸，修复透底和悬停间距，支持快照工具和分组标题分层吸顶、双端点击列表下方空白退出。
 - **1.1.27**　统一条目阅读样式，调整编辑和移动入口、查找替换及版本说明。
